@@ -540,7 +540,12 @@ body {
 
 #start-screen .mode-selector-container {
   gap: clamp(8px, 1.4vw, 16px);
-  margin-bottom: clamp(7px, 1.2vh, 18px);
+  margin-bottom: clamp(5px, 0.9vh, 12px);
+}
+
+#start-screen .map-selector-container .map-btn.active {
+  border-color: #c084fc;
+  box-shadow: 0 0 18px rgba(192, 132, 252, 0.65);
 }
 
 #start-screen .mode-btn {

@@ -199,10 +199,12 @@ class Game {
 
 
     this.gameMode = '1P';
+    this.selectedMap = 1;
 
 
     this.map = null;
     this.players = [];
+    this.students = [];
     this.enemies = [];
     this.boss = null;
 
@@ -280,8 +282,7 @@ class Game {
 
 
     this.setupModeSelection();
-    
-
+    this.setupMapSelection();
     this.setupCharacterSelection();
 
 
@@ -319,6 +320,15 @@ class Game {
     if (playAgainBtn) {
       playAgainBtn.addEventListener('click', () => {
         this.startGame();
+      });
+    }
+
+    const nextMapBtn = document.getElementById('btn-next-map');
+    if (nextMapBtn) {
+      nextMapBtn.addEventListener('click', () => {
+        this.selectedMap = 2;
+        this.syncMapSelectorButtons();
+        this.startGame(2);
       });
     }
 
@@ -485,6 +495,32 @@ class Game {
     }
   }
 
+  setupMapSelection() {
+    const map1Btn = document.getElementById('btn-map-1');
+    const map2Btn = document.getElementById('btn-map-2');
+    if (map1Btn) {
+      map1Btn.addEventListener('click', () => {
+        this.selectedMap = 1;
+        this.syncMapSelectorButtons();
+      });
+    }
+    if (map2Btn) {
+      map2Btn.addEventListener('click', () => {
+        this.selectedMap = 2;
+        this.syncMapSelectorButtons();
+        audio.init();
+        audio.announce('MAP TWO CHAOS DOMAIN');
+      });
+    }
+  }
+
+  syncMapSelectorButtons() {
+    const map1Btn = document.getElementById('btn-map-1');
+    const map2Btn = document.getElementById('btn-map-2');
+    if (map1Btn) map1Btn.classList.toggle('active', this.selectedMap === 1);
+    if (map2Btn) map2Btn.classList.toggle('active', this.selectedMap === 2);
+  }
+
   setupCharacterSelection() {
 
     const cardsP1 = document.querySelectorAll('.char-card[data-player="1"]');
@@ -522,36 +558,26 @@ class Game {
   }
 
   updateHUDCharacter(charId, name, playerIndex = 0) {
+    const imgPath = charId === 'jessica' ? 'assets/jessica_card_v2.png' : 'assets/claudio_card_v2.png';
     if (playerIndex === 0) {
       if (this.hudCharName) this.hudCharName.textContent = name;
       if (this.hudCharImg) {
-        if (charId === 'claudio') {
-          this.hudCharImg.src = 'assets/claudio.png';
-          this.hudCharImg.style.display = 'block';
-        } else if (charId === 'jessica') {
-          this.hudCharImg.src = 'assets/jessica.png';
-          this.hudCharImg.style.display = 'block';
-        } else {
-          this.hudCharImg.src = 'assets/claudio.png';
-        }
+        this.hudCharImg.src = imgPath;
+        this.hudCharImg.style.display = 'block';
       }
     } else if (playerIndex === 1) {
       if (this.hudP2CharName) this.hudP2CharName.textContent = name;
       if (this.hudP2CharImg) {
-        if (charId === 'claudio') {
-          this.hudP2CharImg.src = 'assets/claudio.png';
-          this.hudP2CharImg.style.display = 'block';
-        } else if (charId === 'jessica') {
-          this.hudP2CharImg.src = 'assets/jessica.png';
-          this.hudP2CharImg.style.display = 'block';
-        } else {
-          this.hudP2CharImg.src = 'assets/claudio.png';
-        }
+        this.hudP2CharImg.src = imgPath;
+        this.hudP2CharImg.style.display = 'block';
       }
     }
   }
 
-  startGame() {
+  startGame(mapOverride = null) {
+    if (mapOverride === 1 || mapOverride === 2) {
+      this.selectedMap = mapOverride;
+    }
     this.runId++;
     this.runtimeError = null;
 
@@ -589,7 +615,7 @@ class Game {
     document.getElementById('gameover-screen').style.display = 'none';
     document.getElementById('victory-screen').style.display = 'none';
 
-    this.map = new LevelMap(this.canvas.width, this.canvas.height);
+    this.map = new LevelMap(this.canvas.width, this.canvas.height, this.selectedMap);
     
 
     if (this.gameMode === '2P') {
@@ -607,10 +633,11 @@ class Game {
     }
 
     this.player = this.players[0];
+    this.students = [];
 
     this.enemies = [];
     this.boss = null;
-    this.bossStage = 'MECHAGODZILLA';
+    this.bossStage = this.selectedMap === 2 ? 'VENOM' : 'MECHAGODZILLA';
     this.dragon = null;
     this.lightningEffects = [];
     this.cinematicActive = false;
@@ -626,7 +653,21 @@ class Game {
     this.pickups = [];
     this.floatingTexts = [];
 
-
+    if (this.selectedMap === 2) {
+      this.biomeGates = {
+        symbiote_city: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 2320 },
+        latveria: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 4720 },
+        ruined_library: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 7050 }
+      };
+    } else {
+      this.biomeGates = {
+        tokyo: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 1250 },
+        brazil: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 2450 },
+        europe: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 3650 },
+        egypt: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 4900 },
+        newyork: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 6750 }
+      };
+    }
 
     Object.entries(this.biomeGates).forEach(([biome, gate]) => {
       gate.active = false;
@@ -650,8 +691,8 @@ class Game {
 
 
     this.players.forEach(p => {
-      const badge = p.characterId === 'claudio' ? '★ CLAUDIO NORDIC WARRIOR ★' : 
-                   (p.characterId === 'jessica' ? '🏹 JESSICA PHANTOM HUNTRESS 🏹' : `${p.characterId.toUpperCase()} READY!`);
+      const badge = p.characterId === 'claudio' ? '⚔️ CLAUDIO — KATANA DO VENTO ⚔️' : 
+                   (p.characterId === 'jessica' ? '🎯 JESSICA — HEXTECH SNIPER 🎯' : `${p.characterId.toUpperCase()} READY!`);
       this.addFloatingText(p.x + 10, p.y - 35, badge, p.playerIndex === 0 ? '#ffcc00' : '#00d9ff', 13);
     });
 
@@ -781,9 +822,17 @@ class Game {
     }
 
 
+    if (this.map && this.map.update) {
+      this.map.update(dt);
+    }
+
     this.players.forEach(p => {
       p.update(dt, this.input, this);
     });
+
+    if (this.students && this.students.length > 0) {
+      this.students = this.students.filter(st => st.update(dt, this));
+    }
 
 
     this.slugs.forEach(slug => {
@@ -794,30 +843,48 @@ class Game {
     const leadPlayerX = Math.max(...this.players.map(p => p.x));
 
 
-    if (!this.announcedRegions['tokyo'] && leadPlayerX > 30) {
-      this.announcedRegions['tokyo'] = true;
-      this.addFloatingText(this.camera.x + 480, 80, '⛩️ SETOR 1: TÓQUIO, JAPÃO (CYBER NEO-TOKYO) ⛩️', '#00d9ff', 15);
-    }
-    if (!this.announcedRegions['brazil'] && leadPlayerX > 1300) {
-      this.announcedRegions['brazil'] = true;
-      this.addFloatingText(this.camera.x + 480, 80, '🌴 SETOR 2: AMAZÔNIA & RUÍNAS TROPICAIS, BRASIL 🌴', '#52b788', 15);
-      audio.announce("SECTOR TWO BRAZIL");
-    }
-    if (!this.announcedRegions['europe'] && leadPlayerX > 2500) {
-      this.announcedRegions['europe'] = true;
-      this.addFloatingText(this.camera.x + 480, 80, '🏰 SETOR 3: PARIS & CASTELO MEDIEVAL, FRANÇA 🏰', '#ffaa00', 15);
-      audio.announce("SECTOR THREE EUROPE");
-    }
-    if (!this.announcedRegions['egypt'] && leadPlayerX > 3700) {
-      this.announcedRegions['egypt'] = true;
-      this.addFloatingText(this.camera.x + 480, 80, '🏜️ ARENA FINAL: PIRÂMIDES DE GIZÉ & ESFINGE, EGITO 🏜️', '#ffcc00', 16);
-      audio.announce("FINAL ARENA EGYPT DETECTED");
-    }
-    if (!this.announcedRegions['newyork'] && leadPlayerX > 5150) {
-      this.announcedRegions['newyork'] = true;
-      this.addFloatingText(this.camera.x + 480, 80, '🗽 APOCALIPSE: MANHATTAN DESTRUÍDA, NOVA YORK 🗽', '#ff3333', 17);
-      audio.announce("APOCALYPSE NEW YORK CITY");
-      this.triggerScreenShake(15, 0.6);
+    if (this.selectedMap === 2) {
+      if (!this.announcedRegions['symbiote_city'] && leadPlayerX > 30) {
+        this.announcedRegions['symbiote_city'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '🕷️ MAPA 2 · SETOR 1: BECO SIMBIONTE & LAB OSCORP 🕷️', '#c084fc', 15);
+      }
+      if (!this.announcedRegions['latveria'] && leadPlayerX > 2420) {
+        this.announcedRegions['latveria'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '⚡ SETOR 2: CIDADELA DE LATVÉRIA (DOMÍNIO DO DR. DOOM) ⚡', '#34d399', 15);
+        audio.announce('SECTOR TWO LATVERIA');
+      }
+      if (!this.announcedRegions['ruined_library'] && leadPlayerX > 4820) {
+        this.announcedRegions['ruined_library'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '📚 ARENA FINAL: BIBLIOTECA PROFANADA (A NÃO-ALFABETIZAÇÃO) 📚', '#fb7185', 16);
+        audio.announce('FINAL ARENA RUINED LIBRARY');
+        this.triggerScreenShake(12, 0.5);
+      }
+    } else {
+      if (!this.announcedRegions['tokyo'] && leadPlayerX > 30) {
+        this.announcedRegions['tokyo'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '⛩️ SETOR 1: TÓQUIO, JAPÃO (CYBER NEO-TOKYO) ⛩️', '#00d9ff', 15);
+      }
+      if (!this.announcedRegions['brazil'] && leadPlayerX > 1300) {
+        this.announcedRegions['brazil'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '🌴 SETOR 2: AMAZÔNIA & RUÍNAS TROPICAIS, BRASIL 🌴', '#52b788', 15);
+        audio.announce("SECTOR TWO BRAZIL");
+      }
+      if (!this.announcedRegions['europe'] && leadPlayerX > 2500) {
+        this.announcedRegions['europe'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '🏰 SETOR 3: PARIS & CASTELO MEDIEVAL, FRANÇA 🏰', '#ffaa00', 15);
+        audio.announce("SECTOR THREE EUROPE");
+      }
+      if (!this.announcedRegions['egypt'] && leadPlayerX > 3700) {
+        this.announcedRegions['egypt'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '🏜️ ARENA FINAL: PIRÂMIDES DE GIZÉ & ESFINGE, EGITO 🏜️', '#ffcc00', 16);
+        audio.announce("FINAL ARENA EGYPT DETECTED");
+      }
+      if (!this.announcedRegions['newyork'] && leadPlayerX > 5150) {
+        this.announcedRegions['newyork'] = true;
+        this.addFloatingText(this.camera.x + 480, 80, '🗽 APOCALIPSE: MANHATTAN DESTRUÍDA, NOVA YORK 🗽', '#ff3333', 17);
+        audio.announce("APOCALYPSE NEW YORK CITY");
+        this.triggerScreenShake(15, 0.6);
+      }
     }
 
     this.map.enemySpawners.forEach(spawner => {
@@ -864,6 +931,32 @@ class Game {
 
 
 
+    if (this.selectedMap === 2) {
+      if (this.bossStage === 'VENOM' && !this.boss && this.map.venomSpawn && leadPlayerX > this.map.venomSpawn.triggerX) {
+        this.boss = new VenomBoss(this.map.venomSpawn.x, this.map.venomSpawn.y);
+        audio.playBossWarning();
+        audio.playVenomRoar();
+        audio.announce('WARNING! VENOM DETECTED');
+        this.bossHud.style.display = 'flex';
+        this.addFloatingText(this.boss.x, this.boss.y - 30, '🕷️ ALERTA! SIMBIONTE VENOM! 🕷️', '#c084fc', 16);
+      } else if (this.bossStage === 'DOOM' && !this.boss && this.map.doomSpawn && leadPlayerX > this.map.doomSpawn.triggerX) {
+        this.boss = new DoctorDoomBoss(this.map.doomSpawn.x, this.map.doomSpawn.y);
+        audio.playBossWarning();
+        audio.playDoomBlast();
+        audio.announce('WARNING! DOCTOR DOOM DETECTED');
+        this.bossHud.style.display = 'flex';
+        this.addFloatingText(this.boss.x, this.boss.y - 35, '⚡ ALERTA! SOBERANO DOCTOR DOOM! ⚡', '#22ff66', 17);
+      } else if (this.bossStage === 'ANALFABETUS' && !this.boss && this.map.analfabetusSpawn && leadPlayerX > this.map.analfabetusSpawn.triggerX) {
+        this.boss = new AnalfabetusBoss(this.map.analfabetusSpawn.x, this.map.analfabetusSpawn.y);
+        audio.playBossWarning();
+        audio.playAnalfabetusGlitch();
+        audio.announce('FINAL BOSS! ANALFABETUS DETECTED');
+        this.bossHud.style.display = 'flex';
+        this.addFloatingText(this.boss.x, this.boss.y - 40, '❌ BOSS FINAL: ANALFABETUS — A NÃO-ALFABETIZAÇÃO! ❌', '#fb7185', 18);
+        this.triggerScreenShake(20, 0.7);
+      }
+    }
+
     if (this.bossStage === 'MECHAGODZILLA' && !this.boss && this.map.bossSpawn && leadPlayerX > this.map.bossSpawn.triggerX) {
       this.boss = new Boss(this.map.bossSpawn.x, this.map.bossSpawn.y);
       audio.playBossWarning();
@@ -892,13 +985,13 @@ class Game {
       const targetP = this.getClosestPlayer(this.boss.x, this.boss.y);
       
 
-      if (!this.cinematicActive || this.boss.isGhidorah || this.boss.isKingKong) {
+      if (!this.cinematicActive || this.boss.isGhidorah || this.boss.isKingKong || this.boss.isVenom || this.boss.isDoctorDoom || this.boss.isAnalfabetus) {
         this.boss.update(dt, targetP, this);
       }
 
 
 
-      if (this.boss.isDead && !this.boss.isGhidorah && !this.boss.isKingKong && !this.cinematicActive && !this.dragon) {
+      if (this.selectedMap === 1 && this.boss.isDead && !this.boss.isGhidorah && !this.boss.isKingKong && !this.cinematicActive && !this.dragon) {
         this.beginGhidorahTransition(this.boss);
       }
     }
@@ -1010,6 +1103,11 @@ class Game {
   }
 
   getBiomeAt(x) {
+    if (this.selectedMap === 2) {
+      if (x > 4800) return 'ruined_library';
+      if (x > 2400) return 'latveria';
+      return 'symbiote_city';
+    }
     if (x > 5200) return 'newyork';
     if (x > 3700) return 'egypt';
     if (x > 2500) return 'europe';
@@ -1037,8 +1135,8 @@ class Game {
       
       const alive = p.update(dt, this);
       if (!alive) {
-        if (p.type === 'grenade' || p.type === 'slug_cannon') {
-          this.spawnExplosion(p.x, p.y, p.type === 'slug_cannon' ? 65 : 45);
+        if (p.type === 'grenade' || p.type === 'slug_cannon' || p.type === 'hextech_trap') {
+          this.spawnExplosion(p.x, p.y, p.type === 'slug_cannon' ? 65 : 50);
           audio.playExplosion(true);
         }
         this.projectiles.splice(i, 1);
@@ -1048,22 +1146,38 @@ class Game {
 
       if (p.isPlayer) {
         let hit = false;
+        const pad = p.type === 'tornado' ? 32 : (p.type === 'sniper_headshot' ? 10 : 0);
+        const isStudentProj = typeof p.type === 'string' && p.type.startsWith('student_');
 
 
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
-          if (p.x > e.x && p.x < e.x + e.width && p.y > e.y && p.y < e.y + e.height) {
+          if (p.hitSet && p.hitSet.has(e)) continue;
+          if (p.x + pad > e.x && p.x - pad < e.x + e.width && p.y + pad > e.y && p.y - pad < e.y + e.height) {
             e.takeDamage(p.damage, Math.atan2(p.vy, p.vx), this);
+            if (p.type === 'tornado') {
+              e.vy = -9.5;
+              e.vx = Math.sign(p.vx || 1) * 5;
+              this.addFloatingText(e.x, e.y - 14, '🌪️ AIRBORNE!', '#38bdf8', 10);
+            }
+            if (p.hitSet) p.hitSet.add(e);
             hit = true;
-            break;
+            if (p.type !== 'tornado') break;
           }
         }
 
 
-        if (!hit && this.boss && !this.boss.isDead) {
-          if (p.x > this.boss.x && p.x < this.boss.x + this.boss.width && p.y > this.boss.y && p.y < this.boss.y + this.boss.height) {
-            this.boss.takeDamage(p.damage, this);
-            hit = true;
+        if ((!hit || p.type === 'tornado') && this.boss && !this.boss.isDead) {
+          if (!(p.hitSet && p.hitSet.has(this.boss))) {
+            if (p.x + pad > this.boss.x && p.x - pad < this.boss.x + this.boss.width && p.y + pad > this.boss.y && p.y - pad < this.boss.y + this.boss.height) {
+              if (this.boss.isAnalfabetus && isStudentProj) {
+                this.boss.takeDamage(p.damage, this, true);
+              } else {
+                this.boss.takeDamage(p.damage, this);
+              }
+              if (p.hitSet) p.hitSet.add(this.boss);
+              hit = true;
+            }
           }
         }
 
@@ -1097,14 +1211,19 @@ class Game {
           }
         }
 
-        if (hit && p.type !== 'laser' && p.type !== 'flame') {
-          if (p.type === 'rocket' || p.type === 'grenade' || p.type === 'slug_cannon') {
-            this.spawnExplosion(p.x, p.y, p.type === 'slug_cannon' ? 65 : 45);
-            audio.playExplosion(true);
-          } else {
+        if (hit && p.type !== 'laser' && p.type !== 'flame' && p.type !== 'tornado') {
+          if (p.pierceLeft && p.pierceLeft > 0) {
+            p.pierceLeft--;
             this.spawnSpark(p.x, p.y);
+          } else {
+            if (p.type === 'rocket' || p.type === 'grenade' || p.type === 'slug_cannon' || p.type === 'hextech_trap') {
+              this.spawnExplosion(p.x, p.y, p.type === 'slug_cannon' ? 65 : 50);
+              audio.playExplosion(true);
+            } else {
+              this.spawnSpark(p.x, p.y);
+            }
+            this.projectiles.splice(i, 1);
           }
-          this.projectiles.splice(i, 1);
         }
 
       } else {
@@ -1122,6 +1241,17 @@ class Game {
             }
             hitAny = true;
             break;
+          }
+        }
+        if (!hitAny && this.students && this.students.length > 0) {
+          for (let si = 0; si < this.students.length; si++) {
+            const st = this.students[si];
+            if (st.isDead) continue;
+            if (p.x > st.x && p.x < st.x + st.width && p.y > st.y && p.y < st.y + st.height) {
+              st.takeHit(this);
+              hitAny = true;
+              break;
+            }
           }
         }
         if (hitAny) {
@@ -1313,9 +1443,12 @@ class Game {
 
 
     if (this.boss && !this.boss.isDead) {
-      const arenaMinX = this.boss.isKingKong
-        ? Math.min(maxCamX, (this.map.finalBossSpawn ? this.map.finalBossSpawn.triggerX - 80 : 6400))
-        : Math.min(maxCamX, (this.map.bossSpawn ? this.map.bossSpawn.triggerX - 80 : 3800));
+      let arenaMinX = 0;
+      if (this.boss.isVenom) arenaMinX = Math.min(maxCamX, 1460);
+      else if (this.boss.isDoctorDoom) arenaMinX = Math.min(maxCamX, 3820);
+      else if (this.boss.isAnalfabetus) arenaMinX = Math.min(maxCamX, 6220);
+      else if (this.boss.isKingKong) arenaMinX = Math.min(maxCamX, (this.map.finalBossSpawn ? this.map.finalBossSpawn.triggerX - 80 : 6400));
+      else arenaMinX = Math.min(maxCamX, (this.map.bossSpawn ? this.map.bossSpawn.triggerX - 80 : 3800));
       targetX = Math.max(arenaMinX, Math.min(maxCamX, targetX));
     } else {
       targetX = Math.max(0, Math.min(maxCamX, targetX));
@@ -1355,10 +1488,11 @@ class Game {
     this.map.platforms.forEach(p => {
       if (ent.x + ent.width * 0.7 > p.x && ent.x + ent.width * 0.3 < p.x + p.width) {
 
-        if (ent.y + ent.height >= p.y && ent.y + ent.height <= p.y + 18 && ent.vy >= 0) {
+        if (ent.y + ent.height >= p.y - 4 && ent.y + ent.height <= p.y + 20 && ent.vy >= 0) {
           ent.y = p.y - ent.height;
           ent.vy = 0;
           ent.onGround = true;
+          if (p.moving && p.dx) ent.x += p.dx;
         }
       }
     });
@@ -1642,6 +1776,49 @@ class Game {
     this.activeTimers.push(timerId);
   }
 
+  completeVenomBattle(venom) {
+    if (this.bossStage !== 'VENOM') return;
+    this.bossStage = 'DOOM';
+    const completedRunId = this.runId;
+    const timerId = setTimeout(() => {
+      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
+      if (this.runId !== completedRunId || this.state !== 'PLAYING') return;
+      if (this.boss === venom) this.boss = null;
+      if (this.bossHud) this.bossHud.style.display = 'none';
+      this.addFloatingText(this.camera.x + 480, 120, '⚡ AVANCE PARA LATVÉRIA! DOCTOR DOOM AGUARDA! ⚡', '#34d399', 17);
+      audio.announce('ADVANCE TO LATVERIA');
+    }, 2000);
+    this.activeTimers.push(timerId);
+  }
+
+  completeDoomBattle(doom) {
+    if (this.bossStage !== 'DOOM') return;
+    this.bossStage = 'ANALFABETUS';
+    const completedRunId = this.runId;
+    const timerId = setTimeout(() => {
+      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
+      if (this.runId !== completedRunId || this.state !== 'PLAYING') return;
+      if (this.boss === doom) this.boss = null;
+      if (this.bossHud) this.bossHud.style.display = 'none';
+      this.addFloatingText(this.camera.x + 480, 120, '📚 AVANCE PARA A BIBLIOTECA! DERROTE A NÃO-ALFABETIZAÇÃO! 📚', '#fde047', 17);
+      audio.announce('FINAL SECTOR RUINED LIBRARY');
+    }, 2100);
+    this.activeTimers.push(timerId);
+  }
+
+  completeAnalfabetusBattle(boss) {
+    if (this.bossStage !== 'ANALFABETUS') return;
+    this.bossStage = 'COMPLETE';
+    const completedRunId = this.runId;
+    const timerId = setTimeout(() => {
+      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
+      if (this.runId === completedRunId && this.state === 'PLAYING' && this.boss === boss) {
+        this.missionComplete();
+      }
+    }, 2600);
+    this.activeTimers.push(timerId);
+  }
+
   finishDragonFinale() {
     if (this.state === 'VICTORY') return;
     this.cinematicActive = false;
@@ -1777,7 +1954,8 @@ class Game {
       this.hudScore.textContent = String(p1.score).padStart(6, '0');
       this.hudWeaponName.textContent = p1.weapon;
       this.hudWeaponAmmo.textContent = p1.ammo === Infinity ? '∞' : p1.ammo;
-      this.hudWeaponIcon.textContent = p1.weapon === 'AXE' ? '🪓' : (p1.weapon === 'BOW' ? '🏹' : p1.weapon[0]);
+      const weaponIconFor = (w) => w === 'SWORD' ? '⚔️' : (w === 'SNIPER' ? '🎯' : (w === 'AXE' ? '🪓' : (w === 'BOW' ? '🏹' : w[0])));
+      this.hudWeaponIcon.textContent = weaponIconFor(p1.weapon);
       this.hudGrenades.textContent = `x${p1.grenades}`;
       this.hudLivesContainer.innerHTML = '';
       for (let i = 0; i < Math.max(0, p1.lives); i++) {
@@ -1796,7 +1974,7 @@ class Game {
       }
       if (this.hudP2WeaponName) this.hudP2WeaponName.textContent = p2.weapon;
       if (this.hudP2WeaponAmmo) this.hudP2WeaponAmmo.textContent = p2.ammo === Infinity ? '∞' : p2.ammo;
-      if (this.hudP2WeaponIcon) this.hudP2WeaponIcon.textContent = p2.weapon === 'AXE' ? '🪓' : (p2.weapon === 'BOW' ? '🏹' : p2.weapon[0]);
+      if (this.hudP2WeaponIcon) this.hudP2WeaponIcon.textContent = p2.weapon === 'SWORD' ? '⚔️' : (p2.weapon === 'SNIPER' ? '🎯' : (p2.weapon === 'AXE' ? '🪓' : (p2.weapon === 'BOW' ? '🏹' : p2.weapon[0])));
       if (this.hudP2Grenades) this.hudP2Grenades.textContent = `x${p2.grenades}`;
       if (this.hudP2LivesContainer) {
         this.hudP2LivesContainer.innerHTML = '';
@@ -1822,7 +2000,31 @@ class Game {
       this.bossHud.style.display = 'flex';
       const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
       this.bossHpFill.style.width = `${bossHpPct}%`;
-      if (this.boss.isKingKong) {
+      if (this.boss.isVenom) {
+        if (this.bossTitle) this.bossTitle.textContent = '🕷️ SIMBIONTE LETAL: VENOM 🕷️';
+        this.bossHpFill.style.background = 'linear-gradient(90deg, #4c1d95, #a855f7, #f43f5e)';
+        this.bossHpFill.style.boxShadow = '0 0 15px #a855f7';
+        if (this.bossPhase) {
+          const labels = this.boss.phaseLabels || ['CAÇADOR SIMBIONTE', 'FÚRIA DE TENTÁCULOS', 'CARNIFICINA TOTAL'];
+          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
+        }
+      } else if (this.boss.isDoctorDoom) {
+        if (this.bossTitle) this.bossTitle.textContent = '⚡ SOBERANO DE LATVÉRIA: DOCTOR DOOM ⚡';
+        this.bossHpFill.style.background = 'linear-gradient(90deg, #065f46, #10b981, #22ff66)';
+        this.bossHpFill.style.boxShadow = '0 0 16px #22ff66';
+        if (this.bossPhase) {
+          const labels = this.boss.phaseLabels || ['SOBERANO DE LATVÉRIA', 'FÚRIA ARCANA', 'PODER ABSOLUTO DE DOOM'];
+          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
+        }
+      } else if (this.boss.isAnalfabetus) {
+        if (this.bossTitle) this.bossTitle.textContent = '❌ BOSS FINAL: ANALFABETUS (NÃO-ALFABETIZAÇÃO) ❌';
+        this.bossHpFill.style.background = 'linear-gradient(90deg, #9f1239, #f43f5e, #fde047)';
+        this.bossHpFill.style.boxShadow = '0 0 18px #f43f5e';
+        if (this.bossPhase) {
+          const labels = this.boss.phaseLabels || ['BORRÃO DE TINTA', 'CHUVA DE RASURAS', 'APAGÃO DO CONHECIMENTO'];
+          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
+        }
+      } else if (this.boss.isKingKong) {
         if (this.bossTitle) this.bossTitle.textContent = '👑 TITÃ SUPREMO: KING KONG 👑';
         this.bossHpFill.style.background = 'linear-gradient(90deg, #ff2200, #ff7700, #ffcc00)';
         this.bossHpFill.style.boxShadow = '0 0 16px #ff4400';
@@ -1867,6 +2069,15 @@ class Game {
     audio.announce("MISSION ALL OVER");
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
     document.getElementById('final-score-victory').textContent = totalScore;
+    const sub = document.getElementById('victory-subtitle');
+    const nextMapBtn = document.getElementById('btn-next-map');
+    if (this.selectedMap === 2) {
+      if (sub) sub.textContent = 'VENOM, DOCTOR DOOM E A NÃO-ALFABETIZAÇÃO FORAM DERROTADOS! O CONHECIMENTO VENCEU!';
+      if (nextMapBtn) nextMapBtn.style.display = 'none';
+    } else {
+      if (sub) sub.textContent = 'MECHAGODZILLA, KING GHIDORAH E KING KONG FORAM DERROTADOS! PRONTO PARA O MAPA 2?';
+      if (nextMapBtn) nextMapBtn.style.display = 'inline-block';
+    }
     document.getElementById('victory-screen').style.display = 'flex';
   }
 
@@ -1876,13 +2087,13 @@ class Game {
 
     if (this.state === 'START') {
 
-      renderer.drawParallaxBackground(this.ctx, { x: this.time * 20, y: 0 }, this.canvas.width, this.canvas.height, 4000);
+      renderer.drawParallaxBackground(this.ctx, { x: this.time * 20, y: 0 }, this.canvas.width, this.canvas.height, 4000, this.selectedMap);
       renderer.drawMenuEasterEggs(this.ctx, this.canvas.width, this.canvas.height, this.time);
       return;
     }
 
 
-    renderer.drawParallaxBackground(this.ctx, this.camera, this.canvas.width, this.canvas.height, this.map.width);
+    renderer.drawParallaxBackground(this.ctx, this.camera, this.canvas.width, this.canvas.height, this.map.width, this.map.mapId || this.selectedMap);
 
 
     renderer.drawMapElements(this.ctx, this.camera, this.map);
@@ -1915,6 +2126,11 @@ class Game {
       renderer.drawDragon(this.ctx, this.camera, this.dragon);
     }
 
+    if (this.students && this.students.length > 0) {
+      this.students.forEach(st => {
+        if (!st.isDead) renderer.drawStudent(this.ctx, this.camera, st);
+      });
+    }
 
     this.players.forEach(p => {
       if (!p.inSlug && !p.isDead) {

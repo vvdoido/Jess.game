@@ -137,6 +137,39 @@ class GameRenderer {
         rot: Math.random() * Math.PI * 2
       });
     }
+
+    // Load revamped Hero & Map 2 Boss sprite sets
+    const loadSpriteSet = (basePath, keys) => {
+      const set = { loaded: false };
+      let count = 0;
+      keys.forEach(k => {
+        const img = new Image();
+        img.onload = () => {
+          count++;
+          if (count >= keys.length) set.loaded = true;
+        };
+        img.onerror = () => {
+          count++;
+          if (count >= keys.length) set.loaded = true;
+        };
+        img.src = `${basePath}/${k}.png`;
+        set[k] = img;
+      });
+      return set;
+    };
+
+    this.claudioSprites = loadSpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
+    this.jessicaSprites = loadSpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe']);
+    this.venomSprites = loadSpriteSet('assets/venom', ['idle', 'walk', 'slash', 'leap', 'hurt', 'dead']);
+    this.doomSprites = loadSpriteSet('assets/doom', [
+      'idle', 'walk1', 'walk2', 'walk3',
+      'hover', 'fly_dash', 'dive',
+      'beam_charge', 'beam_fire', 'beam',
+      'lightning1', 'lightning2',
+      'shield1', 'shield',
+      'hurt', 'kneel', 'dead'
+    ]);
+    this.analfabetusSprites = loadSpriteSet('assets/analfabetus', ['idle', 'idle2', 'attack', 'storm', 'hurt', 'dead']);
   }
 
   update(dt) {
@@ -410,7 +443,11 @@ class GameRenderer {
 
 
 
-  drawParallaxBackground(ctx, camera, canvasWidth, canvasHeight, mapWidth) {
+  drawParallaxBackground(ctx, camera, canvasWidth, canvasHeight, mapWidth, mapId = 1) {
+    if (mapId === 2) {
+      this.drawMap2ParallaxBackground(ctx, camera, canvasWidth, canvasHeight);
+      return;
+    }
     ctx.save();
     const camX = camera.x;
 
@@ -837,6 +874,223 @@ class GameRenderer {
   }
 
 
+  drawMap2ParallaxBackground(ctx, camera, canvasWidth, canvasHeight) {
+    ctx.save();
+    const camX = camera.x;
+    let region = 'symbiote_city';
+    if (camX > 4600) region = 'ruined_library';
+    else if (camX > 2200) region = 'latveria';
+
+    const sky = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+    if (region === 'symbiote_city') {
+      sky.addColorStop(0, '#070412');
+      sky.addColorStop(0.45, '#190b2e');
+      sky.addColorStop(0.8, '#2d124a');
+      sky.addColorStop(1, '#581c87');
+    } else if (region === 'latveria') {
+      sky.addColorStop(0, '#020d08');
+      sky.addColorStop(0.45, '#06261a');
+      sky.addColorStop(0.8, '#0b422b');
+      sky.addColorStop(1, '#10b981');
+    } else {
+      sky.addColorStop(0, '#0c050a');
+      sky.addColorStop(0.4, '#240b18');
+      sky.addColorStop(0.75, '#4c1424');
+      sky.addColorStop(1, '#9f1239');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+    const farP = camX * 0.14;
+    const midP = camX * 0.34;
+
+    if (region === 'symbiote_city') {
+      const moonX = canvasWidth * 0.72 - (camX % 1800) * 0.04;
+      const mg = ctx.createRadialGradient(moonX, 92, 10, moonX, 92, 85);
+      mg.addColorStop(0, '#f5d0fe');
+      mg.addColorStop(0.35, '#a855f7');
+      mg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(moonX, 92, 85, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let s = 0; s < 3; s++) {
+        const bx = ((s * 340 + 140 - farP) % (canvasWidth + 200) + canvasWidth + 200) % (canvasWidth + 200) - 80;
+        const ang = Math.sin(this.time * 1.4 + s * 2.1) * 0.38;
+        ctx.save();
+        ctx.translate(bx, canvasHeight - 80);
+        ctx.rotate(ang);
+        const bg = ctx.createLinearGradient(0, 0, 0, -480);
+        bg.addColorStop(0, 'rgba(192, 132, 252, 0.24)');
+        bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(-12, 0); ctx.lineTo(-70, -480); ctx.lineTo(70, -480); ctx.lineTo(12, 0);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = -120; i < canvasWidth + 260; i += 128) {
+        const bx = ((i - midP) % (canvasWidth + 320) + canvasWidth + 320) % (canvasWidth + 320) - 120;
+        const bh = 185 + Math.sin(i * 7) * 75;
+        ctx.fillStyle = '#0e081f';
+        ctx.fillRect(bx, canvasHeight - bh - 80, 96, bh);
+        for (let r = 16; r < bh - 24; r += 22) {
+          for (let c = 10; c < 82; c += 18) {
+            if (Math.sin(i + r * 3 + c) > 0.25) {
+              ctx.fillStyle = (c % 36 === 10) ? '#38bdf8' : '#a855f7';
+              ctx.fillRect(bx + c, canvasHeight - bh - 80 + r, 9, 11);
+            }
+          }
+        }
+        const pulse = 0.65 + Math.sin(this.time * 6 + i) * 0.35;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = i % 2 === 0 ? '#22ff88' : '#e879f9';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 12;
+        ctx.font = 'bold 8px "Press Start 2P", monospace';
+        ctx.fillText(i % 2 === 0 ? 'OSCORP' : 'SYMBIOTE', bx + 8, canvasHeight - bh - 92);
+        ctx.restore();
+
+        const sway = Math.sin(this.time * 2.5 + i) * 6;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bx + 90, canvasHeight - bh - 65);
+        ctx.quadraticCurveTo(bx + 112, canvasHeight - bh - 35 + sway, bx + 132, canvasHeight - bh - 65);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+      ctx.lineWidth = 1.4;
+      for (let r = 0; r < 55; r++) {
+        const rx = ((r * 37 + this.time * 260) % (canvasWidth + 100)) - 50;
+        const ry = ((r * 53 + this.time * 540) % (canvasHeight + 60)) - 30;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 8, ry + 18);
+        ctx.stroke();
+      }
+    } else if (region === 'latveria') {
+      if (Math.sin(this.time * 4.7) > 0.92) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+      }
+
+      const castleX = 480 - (camX - 2400) * 0.1;
+      ctx.fillStyle = '#031a12';
+      ctx.fillRect(castleX - 140, canvasHeight - 360, 280, 280);
+      [-110, 0, 110].forEach((ox, idx) => {
+        const h = idx === 1 ? 450 : 395;
+        ctx.fillRect(castleX + ox - 28, canvasHeight - h, 56, h - 80);
+        ctx.beginPath();
+        ctx.moveTo(castleX + ox - 36, canvasHeight - h);
+        ctx.lineTo(castleX + ox, canvasHeight - h - 75);
+        ctx.lineTo(castleX + ox + 36, canvasHeight - h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#22ff66';
+        ctx.shadowColor = '#22ff66';
+        ctx.shadowBlur = 12;
+        ctx.fillRect(castleX + ox - 6, canvasHeight - h + 30, 12, 34);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#031a12';
+      });
+
+      for (let i = -120; i < canvasWidth + 260; i += 155) {
+        const tx = ((i - midP) % (canvasWidth + 320) + canvasWidth + 320) % (canvasWidth + 320) - 120;
+        const th = 195 + Math.sin(i * 5) * 55;
+        ctx.fillStyle = '#072419';
+        ctx.fillRect(tx, canvasHeight - th - 80, 92, th);
+        for (let b = 0; b < 92; b += 22) {
+          ctx.fillRect(tx + b, canvasHeight - th - 96, 12, 16);
+        }
+        const wave = Math.sin(this.time * 4.2 + i) * 7;
+        ctx.fillStyle = '#059669';
+        ctx.beginPath();
+        ctx.moveTo(tx + 34, canvasHeight - th - 52);
+        ctx.lineTo(tx + 58, canvasHeight - th - 52);
+        ctx.lineTo(tx + 58 + wave, canvasHeight - th + 10);
+        ctx.lineTo(tx + 46 + wave * 0.7, canvasHeight - th - 4);
+        ctx.lineTo(tx + 34 + wave, canvasHeight - th + 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(tx + 42, canvasHeight - th - 44, 8, 8);
+      }
+
+      this.ambientParticles.forEach(p => {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.8)';
+        ctx.shadowColor = '#22ff66';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+    } else {
+      const vx = canvasWidth * 0.62;
+      const vy = 165;
+      ctx.save();
+      ctx.translate(vx, vy);
+      for (let ring = 0; ring < 4; ring++) {
+        ctx.save();
+        ctx.rotate(this.time * (0.4 + ring * 0.25) * (ring % 2 === 0 ? 1 : -1));
+        ctx.strokeStyle = ring % 2 === 0 ? 'rgba(244, 63, 94, 0.32)' : 'rgba(253, 224, 71, 0.25)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([18, 14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 55 + ring * 38, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      for (let i = -120; i < canvasWidth + 260; i += 140) {
+        const bx = ((i - midP) % (canvasWidth + 320) + canvasWidth + 320) % (canvasWidth + 320) - 120;
+        const bh = 230 + Math.sin(i * 3) * 65;
+        ctx.fillStyle = '#1f0d14';
+        ctx.fillRect(bx, canvasHeight - bh - 80, 104, bh);
+        for (let sy = 20; sy < bh - 20; sy += 34) {
+          ctx.fillStyle = '#3b1822';
+          ctx.fillRect(bx + 6, canvasHeight - bh - 80 + sy, 92, 6);
+          for (let bk = 8; bk < 90; bk += 12) {
+            if (Math.sin(i + sy + bk) > -0.3) {
+              ctx.fillStyle = (bk % 24 === 8) ? '#b91c1c' : ((bk % 36 === 20) ? '#ca8a04' : '#4338ca');
+              ctx.fillRect(bx + bk, canvasHeight - bh - 80 + sy - 18, 8, 18);
+            }
+          }
+        }
+      }
+
+      const glyphs = ['A', 'B', 'C', 'Я', '?', '✗', 'E', 'O'];
+      this.ambientParticles.forEach((p, idx) => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.sin(this.time * 3 + idx) * 0.7);
+        if (idx % 2 === 0) {
+          ctx.fillStyle = 'rgba(245, 240, 225, 0.78)';
+          ctx.fillRect(-6, -4, 12, 8);
+          ctx.fillStyle = 'rgba(59, 130, 246, 0.5)';
+          ctx.fillRect(-5, -1, 10, 1);
+          ctx.fillRect(-5, 2, 10, 1);
+        } else {
+          ctx.font = 'bold 12px "Press Start 2P", monospace';
+          ctx.fillStyle = idx % 3 === 0 ? '#fde047' : '#fb7185';
+          ctx.shadowColor = ctx.fillStyle;
+          ctx.shadowBlur = 8;
+          ctx.fillText(glyphs[idx % glyphs.length], 0, 0);
+        }
+        ctx.restore();
+      });
+    }
+
+    ctx.restore();
+  }
+
+
   drawMapElements(ctx, camera, map) {
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
@@ -849,7 +1103,47 @@ class GameRenderer {
       ctx.fillRect(plat.x + 4, plat.y + 4, plat.width, plat.height);
 
       if (plat.isGround) {
-        if (biome === 'tokyo') {
+        if (biome === 'symbiote_city') {
+          const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
+          gGrad.addColorStop(0, '#1e1633');
+          gGrad.addColorStop(0.25, '#120c21');
+          gGrad.addColorStop(1, '#07050d');
+          ctx.fillStyle = gGrad;
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = '#a855f7';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+          for (let x = plat.x; x < plat.x + plat.width; x += 130) {
+            ctx.fillRect(x + 20, plat.y + 8, 52, 4);
+          }
+        } else if (biome === 'latveria') {
+          const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
+          gGrad.addColorStop(0, '#133326');
+          gGrad.addColorStop(0.25, '#0b1f17');
+          gGrad.addColorStop(1, '#040d09');
+          ctx.fillStyle = gGrad;
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.strokeStyle = '#064e3b';
+          ctx.lineWidth = 2;
+          for (let x = plat.x; x < plat.x + plat.width; x += 48) {
+            ctx.strokeRect(x, plat.y + 3, 48, 22);
+          }
+        } else if (biome === 'ruined_library') {
+          const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
+          gGrad.addColorStop(0, '#3b1d26');
+          gGrad.addColorStop(0.25, '#241016');
+          gGrad.addColorStop(1, '#0f0609');
+          ctx.fillStyle = gGrad;
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+          for (let x = plat.x; x < plat.x + plat.width; x += 110) {
+            ctx.fillRect(x + 15, plat.y + 12, 40, 4);
+          }
+        } else if (biome === 'tokyo') {
 
           const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
           gGrad.addColorStop(0, '#222538');
@@ -993,7 +1287,34 @@ class GameRenderer {
 
       } else {
 
-        if (biome === 'tokyo') {
+        if (biome === 'symbiote_city') {
+          ctx.fillStyle = '#1f1738';
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = plat.moving ? '#38bdf8' : '#a855f7';
+          ctx.fillRect(plat.x, plat.y, plat.width, 4);
+          if (plat.moving) {
+            const glow = 0.55 + Math.sin(this.time * 10) * 0.35;
+            ctx.fillStyle = `rgba(56, 189, 248, ${glow})`;
+            ctx.fillRect(plat.x + 12, plat.y + plat.height, 20, 5);
+            ctx.fillRect(plat.x + plat.width - 32, plat.y + plat.height, 20, 5);
+          }
+        } else if (biome === 'latveria') {
+          ctx.fillStyle = '#0f2920';
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = plat.moving ? '#22ff66' : '#10b981';
+          ctx.fillRect(plat.x, plat.y, plat.width, 4);
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(plat.x + 6, plat.y + 7, 10, 4);
+          ctx.fillRect(plat.x + plat.width - 16, plat.y + 7, 10, 4);
+        } else if (biome === 'ruined_library') {
+          // Floating enchanted giant book / library desk!
+          ctx.fillStyle = '#4c1d24';
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(plat.x + 4, plat.y + 3, plat.width - 8, plat.height - 8);
+          ctx.fillStyle = plat.moving ? '#fde047' : '#f43f5e';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+        } else if (biome === 'tokyo') {
 
           ctx.fillStyle = '#8a1c1c';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
@@ -1109,6 +1430,118 @@ class GameRenderer {
       return;
     }
 
+    const charId = p.characterId || 'claudio';
+    const isRunning = Math.abs(p.vx) > 0.1 && p.onGround;
+    const isCrouching = p.isCrouching && p.onGround;
+
+    // High-quality 2D Pixel-Art Sprite Rendering for revamped Claudio & Jessica!
+    if ((charId === 'claudio' && this.claudioSprites && this.claudioSprites.loaded) ||
+        (charId === 'jessica' && this.jessicaSprites && this.jessicaSprites.loaded)) {
+      ctx.save();
+      const px = p.x - camera.x + p.width / 2;
+      const py = p.y - camera.y + p.height;
+      ctx.translate(px, py);
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 20, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Yasuo wind aura when Claudio has 2 stacks ready for Tornado!
+      if (charId === 'claudio' && (p.swordStacks || 0) >= 2) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -30, 26 + Math.sin(this.time * 16) * 4, 10, Math.sin(this.time * 10) * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      let img = null;
+      let targetH = 68;
+      if (charId === 'claudio') {
+        const s = this.claudioSprites;
+        if (p.isSpinning) img = s.tornado;
+        else if (p.isAttacking) img = (p.swordComboStep % 2 === 0) ? s.slash1 : s.slash2;
+        else if (!p.onGround) img = s.jump;
+        else if (isCrouching) { img = s.crouch; targetH = 56; }
+        else if (isRunning) img = (Math.floor(this.time * 10) % 2 === 0) ? s.run1 : s.run2;
+        else img = s.idle;
+      } else {
+        const s = this.jessicaSprites;
+        if (p.shootFlashTimer > 0 || p.shootRecoil) img = s.shoot;
+        else if (isCrouching) { img = s.snipe; targetH = 58; }
+        else if (!p.onGround) img = s.jump;
+        else if (isRunning) img = (Math.floor(this.time * 10) % 2 === 0) ? s.run1 : s.run2;
+        else img = s.idle;
+      }
+
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        let scaleX = p.facing || 1;
+        if (p.isSpinning && charId === 'claudio') {
+          scaleX = (Math.cos(p.spinAngle) >= 0 ? 1 : -1);
+        }
+        const bob = isRunning ? Math.abs(Math.sin(this.time * 16)) * -3 : Math.sin(this.time * 4) * -1;
+        ctx.scale(scaleX, 1);
+        const aspect = img.naturalWidth / img.naturalHeight;
+        const drawH = targetH;
+        const drawW = drawH * aspect;
+        ctx.drawImage(img, -drawW * 0.45, -drawH + 2 + bob, drawW, drawH);
+
+        // Extra Yasuo wind-slash arc during Claudio's sword attack
+        if (charId === 'claudio' && p.isAttacking) {
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(16, -34, 34, -0.9, 0.9);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        // Caitlyn Hextech golden headshot prime glint on Jessica's rifle
+        if (charId === 'jessica' && ((p.headshotCount || 0) % 4 === 3)) {
+          ctx.fillStyle = '#fde047';
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(drawW * 0.45, -drawH * 0.56, 4.5 + Math.sin(this.time * 18) * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+      }
+
+      // Yasuo 3-pip wind charge indicator above Claudio
+      if (charId === 'claudio' && (p.swordStacks || 0) > 0) {
+        for (let st = 0; st < 3; st++) {
+          ctx.fillStyle = st < p.swordStacks ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)';
+          ctx.beginPath();
+          ctx.arc(-10 + st * 10, -76, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 1P / 2P tag
+      if (p.playerIndex !== undefined) {
+        ctx.fillStyle = p.playerIndex === 0 ? '#00d9ff' : '#ffaa00';
+        ctx.font = 'bold 7px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 4;
+        ctx.fillText(p.playerIndex === 0 ? '1P' : '2P', 0, -84);
+        ctx.shadowBlur = 0;
+      }
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.translate(p.x - camera.x + p.width / 2, p.y - camera.y + p.height / 2);
 
@@ -1139,11 +1572,8 @@ class GameRenderer {
     ctx.ellipse(0, p.height / 2 - 1, 18, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const isRunning = Math.abs(p.vx) > 0.1 && p.onGround;
-    const isCrouching = p.isCrouching && p.onGround;
     const runCycle = isRunning ? Math.sin(this.time * (p.characterId === 'claudio' ? 20 : 16)) : 0;
     const breathe = Math.sin(this.time * 4) * 1.5;
-    const charId = p.characterId || 'claudio';
 
 
     if (isRunning && !p.isAttacking) {
@@ -1673,6 +2103,101 @@ class GameRenderer {
       ctx.fillText(p.playerIndex === 0 ? '1P' : '2P', 0, -32);
       ctx.shadowBlur = 0;
     }
+
+    ctx.restore();
+  }
+
+
+  drawStudent(ctx, camera, s) {
+    if (!s || s.isDead) return;
+    if (s.invulnTimer > 0 && Math.floor(this.time * 24) % 2 === 0) return;
+
+    ctx.save();
+    const sx = s.x - camera.x + s.width / 2;
+    const sy = s.y - camera.y + s.height;
+    ctx.translate(sx, sy);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 11, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bob = Math.abs(Math.sin(s.animTime * 11)) * -3;
+    const shirt = s.role === 'book' ? '#2563eb' : (s.role === 'pencil' ? '#dc2626' : '#7c3aed');
+    const accent = s.role === 'book' ? '#38bdf8' : (s.role === 'pencil' ? '#facc15' : '#e879f9');
+
+    ctx.save();
+    ctx.scale(s.facing || 1, 1);
+    ctx.translate(0, bob);
+
+    // School backpack
+    ctx.fillStyle = accent;
+    ctx.fillRect(-12, -23, 7, 12);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-12, -23, 7, 12);
+
+    // Legs / Sneakers
+    const stride = Math.sin(s.animTime * 14) * 3;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-5 + stride * 0.4, -10, 4, 8);
+    ctx.fillRect(1 - stride * 0.4, -10, 4, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-6 + stride * 0.4, -3, 6, 3);
+    ctx.fillRect(1 - stride * 0.4, -3, 6, 3);
+
+    // Uniform torso
+    ctx.fillStyle = shirt;
+    ctx.fillRect(-6, -24, 13, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-2, -24, 5, 4);
+
+    // Head + hair + eyes
+    ctx.fillStyle = '#f5c6a5';
+    ctx.beginPath();
+    ctx.arc(1, -30, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = s.role === 'pencil' ? '#451a03' : '#18181b';
+    ctx.beginPath();
+    ctx.arc(0, -32, 7.2, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.fillRect(3, -31, 2, 2);
+
+    // Role accessory (book / giant pencil / glasses + glowing A)
+    if (s.role === 'book') {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(7, -23, 8, 9);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeRect(7, -23, 8, 9);
+    } else if (s.role === 'pencil') {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(6, -22, 13, 4);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(4, -22, 3, 4);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(19, -21, 3, 2);
+    } else {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(1, -32, 5, 3);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText('A', 9, -25);
+    }
+    ctx.restore();
+
+    // 5-Hit Pip Bar + Remaining Time Bar above student
+    for (let h = 0; h < s.maxHits; h++) {
+      ctx.fillStyle = h < s.hitsLeft ? '#22ff66' : 'rgba(255,255,255,0.2)';
+      ctx.fillRect(-12 + h * 5, -45, 4, 3);
+    }
+    const timePct = Math.max(0, s.life / s.maxLife);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(-12, -41, 24, 2.5);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-12, -41, 24 * timePct, 2.5);
 
     ctx.restore();
   }
@@ -2735,8 +3260,194 @@ class GameRenderer {
   }
 
 
+  drawVenomBoss(ctx, camera, boss) {
+    ctx.save();
+    const posX = boss.x - camera.x + boss.width / 2;
+    const posY = boss.y - camera.y + boss.height;
+    ctx.translate(posX, posY);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 62, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.4)';
+
+    const s = this.venomSprites;
+    let img = s ? s.idle : null;
+    if (s) {
+      if (boss.isDead) img = s.dead;
+      else if (boss.flashTimer > 0.05) img = s.hurt;
+      else if (boss.state === 'SLASH_DASH' || boss.state === 'TENDRIL_BARRAGE') img = s.slash;
+      else if (boss.state === 'LEAP') img = s.leap;
+      else if (boss.state === 'WALK') img = (Math.floor(boss.animTime * 6) % 2 === 0) ? s.walk : s.idle;
+    }
+
+    // Phase aura
+    if (!boss.isDead && boss.phase >= 2) {
+      ctx.save();
+      ctx.strokeStyle = boss.phase === 3 ? 'rgba(244, 63, 94, 0.65)' : 'rgba(168, 85, 247, 0.55)';
+      ctx.shadowColor = boss.phase === 3 ? '#f43f5e' : '#a855f7';
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, -76, 68 + Math.sin(boss.animTime * 8) * 6, 78, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    // Venom PNGs face LEFT by default -> flip when facing RIGHT (+1)
+    ctx.scale(boss.facing === 1 ? -1 : 1, 1);
+    const bob = boss.isDead ? 0 : Math.sin(boss.animTime * 5) * 4;
+    if (img && img.complete && img.naturalWidth > 0) {
+      const targetH = boss.isDead ? 95 : 164;
+      const drawW = targetH * (img.naturalWidth / img.naturalHeight);
+      ctx.drawImage(img, -drawW / 2, -targetH + bob, drawW, targetH);
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  drawDoctorDoomBoss(ctx, camera, boss) {
+    ctx.save();
+    const posX = boss.x - camera.x + boss.width / 2;
+    const posY = boss.y - camera.y + boss.height;
+    ctx.translate(posX, posY);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 56, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.3)';
+
+    const s = this.doomSprites;
+    let img = s ? s.idle : null;
+    let targetH = 166;
+    if (s) {
+      if (boss.isDead) {
+        img = (boss.deathElapsed || 0) < 0.85 ? s.kneel : s.dead;
+        targetH = (boss.deathElapsed || 0) < 0.85 ? 132 : 76;
+      } else if (boss.hurtTimer > 0) {
+        img = s.hurt;
+      } else if (boss.state === 'BEAM_CHARGE') {
+        img = s.beam_charge;
+      } else if (boss.state === 'BEAM') {
+        img = (Math.floor(boss.animTime * 12) % 2 === 0) ? s.beam : s.beam_fire;
+      } else if (boss.state === 'LIGHTNING') {
+        img = (Math.floor(boss.animTime * 8) % 2 === 0) ? s.lightning1 : s.lightning2;
+        targetH = 182;
+      } else if (boss.state === 'SHIELD') {
+        img = boss.stateTimer > 0.55 ? s.shield1 : s.shield;
+        targetH = 178;
+      } else if (boss.state === 'DIVE') {
+        img = boss.stateTimer > 0.65 ? s.fly_dash : s.dive;
+      } else if (boss.state === 'HOVER') {
+        img = Math.abs(boss.vx) > 2.2 ? s.fly_dash : s.hover;
+      } else if (boss.state === 'WALK') {
+        const walkFrames = [s.walk1, s.walk2, s.walk3, s.walk2];
+        img = walkFrames[Math.floor(boss.animTime * 7) % 4];
+      } else {
+        img = s.idle;
+      }
+    }
+
+    ctx.save();
+    // Doom sprites face RIGHT by default -> flip when facing LEFT (-1)
+    ctx.scale(boss.facing === -1 ? -1 : 1, 1);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const drawW = targetH * (img.naturalWidth / img.naturalHeight);
+      ctx.drawImage(img, -drawW / 2, -targetH, drawW, targetH);
+    }
+    ctx.restore();
+
+    // Hexagonal green arcane force shield when active
+    if (!boss.isDead && boss.shieldTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#22ff66';
+      ctx.fillStyle = 'rgba(34, 255, 102, 0.14)';
+      ctx.shadowColor = '#22ff66';
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, -82, 86, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawAnalfabetusBoss(ctx, camera, boss) {
+    ctx.save();
+    const posX = boss.x - camera.x + boss.width / 2;
+    const posY = boss.y - camera.y + boss.height;
+    ctx.translate(posX, posY);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 68, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.5)';
+
+    const s = this.analfabetusSprites;
+    let img = s ? s.idle : null;
+    if (s) {
+      if (boss.isDead) img = s.dead;
+      else if (boss.hurtTimer > 0) img = s.hurt;
+      else if (boss.state === 'ATTACK') img = s.attack;
+      else if (boss.state === 'STORM') img = s.storm;
+      else img = (Math.floor(boss.animTime * 4) % 2 === 0) ? s.idle : s.idle2;
+    }
+
+    // Orbiting corrupted glowing letters around Analfabetus
+    if (!boss.isDead) {
+      const glyphs = ['Я', 'Ǝ', '✗', '?', 'A', 'B'];
+      ctx.save();
+      ctx.font = 'bold 14px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 6; i++) {
+        const ang = boss.animTime * 2.2 + (Math.PI * 2 * i) / 6;
+        const ox = Math.cos(ang) * 96;
+        const oy = -88 + Math.sin(ang) * 48;
+        ctx.fillStyle = i % 2 === 0 ? '#fb7185' : '#fde047';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 10;
+        ctx.fillText(glyphs[i], ox, oy);
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    // Analfabetus raw sheet faces RIGHT -> flip when facing LEFT (-1)
+    ctx.scale(boss.facing === -1 ? -1 : 1, 1);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const targetH = boss.isDead ? 105 : 185;
+      const drawW = targetH * (img.naturalWidth / img.naturalHeight);
+      ctx.drawImage(img, -drawW / 2, -targetH, drawW, targetH);
+    }
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   drawBoss(ctx, camera, boss) {
     if (boss.hiddenByDragon) return;
+    if (boss.isVenom) {
+      this.drawVenomBoss(ctx, camera, boss);
+      return;
+    }
+    if (boss.isDoctorDoom) {
+      this.drawDoctorDoomBoss(ctx, camera, boss);
+      return;
+    }
+    if (boss.isAnalfabetus) {
+      this.drawAnalfabetusBoss(ctx, camera, boss);
+      return;
+    }
     if (boss.isGhidorah) {
       this.drawKingGhidorah(ctx, camera, boss);
       return;
@@ -3605,7 +4316,136 @@ class GameRenderer {
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      if (p.type === 'arrow') {
+      if (p.type === 'tornado') {
+        // Spinning multi-layered Yasuo whirlwind funnel!
+        ctx.save();
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 18;
+        for (let i = 0; i < 6; i++) {
+          const yOff = -44 + i * 16;
+          const radX = 12 + (5 - i) * 5 + Math.sin(this.time * 24 + i) * 4;
+          ctx.strokeStyle = i % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+          ctx.lineWidth = 4 - i * 0.35;
+          ctx.beginPath();
+          ctx.ellipse(Math.sin(this.time * 18 + i) * 5, yOff, radX, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+      } else if (p.type === 'sniper_bullet' || p.type === 'sniper_headshot') {
+        const isHead = p.type === 'sniper_headshot';
+        const angle = Math.atan2(p.vy, p.vx);
+        ctx.rotate(angle);
+        ctx.shadowColor = isHead ? '#fbbf24' : '#38bdf8';
+        ctx.shadowBlur = isHead ? 18 : 12;
+        ctx.fillStyle = isHead ? '#fde047' : '#38bdf8';
+        ctx.fillRect(isHead ? -28 : -18, isHead ? -3.5 : -2, isHead ? 44 : 28, isHead ? 7 : 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(isHead ? -22 : -14, isHead ? -1.5 : -1, isHead ? 36 : 22, isHead ? 3 : 2);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'hextech_trap') {
+        ctx.rotate(p.rotation || this.time * 8);
+        ctx.fillStyle = '#0284c7';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-6, -6, 12, 12);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'student_book') {
+        ctx.rotate(this.time * 12);
+        ctx.fillStyle = '#2563eb';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(-8, -6, 16, 12);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(-6, -4, 12, 8);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'student_pencil') {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.fillStyle = '#facc15';
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 8;
+        ctx.fillRect(-10, -2.5, 18, 5);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(-13, -2.5, 4, 5);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(8, -2.5); ctx.lineTo(14, 0); ctx.lineTo(8, 2.5);
+        ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'student_letter') {
+        ctx.font = 'bold 14px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.shadowColor = '#c084fc';
+        ctx.shadowBlur = 12;
+        ctx.fillText(p.glyph || 'A', 0, 5);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'venom_tendril') {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = '#a855f7';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'doom_plasma') {
+        ctx.fillStyle = '#22ff66';
+        ctx.shadowColor = '#22ff66';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius || 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dcfce7';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'letter_chaos') {
+        ctx.rotate(Math.sin(this.time * 14) * 0.4);
+        ctx.font = 'bold 16px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fb7185';
+        ctx.shadowColor = '#ff0044';
+        ctx.shadowBlur = 12;
+        ctx.fillText(p.glyph || 'Я', 0, 6);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'ink_blob') {
+        ctx.fillStyle = '#09090b';
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius || 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+      } else if (p.type === 'erasure_beam') {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.fillStyle = '#ff0044';
+        ctx.shadowColor = '#ff0044';
+        ctx.shadowBlur = 18;
+        ctx.fillRect(-20, -6, 40, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-16, -2, 32, 4);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'arrow') {
 
         const angle = Math.atan2(p.vy, p.vx);
         ctx.rotate(angle);

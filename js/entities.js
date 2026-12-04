@@ -61,23 +61,28 @@ class Player {
 
     if (this.characterId === 'claudio') {
 
-      this.speed = 5.2;
+      this.speed = 5.4;
       this.grenades = 15;
-      this.meleeDamage = 350;
-      this.meleeRange = 75;
+      this.meleeDamage = 260;
+      this.meleeRange = 88;
       this.hasWarPaint = true;
-      this.weapon = 'AXE';
+      this.weapon = 'SWORD';
       this.ammo = Infinity;
+      this.swordStacks = 0;
+      this.swordStackTimer = 0;
+      this.swordComboStep = 0;
     } else if (this.characterId === 'jessica') {
 
-      this.speed = 5.2;
+      this.speed = 5.3;
       this.grenades = 12;
       this.meleeDamage = 95;
       this.meleeRange = 45;
-      this.weapon = 'BOW';
-      this.ammo = 180;
+      this.weapon = 'SNIPER';
+      this.ammo = Infinity;
       this.pickupMultiplier = 1.35;
       this.bowCombo = 0;
+      this.headshotCount = 0;
+      this.studentCooldown = 0;
       this.damageResistance = 0.75;
       this.maxHp = 120;
       this.hp = 120;
@@ -137,6 +142,13 @@ class Player {
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.shootFlashTimer > 0) this.shootFlashTimer -= dt;
     if (this.meleeTimer > 0) this.meleeTimer -= dt;
+    if (this.studentCooldown > 0) this.studentCooldown = Math.max(0, this.studentCooldown - dt);
+    if (this.swordStackTimer > 0) {
+      this.swordStackTimer -= dt;
+      if (this.swordStackTimer <= 0) {
+        this.swordStacks = 0;
+      }
+    }
     if (this.meleeAttackTime > 0) {
       this.meleeAttackTime -= dt;
       if (this.meleeAttackTime <= 0) {
@@ -254,15 +266,11 @@ class Player {
 
     if (shootPressed) {
 
-      if (this.weapon === 'AXE') {
-
-        if (lookDown) {
-
-          this.attackDirection = 'vertical';
-        } else {
-
-          this.attackDirection = 'horizontal';
-        }
+      if (this.weapon === 'SWORD') {
+        this.attackDirection = lookDown ? 'vertical' : 'horizontal';
+        this.trySwordAttack(game);
+      } else if (this.weapon === 'AXE') {
+        this.attackDirection = lookDown ? 'vertical' : 'horizontal';
         this.tryAxeMeleeAttack(game);
       } else {
         this.tryShoot(game);
@@ -271,9 +279,11 @@ class Player {
 
 
     if (bombPressed) {
-      if (this.weapon === 'AXE' && this.grenades > 0) {
+      if ((this.weapon === 'AXE' || this.weapon === 'SWORD') && this.grenades > 0) {
 
         this.tryAxeSpinAttack(game);
+      } else if (this.characterId === 'jessica' && this.playerIndex === 0) {
+        this.trySummonStudents(game);
       } else if (this.grenades > 0) {
         this.throwGrenade(game);
       }
@@ -287,15 +297,142 @@ class Player {
 
     if (executionPressed) {
       if (!this.inSlug) {
-        if (this.weapon === 'AXE' || this.characterId === 'claudio') {
+        if (this.weapon === 'AXE' || this.weapon === 'SWORD' || this.characterId === 'claudio') {
           this.tryAxeExecutionJump(game);
-        } else if (this.weapon === 'BOW' || this.characterId === 'jessica') {
+        } else if (this.characterId === 'jessica' && this.playerIndex === 1) {
+          this.trySummonStudents(game);
+        } else if (this.characterId === 'jessica' || this.weapon === 'SNIPER') {
+          this.trySniperUltimate(game);
+        } else if (this.weapon === 'BOW') {
           this.tryBowSpecialRain(game);
         }
       }
     }
   }
 
+
+  trySwordAttack(game) {
+    if (this.meleeTimer > 0) return false;
+
+    this.meleeTimer = 0.22;
+    this.isAttacking = true;
+    this.meleeAttackTime = 0.24;
+    this.swordComboStep = ((this.swordComboStep || 0) + 1) % 2;
+
+    const dashDistance = 10;
+    this.x += this.facing * dashDistance;
+    audio.playSwordSlash(this.swordComboStep);
+
+    const attackRange = this.meleeRange || 88;
+    const pcx = this.x + this.width / 2;
+    const pcy = this.y + this.height / 2;
+    const hitTargets = [];
+
+    game.enemies.forEach(e => {
+      const ecx = e.x + e.width / 2;
+      const ecy = e.y + e.height / 2;
+      const dx = ecx - pcx;
+      const dist = Math.hypot(dx, ecy - pcy);
+      if (dist < attackRange && (dx * this.facing > -18) && Math.abs(ecy - pcy) < 65) {
+        hitTargets.push(e);
+      }
+    });
+
+    if (game.boss && !game.boss.isDead) {
+      const bcx = game.boss.x + game.boss.width / 2;
+      const bcy = game.boss.y + game.boss.height / 2;
+      const dx = bcx - pcx;
+      const dist = Math.hypot(dx, bcy - pcy);
+      if (dist < attackRange + 95 && (dx * this.facing > -40)) {
+        hitTargets.push(game.boss);
+      }
+    }
+
+    if (game.map && game.map.destructibles) {
+      game.map.destructibles.forEach(obj => {
+        if (obj.destroyed) return;
+        const ocx = obj.x + obj.width / 2;
+        const ocy = obj.y + obj.height / 2;
+        if (Math.hypot(ocx - pcx, ocy - pcy) < attackRange && ((ocx - pcx) * this.facing > -15)) {
+          obj.hp -= 40;
+          game.spawnSpark(ocx, ocy);
+          if (obj.hp <= 0) {
+            obj.destroyed = true;
+            game.spawnExplosion(ocx, ocy, obj.type === 'barrel' ? 55 : 25);
+            audio.playExplosion(obj.type === 'barrel');
+            if (obj.type !== 'barrel') game.pickups.push(new Pickup(obj.x, obj.y, 'BOMB'));
+          }
+        }
+      });
+    }
+
+    if (hitTargets.length > 0) {
+      this.swordStacks = (this.swordStacks || 0) + 1;
+      this.swordStackTimer = 6.0;
+      const dmg = this.meleeDamage || 260;
+
+      hitTargets.forEach(t => {
+        if (t.takeDamage) {
+          t.takeDamage(dmg, Math.atan2(0, this.facing), game);
+        }
+        if (t.vx !== undefined && !t.isBoss) {
+          t.vx = this.facing * 8;
+          t.vy = -3;
+        }
+        for (let i = 0; i < 6; i++) {
+          game.particles.push({
+            type: 'spark',
+            x: t.x + t.width / 2,
+            y: t.y + t.height / 2,
+            vx: this.facing * (4 + Math.random() * 6),
+            vy: (Math.random() - 0.5) * 6,
+            life: 0.3,
+            maxLife: 0.3
+          });
+        }
+      });
+
+      game.triggerScreenShake(5, 0.12);
+
+      if (this.swordStacks >= 3) {
+        this.swordStacks = 0;
+        this.swordStackTimer = 0;
+        const tProj = new Projectile(
+          pcx + this.facing * 24,
+          pcy - 6,
+          this.facing * 13,
+          0,
+          'tornado',
+          280,
+          true,
+          38,
+          1.6
+        );
+        tProj.hitSet = new Set();
+        game.projectiles.push(tProj);
+        audio.playTornado();
+        game.triggerScreenShake(11, 0.3);
+        game.addFloatingText(this.x, this.y - 36, '🌪️ HASAGI! FURACÃO! 🌪️', '#38bdf8', 15);
+      } else {
+        const stackBadge = this.swordStacks === 2 ? '⚡ AÇO 2/3 (PRÓXIMO: FURACÃO!)' : `⚔️ ESPADADA ${this.swordStacks}/3`;
+        game.addFloatingText(this.x, this.y - 26, stackBadge, this.swordStacks === 2 ? '#38bdf8' : '#e0f2fe', 12);
+      }
+      return true;
+    }
+
+    for (let i = 0; i < 4; i++) {
+      game.particles.push({
+        type: 'spark',
+        x: pcx + this.facing * 30,
+        y: pcy + (Math.random() - 0.5) * 18,
+        vx: this.facing * (4 + Math.random() * 4),
+        vy: (Math.random() - 0.5) * 4,
+        life: 0.18,
+        maxLife: 0.18
+      });
+    }
+    return false;
+  }
 
   tryAxeMeleeAttack(game) {
     if (this.meleeTimer > 0) return;
@@ -493,7 +630,9 @@ class Player {
     game.triggerScreenShake(10, 0.6);
     
 
-    game.addFloatingText(this.x, this.y - 35, '⚔️ SPIN DEVASTADOR 360° ⚔️', '#ff3300', 15);
+    const label = this.weapon === 'SWORD' ? '🌪️ TEMPESTADE DE LÂMINAS 360° 🌪️' : '⚔️ SPIN DEVASTADOR 360° ⚔️';
+    const col = this.weapon === 'SWORD' ? '#38bdf8' : '#ff3300';
+    game.addFloatingText(this.x, this.y - 35, label, col, 15);
     
 
     let hitCount = 0;
@@ -584,7 +723,9 @@ class Player {
 
     audio.playAxeSwing();
     game.triggerScreenShake(8, 0.25);
-    game.addFloatingText(this.x + this.width / 2, this.y - 25, '⚡ DEGOLAR! ⚡', '#ff0000', 16);
+    const execText = this.weapon === 'SWORD' ? '🌪️ ÚLTIMO SUSPIRO! 🌪️' : '⚡ DEGOLAR! ⚡';
+    const execColor = this.weapon === 'SWORD' ? '#38bdf8' : '#ff0000';
+    game.addFloatingText(this.x + this.width / 2, this.y - 25, execText, execColor, 16);
 
     for (let i = 0; i < 25; i++) {
       game.particles.push({
@@ -673,6 +814,63 @@ class Player {
     }
   }
 
+  trySniperUltimate(game) {
+    if (this.shootCooldown > 0) return false;
+    this.shootCooldown = 0.75;
+    this.shootFlashTimer = 0.14;
+    this.shootRecoil = true;
+    setTimeout(() => { this.shootRecoil = false; }, 110);
+
+    const sx = this.x + (this.facing === 1 ? this.width + 6 : -6);
+    const sy = this.y + (this.isCrouching ? 26 : 16);
+    const target = game.getClosestEnemy(sx, sy);
+    let dx = this.facing;
+    let dy = 0;
+    if (target) {
+      const tx = target.x + target.width / 2;
+      const ty = target.y + target.height / 2;
+      const dist = Math.hypot(tx - sx, ty - sy) || 1;
+      dx = (tx - sx) / dist;
+      dy = (ty - sy) / dist;
+      this.facing = dx >= 0 ? 1 : -1;
+    }
+
+    const ult = new Projectile(sx, sy, dx * 34, dy * 34, 'sniper_headshot', 320, true, 10, 1.5);
+    ult.pierceLeft = 4;
+    ult.hitSet = new Set();
+    game.projectiles.push(ult);
+
+    audio.playSniperShot(true);
+    game.triggerScreenShake(10, 0.25);
+    game.addFloatingText(this.x, this.y - 30, '🎯 ÁS NA MANGA! (HEXTECH RAIL) 🎯', '#fbbf24', 14);
+    return true;
+  }
+
+  trySummonStudents(game) {
+    if (this.studentCooldown > 0) {
+      game.addFloatingText(this.x, this.y - 22, `⏳ AGUARDE ${Math.ceil(this.studentCooldown)}s`, '#94a3b8', 11);
+      return false;
+    }
+    this.studentCooldown = 6.0;
+    if (!game.students) game.students = [];
+
+    // Replace previous students from this Jessica so max 3 active per player
+    game.students = game.students.filter(st => st.ownerIndex !== this.playerIndex);
+
+    const roles = ['book', 'pencil', 'letter'];
+    roles.forEach((role, idx) => {
+      const offsetX = -24 + idx * 24;
+      const st = new StudentAlly(this.x + offsetX, this.y - 12, role, this.playerIndex, this);
+      game.students.push(st);
+      game.spawnSpark(st.x + st.width / 2, st.y + st.height / 2);
+    });
+
+    audio.playStudentSummon();
+    game.triggerScreenShake(5, 0.15);
+    game.addFloatingText(this.x, this.y - 34, '📚 TURMA DA JESSICA! (15s / 5 HITS) 📚', '#38bdf8', 13);
+    return true;
+  }
+
   tryBowSpecialRain(game) {
     if (this.shootCooldown > 0) return false;
     this.shootCooldown = 0.8;
@@ -698,6 +896,7 @@ class Player {
 
     let fireDelay = 0.18;
     switch (this.weapon) {
+      case 'SNIPER': fireDelay = 0.24; break;
       case 'BOW': fireDelay = 0.14; break;
       case 'HMG': fireDelay = 0.08; break;
       case 'SHOTGUN': fireDelay = 0.45; break;
@@ -742,17 +941,27 @@ class Player {
     this.spawnWeaponProjectiles(game, spawnX, spawnY, ndx, ndy);
 
 
-    if (this.weapon !== 'AXE' && this.weapon !== 'BOW') {
+    if (this.weapon !== 'AXE' && this.weapon !== 'SWORD' && this.weapon !== 'BOW') {
       game.spawnCasing(this.x + this.width / 2, this.y + 16, -this.facing);
     }
 
 
-    if (this.weapon !== 'PISTOL' && this.weapon !== 'AXE') {
+    if (this.weapon !== 'PISTOL' && this.weapon !== 'AXE' && this.weapon !== 'SWORD' && this.weapon !== 'SNIPER') {
       this.ammo--;
       if (this.ammo <= 0) {
-        this.weapon = 'PISTOL';
-        this.ammo = Infinity;
-        game.addFloatingText(this.x, this.y - 10, 'PISTOL', '#ffffff');
+        if (this.characterId === 'jessica') {
+          this.weapon = 'SNIPER';
+          this.ammo = Infinity;
+          game.addFloatingText(this.x, this.y - 10, 'SNIPER HEXTECH', '#38bdf8');
+        } else if (this.characterId === 'claudio') {
+          this.weapon = 'SWORD';
+          this.ammo = Infinity;
+          game.addFloatingText(this.x, this.y - 10, 'KATANA DO VENTO', '#38bdf8');
+        } else {
+          this.weapon = 'PISTOL';
+          this.ammo = Infinity;
+          game.addFloatingText(this.x, this.y - 10, 'PISTOL', '#ffffff');
+        }
       }
     }
   }
@@ -761,6 +970,23 @@ class Player {
     const speed = 14;
 
     switch (this.weapon) {
+      case 'SNIPER':
+        this.headshotCount = (this.headshotCount || 0) + 1;
+        if (this.headshotCount % 4 === 0) {
+          audio.playSniperShot(true);
+          const hs = new Projectile(sx, sy, dx * 32, dy * 32, 'sniper_headshot', 200, true, 7, 1.4);
+          hs.pierceLeft = 2;
+          hs.hitSet = new Set();
+          game.projectiles.push(hs);
+          game.triggerScreenShake(5, 0.12);
+          game.addFloatingText(sx, sy - 20, '🎯 HEADSHOT!', '#fbbf24', 13);
+        } else {
+          audio.playSniperShot(false);
+          game.projectiles.push(new Projectile(sx, sy, dx * 28, dy * 28, 'sniper_bullet', 95, true, 4.5, 1.5));
+          game.triggerScreenShake(2, 0.05);
+        }
+        break;
+
       case 'BOW':
 
         audio.playBowShot();
@@ -837,6 +1063,15 @@ class Player {
   throwGrenade(game) {
     if (this.grenades <= 0) return;
     this.grenades--;
+
+    if (this.characterId === 'jessica' && this.weapon === 'SNIPER') {
+      audio.playSniperShot(true);
+      const gvx = this.facing * 12;
+      const gvy = -5.5;
+      game.projectiles.push(new Projectile(this.x + this.width / 2, this.y + 12, gvx, gvy, 'hextech_trap', 210, true, 8, 1.9, false, true));
+      game.addFloatingText(this.x, this.y - 18, '⚡ ARMADILHA HEXTECH!', '#00d9ff', 12);
+      return;
+    }
 
     if (this.characterId === 'jessica' && this.weapon === 'BOW') {
 
@@ -967,13 +1202,16 @@ class Player {
     this.hp = 100;
     
     if (this.characterId === 'claudio') {
-      this.weapon = 'AXE';
+      this.weapon = 'SWORD';
       this.ammo = Infinity;
       this.hasWarPaint = true;
+      this.swordStacks = 0;
+      this.swordStackTimer = 0;
       this.grenades = 15;
     } else if (this.characterId === 'jessica') {
-      this.weapon = 'BOW';
-      this.ammo = 180;
+      this.weapon = 'SNIPER';
+      this.ammo = Infinity;
+      this.headshotCount = 0;
       this.grenades = 12;
     } else if (this.characterId === 'fio') {
       this.weapon = 'HMG';
@@ -995,9 +1233,9 @@ class Player {
 
   equipWeapon(type, ammoCount, game) {
 
-    if (this.characterId === 'claudio' && type !== 'AXE') {
-      game.addFloatingText(this.x, this.y - 20, 'MACHADO ETERNO!', '#ffcc00', 11);
-      audio.announce("LEVIATHAN AXE");
+    if (this.characterId === 'claudio' && type !== 'AXE' && type !== 'SWORD') {
+      game.addFloatingText(this.x, this.y - 20, 'ESPADA DO VENTO ETERNA!', '#38bdf8', 11);
+      audio.playSwordSlash(0);
       return;
     }
 
@@ -1022,6 +1260,124 @@ class Player {
 
     audio.announce(announceName);
     game.addFloatingText(this.x, this.y - 20, announceName + "!", '#ffcc00', 13);
+  }
+}
+
+
+class StudentAlly {
+  constructor(x, y, role = 'book', ownerIndex = 0, ownerRef = null) {
+    this.x = x;
+    this.y = y;
+    this.width = 24;
+    this.height = 34;
+    this.vx = 0;
+    this.vy = 0;
+    this.onGround = false;
+    this.facing = ownerRef ? ownerRef.facing : 1;
+    this.role = role; // 'book' (Leo), 'pencil' (Bia), 'letter' (Gabi)
+    this.name = role === 'book' ? 'LÉO' : (role === 'pencil' ? 'BIA' : 'GABI');
+    this.ownerIndex = ownerIndex;
+    this.ownerRef = ownerRef;
+    this.life = 15.0;
+    this.maxLife = 15.0;
+    this.hitsLeft = 5;
+    this.maxHits = 5;
+    this.invulnTimer = 0.4;
+    this.attackCooldown = 0.35 + Math.random() * 0.3;
+    this.animTime = Math.random() * 6;
+    this.slotOffset = role === 'book' ? -52 : (role === 'pencil' ? -26 : 36);
+    this.isDead = false;
+  }
+
+  takeHit(game) {
+    if (this.isDead || this.invulnTimer > 0) return;
+    this.hitsLeft--;
+    this.invulnTimer = 0.5;
+    audio.playHit();
+    game.spawnSpark(this.x + this.width / 2, this.y + this.height / 2);
+    if (this.hitsLeft <= 0) {
+      this.isDead = true;
+      game.spawnSmoke(this.x + this.width / 2, this.y + this.height / 2, 10);
+      game.addFloatingText(this.x, this.y - 12, `${this.name} RECUOU!`, '#f87171', 10);
+    }
+  }
+
+  update(dt, game) {
+    if (this.isDead) return false;
+    this.animTime += dt;
+    this.life -= dt;
+    if (this.life <= 0) {
+      this.isDead = true;
+      game.spawnSmoke(this.x + this.width / 2, this.y + this.height / 2, 8);
+      return false;
+    }
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.attackCooldown > 0) this.attackCooldown -= dt;
+
+    // Follow owner (Jessica)
+    const owner = (game.players && game.players[this.ownerIndex]) || this.ownerRef || game.player;
+    if (owner && !owner.isDead) {
+      const desiredX = owner.x + this.slotOffset * (owner.facing || 1);
+      const dx = desiredX - this.x;
+      if (Math.abs(dx) > 14) {
+        this.vx = Math.sign(dx) * Math.min(4.8, Math.abs(dx) * 0.14);
+        this.facing = Math.sign(dx) || this.facing;
+      } else {
+        this.vx *= 0.7;
+        this.facing = owner.facing || this.facing;
+      }
+      if (this.onGround && (owner.y < this.y - 45 || Math.abs(dx) > 220)) {
+        this.vy = -10.0;
+        this.onGround = false;
+      }
+      if (Math.hypot(owner.x - this.x, owner.y - this.y) > 460) {
+        this.x = owner.x + this.slotOffset;
+        this.y = owner.y - 12;
+        this.vy = 0;
+      }
+    }
+
+    this.vy += 0.48;
+    if (this.vy > 13) this.vy = 13;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.onGround = false;
+    game.resolveVerticalCollision(this);
+    if (this.y > game.canvas.height + 60 && owner) {
+      this.x = owner.x;
+      this.y = owner.y - 20;
+      this.vy = 0;
+    }
+
+    // Auto-target nearest enemy or boss
+    const target = game.getClosestEnemy(this.x + this.width / 2, this.y + this.height / 2);
+    if (target && this.attackCooldown <= 0) {
+      const tx = target.x + target.width / 2;
+      const ty = target.y + target.height / 2;
+      const sx = this.x + this.width / 2;
+      const sy = this.y + this.height * 0.45;
+      const dist = Math.hypot(tx - sx, ty - sy);
+      if (dist < 560) {
+        const ndx = (tx - sx) / (dist || 1);
+        const ndy = (ty - sy) / (dist || 1);
+        this.facing = ndx >= 0 ? 1 : -1;
+
+        if (this.role === 'book') {
+          this.attackCooldown = 0.85;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 13, ndy * 13, 'student_book', 52, true, 9, 1.8));
+        } else if (this.role === 'pencil') {
+          this.attackCooldown = 0.48;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 18, ndy * 18, 'student_pencil', 42, true, 6, 1.5));
+        } else {
+          this.attackCooldown = 0.72;
+          const letterProj = new Projectile(sx, sy, ndx * 12, ndy * 12, 'student_letter', 48, true, 9, 2.1, true);
+          const chars = ['A', 'B', 'C', 'E', 'O', '★'];
+          letterProj.glyph = chars[Math.floor(Math.random() * chars.length)];
+          game.projectiles.push(letterProj);
+        }
+      }
+    }
+    return true;
   }
 }
 
@@ -3311,6 +3667,518 @@ class Pickup {
       case 'LASER': this.icon = 'L'; this.color = '#00ffff'; this.ammo = 100; break;
       case 'BOMB': this.icon = 'B'; this.color = '#e11d48'; this.ammo = 10; break;
       default: this.icon = '★'; this.color = '#ffd700'; this.ammo = 0; break;
+    }
+  }
+}
+
+
+// ==================== MAP 2 BOSS 1: VENOM ====================
+class VenomBoss {
+  constructor(x, y) {
+    this.isBoss = true;
+    this.isVenom = true;
+    this.type = 'VENOM';
+    this.x = x;
+    this.y = y;
+    this.width = 128;
+    this.height = 148;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = -1;
+    this.hp = 2600;
+    this.maxHp = 2600;
+    this.phase = 1;
+    this.phaseLabels = ['CAÇADOR SIMBIONTE', 'FÚRIA DE TENTÁCULOS', 'CARNIFICINA TOTAL'];
+    this.state = 'IDLE';
+    this.stateTimer = 1.1;
+    this.animTime = 0;
+    this.flashTimer = 0;
+    this.onGround = false;
+    this.isDead = false;
+    this.deathTimer = 0;
+  }
+
+  takeDamage(amount, game) {
+    if (this.isDead) return;
+    this.hp -= amount;
+    this.flashTimer = 0.12;
+    audio.playHit();
+    if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
+      this.phase = 2;
+      audio.playVenomRoar();
+      game.triggerScreenShake(12, 0.35);
+      game.addFloatingText(this.x, this.y - 30, '🕷️ VENOM: FÚRIA DE TENTÁCULOS! 🕷️', '#c084fc', 15);
+    } else if (this.hp <= this.maxHp * 0.3 && this.phase === 2) {
+      this.phase = 3;
+      audio.playVenomRoar();
+      game.triggerScreenShake(16, 0.45);
+      game.addFloatingText(this.x, this.y - 30, '🔥 VENOM: CARNIFICINA TOTAL! 🔥', '#f43f5e', 16);
+    }
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.isDead = true;
+      this.state = 'DEAD';
+      this.deathTimer = 2.0;
+      audio.playExplosion(true);
+      audio.playVenomRoar();
+      game.triggerScreenShake(18, 0.6);
+      game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 90);
+      game.players.forEach(p => { p.score += 5000; });
+      game.addFloatingText(this.x, this.y - 40, '💀 VENOM DERROTADO! +5000 💀', '#38bdf8', 17);
+      if (game.completeVenomBattle) game.completeVenomBattle(this);
+    }
+  }
+
+  update(dt, player, game) {
+    this.animTime += dt;
+    if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.isDead) {
+      this.deathTimer -= dt;
+      return;
+    }
+
+    const pcx = player.x + player.width / 2;
+    const bcx = this.x + this.width / 2;
+    this.facing = pcx < bcx ? -1 : 1;
+
+    this.stateTimer -= dt;
+    if (this.state === 'IDLE' || this.state === 'WALK') {
+      const dist = Math.abs(pcx - bcx);
+      if (dist > 220) {
+        this.state = 'WALK';
+        this.vx = this.facing * (3.0 + this.phase * 0.6);
+      } else {
+        this.vx *= 0.8;
+      }
+      if (this.stateTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.36) {
+          this.state = 'SLASH_DASH';
+          this.stateTimer = 0.65;
+          this.vx = this.facing * (10.5 + this.phase * 1.4);
+          audio.playVenomRoar();
+        } else if (roll < 0.72) {
+          this.state = 'TENDRIL_BARRAGE';
+          this.stateTimer = 0.8;
+          this.vx = 0;
+          const count = 2 + this.phase;
+          for (let i = 0; i < count; i++) {
+            const spread = (i - (count - 1) / 2) * 0.16;
+            const ang = (this.facing === 1 ? 0 : Math.PI) + spread;
+            game.projectiles.push(new Projectile(bcx + this.facing * 40, this.y + 52, Math.cos(ang) * 9.5, Math.sin(ang) * 9.5, 'venom_tendril', 18, false, 9, 2.2));
+          }
+          audio.playSwordSlash(1);
+        } else {
+          this.state = 'LEAP';
+          this.stateTimer = 1.1;
+          this.vy = -13.5;
+          this.vx = this.facing * 7.2;
+          this.onGround = false;
+          audio.playJump();
+        }
+      }
+    } else if (this.state === 'SLASH_DASH') {
+      if (this.stateTimer <= 0) {
+        this.state = 'IDLE';
+        this.stateTimer = Math.max(0.55, 1.1 - this.phase * 0.18);
+        this.vx = 0;
+      }
+    } else if (this.state === 'TENDRIL_BARRAGE') {
+      if (this.stateTimer <= 0) {
+        this.state = 'IDLE';
+        this.stateTimer = Math.max(0.5, 1.0 - this.phase * 0.15);
+      }
+    } else if (this.state === 'LEAP') {
+      if (this.onGround && this.vy >= 0 && this.stateTimer < 0.9) {
+        game.triggerScreenShake(12, 0.3);
+        audio.playExplosion(false);
+        game.spawnExplosion(bcx, this.y + this.height, 55);
+        game.projectiles.push(new Projectile(bcx - 20, this.y + this.height - 18, -8, 0, 'venom_tendril', 18, false, 10, 1.4));
+        game.projectiles.push(new Projectile(bcx + 20, this.y + this.height - 18, 8, 0, 'venom_tendril', 18, false, 10, 1.4));
+        this.state = 'IDLE';
+        this.stateTimer = 0.8;
+        this.vx = 0;
+      }
+    }
+
+    this.vy += 0.55;
+    if (this.vy > 15) this.vy = 15;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.onGround = false;
+    const groundY = game.canvas.height - 80;
+    if (this.y + this.height >= groundY) {
+      this.y = groundY - this.height;
+      this.vy = 0;
+      this.onGround = true;
+    }
+    this.x = Math.max(1500, Math.min(2320, this.x));
+
+    // Contact damage to players & students
+    game.players.forEach(p => {
+      if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - (this.y + this.height / 2)) < 68) {
+        p.takeDamage(16, game);
+      }
+    });
+    if (game.students) {
+      game.students.forEach(st => {
+        if (!st.isDead && Math.hypot((st.x + st.width / 2) - bcx, (st.y + st.height / 2) - (this.y + this.height / 2)) < 64) {
+          st.takeHit(game);
+        }
+      });
+    }
+  }
+}
+
+
+// ==================== MAP 2 BOSS 2: DOCTOR DOOM ====================
+class DoctorDoomBoss {
+  constructor(x, y) {
+    this.isBoss = true;
+    this.isDoctorDoom = true;
+    this.type = 'DOOM';
+    this.x = x;
+    this.y = y;
+    this.width = 122;
+    this.height = 154;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = -1;
+    this.hp = 3300;
+    this.maxHp = 3300;
+    this.phase = 1;
+    this.phaseLabels = ['SOBERANO DE LATVÉRIA', 'FÚRIA ARCANA', 'PODER ABSOLUTO DE DOOM'];
+    this.state = 'WALK';
+    this.stateTimer = 1.2;
+    this.shieldTimer = 0;
+    this.hurtTimer = 0;
+    this.deathElapsed = 0;
+    this.beamFired = false;
+    this.animTime = 0;
+    this.flashTimer = 0;
+    this.baseY = y;
+    this.isDead = false;
+  }
+
+  takeDamage(amount, game) {
+    if (this.isDead) return;
+    const actual = this.shieldTimer > 0 ? amount * 0.45 : amount;
+    this.hp -= actual;
+    this.flashTimer = 0.1;
+    if (amount >= 140 && this.shieldTimer <= 0 && this.state !== 'DIVE') {
+      this.hurtTimer = 0.22;
+    }
+    audio.playHit();
+    if (this.shieldTimer > 0) {
+      game.addFloatingText(this.x + 40, this.y - 10, '🛡️ ESCUDO ARCANA!', '#34d399', 10);
+    }
+    if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
+      this.phase = 2;
+      audio.playDoomBlast();
+      game.triggerScreenShake(14, 0.4);
+      game.addFloatingText(this.x, this.y - 34, '⚡ DOOM: FÚRIA ARCANA DE LATVÉRIA! ⚡', '#34d399', 16);
+    } else if (this.hp <= this.maxHp * 0.3 && this.phase === 2) {
+      this.phase = 3;
+      this.shieldTimer = 3.0;
+      audio.playDoomBlast();
+      game.triggerScreenShake(18, 0.5);
+      game.addFloatingText(this.x, this.y - 34, '👑 AJOELHEM-SE PERANTE DOOM! 👑', '#22ff66', 17);
+    }
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.isDead = true;
+      this.state = 'DEAD';
+      audio.playExplosion(true);
+      audio.playDoomBlast();
+      game.triggerScreenShake(20, 0.7);
+      game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 100);
+      game.players.forEach(p => { p.score += 7500; });
+      game.addFloatingText(this.x, this.y - 40, '⚡ DOCTOR DOOM DERROTADO! +7500 ⚡', '#34d399', 17);
+      if (game.completeDoomBattle) game.completeDoomBattle(this);
+    }
+  }
+
+  update(dt, player, game) {
+    this.animTime += dt;
+    if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.shieldTimer > 0) this.shieldTimer -= dt;
+    if (this.hurtTimer > 0) this.hurtTimer -= dt;
+    if (this.isDead) {
+      this.deathElapsed += dt;
+      const groundY = game.canvas.height - 80;
+      if (this.y + this.height < groundY) {
+        this.y = Math.min(groundY - this.height, this.y + 8);
+      }
+      return;
+    }
+
+    const pcx = player.x + player.width / 2;
+    const bcx = this.x + this.width / 2;
+    const bcy = this.y + this.height / 2;
+    const groundY = game.canvas.height - 80;
+    this.facing = pcx < bcx ? -1 : 1;
+
+    this.stateTimer -= dt;
+
+    if (this.state === 'WALK' || this.state === 'HOVER' || this.state === 'IDLE') {
+      const targetX = pcx + (pcx < 4450 ? 270 : -270);
+      const dx = targetX - bcx;
+      this.vx = Math.sign(dx) * Math.min(3.5, Math.abs(dx) * 0.045);
+      this.x += this.vx;
+
+      if (this.state === 'HOVER') {
+        const hoverY = this.baseY - 35 + Math.sin(this.animTime * 3.4) * 20;
+        this.y += (hoverY - this.y) * Math.min(1, dt * 5);
+      } else {
+        const standY = groundY - this.height;
+        this.y += (standY - this.y) * Math.min(1, dt * 6);
+        this.state = Math.abs(this.vx) > 0.6 ? 'WALK' : 'IDLE';
+      }
+
+      if (this.stateTimer <= 0) {
+        const r = Math.random();
+        if (r < 0.30) {
+          // Charge plasma orb -> fire beam!
+          this.state = 'BEAM_CHARGE';
+          this.stateTimer = 0.42;
+          this.beamFired = false;
+          this.vx = 0;
+          audio.playLaserCharge();
+        } else if (r < 0.56) {
+          // Arcane Lightning Storm!
+          this.state = 'LIGHTNING';
+          this.stateTimer = 1.05;
+          this.vx = 0;
+          audio.playDoomBlast();
+          for (let i = 0; i < 2 + this.phase; i++) {
+            const lx = 3950 + Math.random() * 750;
+            game.addLightningBolt(lx, 0, lx, groundY);
+            game.spawnExplosion(lx, groundY, 34);
+            game.players.forEach(p => {
+              if (!p.isDead && Math.abs((p.x + p.width / 2) - lx) < 42) p.takeDamage(18, game);
+            });
+          }
+        } else if (r < 0.78) {
+          // Emerald Arcane Shield Barrier!
+          this.state = 'SHIELD';
+          this.shieldTimer = 2.8;
+          this.stateTimer = 0.95;
+          this.vx = 0;
+          audio.playDoomBlast();
+        } else {
+          // Jet-boot Hover -> Foot Dive!
+          this.state = 'DIVE';
+          this.y = Math.min(this.y, this.baseY - 75);
+          this.stateTimer = 0.95;
+          this.vx = this.facing * 10.5;
+          this.vy = 9.5;
+          audio.playDoomBlast();
+        }
+      }
+    } else if (this.state === 'BEAM_CHARGE') {
+      if (this.stateTimer <= 0) {
+        this.state = 'BEAM';
+        this.stateTimer = 0.72;
+        audio.playDoomBlast();
+        const shots = this.phase + 2;
+        for (let i = 0; i < shots; i++) {
+          const ang = Math.atan2((player.y + player.height / 2) - bcy, pcx - bcx) + (i - (shots - 1) / 2) * 0.14;
+          game.projectiles.push(new Projectile(bcx + this.facing * 52, bcy - 12, Math.cos(ang) * 11, Math.sin(ang) * 11, 'doom_plasma', 20, false, 9, 2.4));
+        }
+      }
+    } else if (this.state === 'BEAM' || this.state === 'LIGHTNING' || this.state === 'SHIELD') {
+      if (this.stateTimer <= 0) {
+        this.state = Math.random() < 0.5 ? 'HOVER' : 'WALK';
+        this.stateTimer = Math.max(0.7, 1.35 - this.phase * 0.2);
+      }
+    } else if (this.state === 'DIVE') {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (this.y + this.height >= groundY) {
+        this.y = groundY - this.height;
+        game.triggerScreenShake(15, 0.35);
+        audio.playExplosion(true);
+        game.spawnExplosion(bcx, groundY, 68);
+        game.projectiles.push(new Projectile(bcx - 24, groundY - 22, -9.5, 0, 'doom_plasma', 20, false, 10, 1.6));
+        game.projectiles.push(new Projectile(bcx + 24, groundY - 22, 9.5, 0, 'doom_plasma', 20, false, 10, 1.6));
+        this.state = 'WALK';
+        this.stateTimer = 0.9;
+        this.vx = 0;
+        this.vy = 0;
+      }
+    }
+
+    this.x = Math.max(3880, Math.min(4680, this.x));
+
+    game.players.forEach(p => {
+      if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 66) {
+        p.takeDamage(18, game);
+      }
+    });
+    if (game.students) {
+      game.students.forEach(st => {
+        if (!st.isDead && Math.hypot((st.x + st.width / 2) - bcx, (st.y + st.height / 2) - bcy) < 64) {
+          st.takeHit(game);
+        }
+      });
+    }
+  }
+}
+
+
+// ==================== MAP 2 FINAL BOSS: ANALFABETUS (A NÃO-ALFABETIZAÇÃO) ====================
+class AnalfabetusBoss {
+  constructor(x, y) {
+    this.isBoss = true;
+    this.isAnalfabetus = true;
+    this.type = 'ANALFABETUS';
+    this.x = x;
+    this.y = y;
+    this.width = 148;
+    this.height = 166;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = -1;
+    this.hp = 4200;
+    this.maxHp = 4200;
+    this.phase = 1;
+    this.phaseLabels = ['BORRÃO DE TINTA', 'CHUVA DE RASURAS', 'APAGÃO DO CONHECIMENTO'];
+    this.state = 'IDLE';
+    this.stateTimer = 1.2;
+    this.animTime = 0;
+    this.flashTimer = 0;
+    this.hurtTimer = 0;
+    this.baseY = y;
+    this.isDead = false;
+  }
+
+  takeDamage(amount, game, fromStudent = false) {
+    if (this.isDead) return;
+    const finalDmg = fromStudent ? Math.round(amount * 2.5) : amount;
+    this.hp -= finalDmg;
+    this.flashTimer = 0.12;
+    if (fromStudent) {
+      this.hurtTimer = 0.25;
+      game.addFloatingText(this.x + this.width / 2, this.y - 14, `📚 +CONHECIMENTO! -${finalDmg}`, '#fde047', 13);
+    }
+    audio.playHit();
+
+    if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
+      this.phase = 2;
+      audio.playAnalfabetusGlitch();
+      game.triggerScreenShake(15, 0.45);
+      game.addFloatingText(this.x, this.y - 36, '✒️ ANALFABETUS: CHUVA DE RASURAS! ✒️', '#f43f5e', 16);
+    } else if (this.hp <= this.maxHp * 0.32 && this.phase === 2) {
+      this.phase = 3;
+      audio.playAnalfabetusGlitch();
+      game.triggerScreenShake(20, 0.6);
+      game.addFloatingText(this.x, this.y - 36, '❌ APAGÃO DO CONHECIMENTO! USE OS ESTUDANTES! ❌', '#ff2a55', 16);
+    }
+
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.isDead = true;
+      this.state = 'DEAD';
+      audio.playExplosion(true);
+      audio.playAnalfabetusGlitch();
+      game.triggerScreenShake(26, 0.9);
+      for (let i = 0; i < 6; i++) {
+        game.spawnExplosion(this.x + Math.random() * this.width, this.y + Math.random() * this.height, 75);
+      }
+      game.players.forEach(p => { p.score += 12000; });
+      game.addFloatingText(this.x, this.y - 45, '📚 A ALFABETIZAÇÃO VENCEU! +12000 📚', '#fde047', 18);
+      if (game.completeAnalfabetusBattle) game.completeAnalfabetusBattle(this);
+    }
+  }
+
+  update(dt, player, game) {
+    this.animTime += dt;
+    if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.hurtTimer > 0) this.hurtTimer -= dt;
+    if (this.isDead) return;
+
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+    const bcx = this.x + this.width / 2;
+    const bcy = this.y + this.height / 2;
+    this.facing = pcx < bcx ? -1 : 1;
+
+    this.stateTimer -= dt;
+
+    if (this.state === 'IDLE') {
+      const targetX = pcx + (pcx < 6700 ? 290 : -290);
+      this.x += Math.sign(targetX - bcx) * Math.min(3.4 + this.phase * 0.5, Math.abs(targetX - bcx) * 0.04);
+      this.y = this.baseY + Math.sin(this.animTime * 2.6) * 34;
+
+      if (this.stateTimer <= 0) {
+        const r = Math.random();
+        if (r < 0.4) {
+          this.state = 'ATTACK';
+          this.stateTimer = 0.85;
+          audio.playAnalfabetusGlitch();
+          // Scrambled-letter chaos volley
+          const glyphs = ['Я', 'Ǝ', 'Ж', '?', '✗', '4', 'И'];
+          const count = 3 + this.phase;
+          const baseAng = Math.atan2(pcy - bcy, pcx - bcx);
+          for (let i = 0; i < count; i++) {
+            const ang = baseAng + (i - (count - 1) / 2) * 0.18;
+            const lp = new Projectile(bcx + this.facing * 45, bcy - 10, Math.cos(ang) * 8.8, Math.sin(ang) * 8.8, 'letter_chaos', 18, false, 11, 2.6);
+            lp.glyph = glyphs[Math.floor(Math.random() * glyphs.length)];
+            game.projectiles.push(lp);
+          }
+        } else if (r < 0.72) {
+          this.state = 'STORM';
+          this.stateTimer = 1.05;
+          audio.playAnalfabetusGlitch();
+          // Ink blobs + red erasure beams from sky
+          for (let i = 0; i < 3 + this.phase; i++) {
+            const ix = 6350 + Math.random() * 720;
+            game.projectiles.push(new Projectile(ix, 20, (Math.random() - 0.5) * 2, 7.5 + Math.random() * 2.5, 'ink_blob', 18, false, 10, 2.5));
+          }
+          const beamAng = Math.atan2(pcy - bcy, pcx - bcx);
+          game.projectiles.push(new Projectile(bcx + this.facing * 50, bcy, Math.cos(beamAng) * 12, Math.sin(beamAng) * 12, 'erasure_beam', 24, false, 12, 2.0));
+        } else {
+          // Teleport across the library arena in Phase 2/3, or ink swoop in Phase 1
+          this.state = 'STORM';
+          this.stateTimer = 0.75;
+          if (this.phase >= 2) {
+            game.spawnExplosion(bcx, bcy, 45);
+            this.x = pcx < 6700 ? 6880 : 6420;
+            this.y = this.baseY - 20;
+            audio.playAnalfabetusGlitch();
+            for (let a = 0; a < 8; a++) {
+              const ang = (Math.PI * 2 * a) / 8;
+              const lp = new Projectile(this.x + this.width / 2, this.y + this.height / 2, Math.cos(ang) * 7.5, Math.sin(ang) * 7.5, 'letter_chaos', 16, false, 10, 2.2);
+              lp.glyph = ['✗', '?', 'Я', 'Ǝ'][a % 4];
+              game.projectiles.push(lp);
+            }
+          } else {
+            const ang = Math.atan2(pcy - bcy, pcx - bcx);
+            game.projectiles.push(new Projectile(bcx, bcy, Math.cos(ang) * 10, Math.sin(ang) * 10, 'ink_blob', 18, false, 12, 2.2));
+          }
+        }
+      }
+    } else {
+      this.y = this.baseY + Math.sin(this.animTime * 4.0) * 18;
+      if (this.stateTimer <= 0) {
+        this.state = 'IDLE';
+        this.stateTimer = Math.max(0.6, 1.35 - this.phase * 0.22);
+      }
+    }
+
+    this.x = Math.max(6300, Math.min(7020, this.x));
+
+    game.players.forEach(p => {
+      if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 74) {
+        p.takeDamage(18, game);
+      }
+    });
+    if (game.students) {
+      game.students.forEach(st => {
+        if (!st.isDead && Math.hypot((st.x + st.width / 2) - bcx, (st.y + st.height / 2) - bcy) < 70) {
+          st.takeHit(game);
+        }
+      });
     }
   }
 }

@@ -903,6 +903,129 @@ class SoundSystem {
     noise.start();
   }
 
+  playSwordSlash(comboStep = 0) {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    const baseFreq = 720 + comboStep * 140;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.11);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+    this.playNoise(0.11, 0.38, 2800, 'bandpass');
+  }
+
+  playTornado() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    this.playNoise(0.55, 0.55, 1600, 'bandpass');
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.22);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.52);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + 0.55);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.55);
+  }
+
+  playSniperShot(isHeadshot = false) {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(isHeadshot ? 1500 : 1050, now);
+    osc.frequency.exponentialRampToValueAtTime(isHeadshot ? 140 : 110, now + (isHeadshot ? 0.22 : 0.14));
+    gain.gain.setValueAtTime(isHeadshot ? 0.52 : 0.36, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + (isHeadshot ? 0.24 : 0.15));
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + (isHeadshot ? 0.24 : 0.15));
+    this.playNoise(isHeadshot ? 0.18 : 0.1, isHeadshot ? 0.45 : 0.28, 3200, 'highpass');
+  }
+
+  playStudentSummon() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const t = now + i * 0.065;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.24, t);
+      gain.gain.linearRampToValueAtTime(0.01, t + 0.18);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+  }
+
+  playVenomRoar() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.linearRampToValueAtTime(75, now + 0.55);
+    gain.gain.setValueAtTime(0.55, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.6);
+    this.playNoise(0.5, 0.5, 650, 'bandpass');
+  }
+
+  playAnalfabetusGlitch() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    [320, 190, 480, 140, 610].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const t = now + i * 0.06;
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.linearRampToValueAtTime(0.01, t + 0.07);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.07);
+    });
+  }
+
+  playDoomBlast() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.35);
+    gain.gain.setValueAtTime(0.45, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + 0.36);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.36);
+    this.playNoise(0.3, 0.35, 1400, 'lowpass');
+  }
+
 
   startBGM() {
     if (this.bgmPlaying || !this.ctx) return;
