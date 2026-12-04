@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="2.0.1">
+  <meta name="version" content="2.2.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,14 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180x180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192x192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512x512.png">
-  <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    if (location.protocol.startsWith('http')) {
+      const m = document.createElement('link');
+      m.rel = 'manifest';
+      m.href = 'manifest.webmanifest';
+      document.head.appendChild(m);
+    }
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -165,11 +172,6 @@
         <button id="btn-mode-2p" class="mode-btn" data-mode="2P">👥 2 JOGADORES (CO-OP)</button>
       </div>
 
-      <div class="mode-selector-container map-selector-container">
-        <button id="btn-map-1" class="mode-btn map-btn active" data-map="1">🗺️ MAPA 1: FRONT NEON</button>
-        <button id="btn-map-2" class="mode-btn map-btn" data-map="2">🔥 MAPA 2: DOMÍNIO DO CAOS</button>
-      </div>
-
       
       <div class="character-select-section" id="p1-select-section">
         <div class="char-select-header">
@@ -188,7 +190,7 @@
                 <span class="char-name">CLAUDIO</span>
                 <span class="char-role">BLADE MASTER</span>
               </div>
-              <p class="char-perk">⚔️ <strong>Katana do Vento (Yasuo):</strong> 3 espadadas finas acertadas liberam um Furacão perfurante + Último Suspiro.</p>
+              <p class="char-perk">⚔️ <strong>Odachi do Vento (Yasuo):</strong> Espada gigante que corta tiros inimigos + 3 acertos soltam Furacão perfurante.</p>
               <div class="char-stats">
                 <div class="stat-bar-group"><span>ATK</span><div class="stat-bar"><div style="width: 100%;"></div></div></div>
                 <div class="stat-bar-group"><span>DEF</span><div class="stat-bar"><div style="width: 80%;"></div></div></div>
@@ -268,7 +270,52 @@
         </div>
       </div>
 
-      <button id="btn-start-game" class="btn-arcade">▶ INICIAR MISSÃO</button>
+      <button id="btn-start-game" class="btn-arcade">🗺️ ESCOLHER MAPA ➔</button>
+    </div>
+
+
+    <div id="map-select-screen" class="overlay-screen" style="display: none;">
+      <h1 class="game-title-logo map-screen-title">ESCOLHA O MAPA</h1>
+      <p class="subtitle">SELECIONE SUA ZONA DE COMBATE (PC &amp; CELULAR)</p>
+
+      <div class="map-cards-grid">
+        <div class="map-card active" data-map="1">
+          <div class="map-preview-banner map-preview-1">
+            <span class="map-badge-tag">5 SETORES · CLÁSSICO 3D</span>
+            <div class="map-preview-emoji">🌆 🌴 🏰 🏜️ 🗽</div>
+          </div>
+          <div class="map-card-body">
+            <h3 class="map-card-title">MAPA 1: FRONT NEON</h3>
+            <p class="map-card-desc">Atravesse Tóquio, Amazônia, França, Egito e Nova York em perspectiva 3D.</p>
+            <div class="map-boss-tags">
+              <span>🤖 MechaGodzilla</span>
+              <span>🐉 King Ghidorah</span>
+              <span>🦍 King Kong</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-card" data-map="2">
+          <div class="map-preview-banner map-preview-2">
+            <span class="map-badge-tag map-badge-chaos">3 SETORES · NOVO DESAFIO</span>
+            <div class="map-preview-emoji">🥥 ⚡ 📚</div>
+          </div>
+          <div class="map-card-body">
+            <h3 class="map-card-title">MAPA 2: DOMÍNIO DO CAOS</h3>
+            <p class="map-card-desc">Enfrente o Beco Oscorp, a Cidadela de Latvéria e a Biblioteca Profanada.</p>
+            <div class="map-boss-tags">
+              <span>🥥 Coco Ralado</span>
+              <span>⚡ Dr. Doom</span>
+              <span>❌ Analfabetus</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="map-actions-row">
+        <button id="btn-back-to-chars" class="btn-arcade btn-secondary-arcade">⬅ VOLTAR</button>
+        <button id="btn-launch-mission" class="btn-arcade">▶ INICIAR MISSÃO</button>
+      </div>
     </div>
 
     
@@ -369,17 +416,17 @@
   </div>
 
   
-  <script src="js/audio.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/audio.js?v=2.2.0"></script>
+  <script src="js/renderer.js?v=2.2.0"></script>
+  <script src="js/entities.js?v=2.2.0"></script>
+  <script src="js/map.js?v=2.2.0"></script>
+  <script src="js/game.js?v=2.2.0"></script>
 
   
   <script>
-    const CURRENT_VERSION = '2.0.1';
+    const CURRENT_VERSION = '2.2.0';
     
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./service-worker.js')
           .then(registration => {

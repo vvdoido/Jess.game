@@ -158,63 +158,75 @@ class LevelMap {
 
     this.enemySpawners = [
 
-      { x: 450, y: H - 130, type: 'soldier', biome: 'tokyo', triggerX: 100 },
-      { x: 600, y: H - 130, type: 'soldier', biome: 'tokyo', triggerX: 150 },
-      { x: 700, y: H - 286, type: 'soldier', biome: 'tokyo', triggerX: 250 },
-      { x: 800, y: H - 130, type: 'shield', biome: 'tokyo', triggerX: 350 },
-      { x: 950, y: 120, type: 'drone', biome: 'tokyo', triggerX: 500 },
+      { x: 420, y: H - 130, type: 'soldier', biome: 'tokyo', triggerX: 80 },
+      { x: 530, y: H - 125, type: 'beast', biome: 'tokyo', triggerX: 130 },
+      { x: 640, y: H - 130, type: 'soldier', biome: 'tokyo', triggerX: 200 },
+      { x: 720, y: H - 286, type: 'rocket_trooper', biome: 'tokyo', triggerX: 270 },
+      { x: 830, y: H - 130, type: 'shield', biome: 'tokyo', triggerX: 360 },
+      { x: 920, y: H - 125, type: 'beast', biome: 'tokyo', triggerX: 430 },
+      { x: 980, y: 120, type: 'drone', biome: 'tokyo', triggerX: 500 },
+      { x: 1120, y: H - 130, type: 'soldier', biome: 'tokyo', triggerX: 640 },
+      { x: 1190, y: 135, type: 'drone', biome: 'tokyo', triggerX: 720 },
 
 
-      { x: 1450, y: H - 130, type: 'soldier', biome: 'brazil', triggerX: 1100 },
-      { x: 1600, y: H - 130, type: 'rocket_trooper', biome: 'brazil', triggerX: 1250 },
-      { x: 1800, y: H - 286, type: 'soldier', biome: 'brazil', triggerX: 1450 },
-      { x: 1950, y: H - 130, type: 'shield', biome: 'brazil', triggerX: 1600 },
-      { x: 2150, y: 130, type: 'drone', biome: 'brazil', triggerX: 1800 },
-      { x: 2350, y: H - 130, type: 'rocket_trooper', biome: 'brazil', triggerX: 2000 },
+      { x: 1420, y: H - 125, type: 'beast', biome: 'brazil', triggerX: 1080 },
+      { x: 1520, y: H - 130, type: 'soldier', biome: 'brazil', triggerX: 1150 },
+      { x: 1640, y: H - 130, type: 'rocket_trooper', biome: 'brazil', triggerX: 1260 },
+      { x: 1780, y: H - 286, type: 'soldier', biome: 'brazil', triggerX: 1420 },
+      { x: 1860, y: H - 125, type: 'beast', biome: 'brazil', triggerX: 1500 },
+      { x: 1980, y: H - 130, type: 'shield', biome: 'brazil', triggerX: 1600 },
+      { x: 2120, y: 125, type: 'drone', biome: 'brazil', triggerX: 1750 },
+      { x: 2240, y: H - 125, type: 'beast', biome: 'brazil', triggerX: 1880 },
+      { x: 2360, y: H - 130, type: 'rocket_trooper', biome: 'brazil', triggerX: 2000 },
+      { x: 2430, y: 115, type: 'drone', biome: 'brazil', triggerX: 2080 },
 
 
-      { x: 2680, y: H - 130, type: 'soldier', biome: 'europe', triggerX: 2350 },
-      { x: 2850, y: H - 130, type: 'shield', biome: 'europe', triggerX: 2500 },
-      { x: 3050, y: H - 306, type: 'soldier', biome: 'europe', triggerX: 2700 },
-      { x: 3200, y: H - 130, type: 'rocket_trooper', biome: 'europe', triggerX: 2850 },
-      { x: 3400, y: 130, type: 'drone', biome: 'europe', triggerX: 3050 },
-      { x: 3600, y: H - 130, type: 'shield', biome: 'europe', triggerX: 3250 },
+      { x: 2660, y: H - 130, type: 'soldier', biome: 'europe', triggerX: 2320 },
+      { x: 2760, y: H - 125, type: 'beast', biome: 'europe', triggerX: 2420 },
+      { x: 2880, y: H - 130, type: 'shield', biome: 'europe', triggerX: 2520 },
+      { x: 3040, y: H - 306, type: 'rocket_trooper', biome: 'europe', triggerX: 2680 },
+      { x: 3140, y: 120, type: 'drone', biome: 'europe', triggerX: 2780 },
+      { x: 3250, y: H - 125, type: 'beast', biome: 'europe', triggerX: 2880 },
+      { x: 3360, y: H - 130, type: 'rocket_trooper', biome: 'europe', triggerX: 2980 },
+      { x: 3460, y: 130, type: 'drone', biome: 'europe', triggerX: 3080 },
+      { x: 3560, y: H - 130, type: 'shield', biome: 'europe', triggerX: 3180 },
+      { x: 3630, y: H - 125, type: 'beast', biome: 'europe', triggerX: 3260 },
 
 
       { x: 3850, y: H - 130, type: 'soldier', biome: 'egypt', triggerX: 3450 },
-      { x: 3900, y: H - 130, type: 'shield', biome: 'egypt', triggerX: 3500 },
-      { x: 4000, y: H - 286, type: 'soldier', biome: 'egypt', triggerX: 3580 },
-      { x: 4050, y: H - 130, type: 'soldier', biome: 'egypt', triggerX: 3650 },
-      { x: 4150, y: H - 130, type: 'shield', biome: 'egypt', triggerX: 3700 },
-      { x: 4200, y: 120, type: 'drone', biome: 'egypt', triggerX: 3750 },
-      { x: 4280, y: H - 130, type: 'rocket_trooper', biome: 'egypt', triggerX: 3800 },
-      { x: 4350, y: H - 286, type: 'soldier', biome: 'egypt', triggerX: 3850 },
-      { x: 4450, y: H - 130, type: 'shield', biome: 'egypt', triggerX: 3900 },
-      { x: 4550, y: 120, type: 'drone', biome: 'egypt', triggerX: 3950 },
+      { x: 3910, y: H - 125, type: 'beast', biome: 'egypt', triggerX: 3500 },
+      { x: 3960, y: H - 130, type: 'shield', biome: 'egypt', triggerX: 3540 },
+      { x: 4030, y: H - 286, type: 'soldier', biome: 'egypt', triggerX: 3600 },
+      { x: 4100, y: H - 125, type: 'beast', biome: 'egypt', triggerX: 3660 },
+      { x: 4170, y: H - 130, type: 'shield', biome: 'egypt', triggerX: 3720 },
+      { x: 4220, y: 120, type: 'drone', biome: 'egypt', triggerX: 3760 },
+      { x: 4300, y: H - 130, type: 'rocket_trooper', biome: 'egypt', triggerX: 3820 },
+      { x: 4380, y: H - 286, type: 'soldier', biome: 'egypt', triggerX: 3860 },
+      { x: 4460, y: H - 130, type: 'shield', biome: 'egypt', triggerX: 3900 },
+      { x: 4560, y: 120, type: 'drone', biome: 'egypt', triggerX: 3950 },
       { x: 4650, y: H - 130, type: 'rocket_trooper', biome: 'egypt', triggerX: 4000 },
-      { x: 4750, y: H - 130, type: 'soldier', biome: 'egypt', triggerX: 4050 },
+      { x: 4740, y: H - 125, type: 'beast', biome: 'egypt', triggerX: 4050 },
 
 
       { x: 5280, y: H - 130, type: 'soldier', biome: 'newyork', triggerX: 5000 },
-      { x: 5350, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 5050 },
-      { x: 5420, y: H - 202, type: 'soldier', biome: 'newyork', triggerX: 5100 },
-      { x: 5500, y: H - 130, type: 'rocket_trooper', biome: 'newyork', triggerX: 5150 },
-      { x: 5600, y: 100, type: 'drone', biome: 'newyork', triggerX: 5200 },
-      { x: 5700, y: H - 282, type: 'soldier', biome: 'newyork', triggerX: 5280 },
-      { x: 5780, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 5350 },
+      { x: 5340, y: H - 125, type: 'beast', biome: 'newyork', triggerX: 5040 },
+      { x: 5390, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 5080 },
+      { x: 5450, y: H - 202, type: 'soldier', biome: 'newyork', triggerX: 5120 },
+      { x: 5520, y: H - 130, type: 'rocket_trooper', biome: 'newyork', triggerX: 5160 },
+      { x: 5600, y: 100, type: 'drone', biome: 'newyork', triggerX: 5210 },
+      { x: 5680, y: H - 125, type: 'beast', biome: 'newyork', triggerX: 5260 },
+      { x: 5740, y: H - 282, type: 'soldier', biome: 'newyork', triggerX: 5310 },
+      { x: 5810, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 5370 },
       { x: 5900, y: H - 232, type: 'rocket_trooper', biome: 'newyork', triggerX: 5450 },
-      { x: 6000, y: H - 130, type: 'soldier', biome: 'newyork', triggerX: 5550 },
-      { x: 6100, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 5650 },
-      { x: 6180, y: 110, type: 'drone', biome: 'newyork', triggerX: 5750 },
-      { x: 6250, y: H - 322, type: 'soldier', biome: 'newyork', triggerX: 5850 },
-      { x: 6350, y: H - 130, type: 'rocket_trooper', biome: 'newyork', triggerX: 5950 },
-      { x: 6450, y: H - 242, type: 'shield', biome: 'newyork', triggerX: 6050 },
-      { x: 6550, y: H - 130, type: 'soldier', biome: 'newyork', triggerX: 6150 },
-      { x: 6650, y: 100, type: 'drone', biome: 'newyork', triggerX: 6250 },
-      { x: 6750, y: H - 292, type: 'rocket_trooper', biome: 'newyork', triggerX: 6350 },
-      { x: 6850, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 6450 },
-      { x: 6950, y: H - 222, type: 'soldier', biome: 'newyork', triggerX: 6550 },
-      { x: 7050, y: H - 130, type: 'rocket_trooper', biome: 'newyork', triggerX: 6650 }
+      { x: 5990, y: H - 125, type: 'beast', biome: 'newyork', triggerX: 5530 },
+      { x: 6080, y: H - 130, type: 'shield', biome: 'newyork', triggerX: 5620 },
+      { x: 6170, y: 110, type: 'drone', biome: 'newyork', triggerX: 5720 },
+      { x: 6250, y: H - 322, type: 'soldier', biome: 'newyork', triggerX: 5820 },
+      { x: 6340, y: H - 130, type: 'rocket_trooper', biome: 'newyork', triggerX: 5920 },
+      { x: 6430, y: H - 125, type: 'beast', biome: 'newyork', triggerX: 6010 },
+      { x: 6520, y: H - 242, type: 'shield', biome: 'newyork', triggerX: 6100 },
+      { x: 6630, y: 100, type: 'drone', biome: 'newyork', triggerX: 6220 },
+      { x: 6730, y: H - 292, type: 'rocket_trooper', biome: 'newyork', triggerX: 6320 }
     ];
 
 
@@ -303,37 +315,52 @@ class LevelMap {
     ];
 
     this.enemySpawners = [
-      // Sector 1: Symbiote City
-      { x: 460, y: H - 130, type: 'soldier', biome: 'symbiote_city', triggerX: 100 },
-      { x: 680, y: H - 130, type: 'shield', biome: 'symbiote_city', triggerX: 250 },
-      { x: 920, y: H - 240, type: 'soldier', biome: 'symbiote_city', triggerX: 480 },
-      { x: 1080, y: 120, type: 'drone', biome: 'symbiote_city', triggerX: 650 },
-      { x: 1360, y: H - 130, type: 'rocket_trooper', biome: 'symbiote_city', triggerX: 900 },
-      { x: 1620, y: H - 130, type: 'shield', biome: 'symbiote_city', triggerX: 1180 },
-      { x: 1760, y: 110, type: 'drone', biome: 'symbiote_city', triggerX: 1320 },
+      // Sector 1: Symbiote City (Mutant Symbiote Beasts + Oscorp Squads)
+      { x: 430, y: H - 125, type: 'beast', biome: 'symbiote_city', triggerX: 80 },
+      { x: 560, y: H - 130, type: 'soldier', biome: 'symbiote_city', triggerX: 180 },
+      { x: 700, y: H - 130, type: 'shield', biome: 'symbiote_city', triggerX: 280 },
+      { x: 840, y: H - 125, type: 'beast', biome: 'symbiote_city', triggerX: 410 },
+      { x: 960, y: H - 240, type: 'soldier', biome: 'symbiote_city', triggerX: 520 },
+      { x: 1100, y: 115, type: 'drone', biome: 'symbiote_city', triggerX: 660 },
+      { x: 1240, y: H - 125, type: 'beast', biome: 'symbiote_city', triggerX: 800 },
+      { x: 1380, y: H - 130, type: 'rocket_trooper', biome: 'symbiote_city', triggerX: 920 },
+      { x: 1520, y: 120, type: 'drone', biome: 'symbiote_city', triggerX: 1060 },
+      { x: 1640, y: H - 130, type: 'shield', biome: 'symbiote_city', triggerX: 1180 },
+      { x: 1750, y: H - 125, type: 'beast', biome: 'symbiote_city', triggerX: 1300 },
+      { x: 1840, y: 110, type: 'drone', biome: 'symbiote_city', triggerX: 1380 },
 
-      // Sector 2: Latveria
-      { x: 2620, y: H - 130, type: 'soldier', biome: 'latveria', triggerX: 2250 },
+      // Sector 2: Latveria (Doombots, Heavy Shield Guards, Mech-Wasps & Cyber-Hounds)
+      { x: 2560, y: H - 130, type: 'soldier', biome: 'latveria', triggerX: 2220 },
+      { x: 2680, y: H - 125, type: 'beast', biome: 'latveria', triggerX: 2320 },
       { x: 2820, y: H - 130, type: 'shield', biome: 'latveria', triggerX: 2450 },
-      { x: 3080, y: 120, type: 'drone', biome: 'latveria', triggerX: 2680 },
+      { x: 2980, y: 115, type: 'drone', biome: 'latveria', triggerX: 2600 },
+      { x: 3140, y: H - 125, type: 'beast', biome: 'latveria', triggerX: 2740 },
       { x: 3320, y: H - 245, type: 'rocket_trooper', biome: 'latveria', triggerX: 2920 },
+      { x: 3480, y: H - 130, type: 'soldier', biome: 'latveria', triggerX: 3080 },
       { x: 3650, y: H - 130, type: 'shield', biome: 'latveria', triggerX: 3250 },
-      { x: 3880, y: 110, type: 'drone', biome: 'latveria', triggerX: 3480 },
-      { x: 4080, y: H - 130, type: 'rocket_trooper', biome: 'latveria', triggerX: 3680 },
+      { x: 3800, y: H - 125, type: 'beast', biome: 'latveria', triggerX: 3400 },
+      { x: 3920, y: 110, type: 'drone', biome: 'latveria', triggerX: 3520 },
+      { x: 4060, y: H - 130, type: 'rocket_trooper', biome: 'latveria', triggerX: 3660 },
+      { x: 4160, y: 125, type: 'drone', biome: 'latveria', triggerX: 3760 },
 
-      // Sector 3: Ruined Library
-      { x: 5020, y: H - 130, type: 'soldier', biome: 'ruined_library', triggerX: 4650 },
+      // Sector 3: Ruined Library (Final Gauntlet!)
+      { x: 4980, y: H - 125, type: 'beast', biome: 'ruined_library', triggerX: 4620 },
+      { x: 5100, y: H - 130, type: 'soldier', biome: 'ruined_library', triggerX: 4740 },
       { x: 5250, y: H - 130, type: 'shield', biome: 'ruined_library', triggerX: 4880 },
-      { x: 5480, y: 115, type: 'drone', biome: 'ruined_library', triggerX: 5100 },
+      { x: 5400, y: 115, type: 'drone', biome: 'ruined_library', triggerX: 5020 },
+      { x: 5560, y: H - 125, type: 'beast', biome: 'ruined_library', triggerX: 5180 },
       { x: 5720, y: H - 130, type: 'rocket_trooper', biome: 'ruined_library', triggerX: 5340 },
+      { x: 5880, y: 110, type: 'drone', biome: 'ruined_library', triggerX: 5500 },
       { x: 6040, y: H - 295, type: 'soldier', biome: 'ruined_library', triggerX: 5650 },
-      { x: 6260, y: H - 130, type: 'shield', biome: 'ruined_library', triggerX: 5880 },
-      { x: 6400, y: 110, type: 'drone', biome: 'ruined_library', triggerX: 6020 }
+      { x: 6160, y: H - 125, type: 'beast', biome: 'ruined_library', triggerX: 5770 },
+      { x: 6280, y: H - 130, type: 'shield', biome: 'ruined_library', triggerX: 5890 },
+      { x: 6380, y: H - 130, type: 'rocket_trooper', biome: 'ruined_library', triggerX: 5980 },
+      { x: 6450, y: 110, type: 'drone', biome: 'ruined_library', triggerX: 6060 }
     ];
 
     // Boss Order: 1. VENOM -> 2. DOCTOR DOOM -> 3. ANALFABETUS (FINAL BOSS)
     this.venomSpawn = { x: 2140, y: H - 230, triggerX: 1780 };
-    this.doomSpawn = { x: 4520, y: H - 270, triggerX: 4120 };
+    this.doomSpawn = { x: 4520, y: H - 140, triggerX: 4120 };
     this.analfabetusSpawn = { x: 6780, y: H - 310, triggerX: 6420 };
   }
 }

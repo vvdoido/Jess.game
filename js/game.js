@@ -191,6 +191,7 @@ class Game {
 
     this.time = 0;
     this.lastTime = 0;
+    this.accumulator = 0;
     this.runId = 0;
     this.state = 'START';
     this.activeTimers = [];
@@ -289,7 +290,35 @@ class Game {
     const startBtn = document.getElementById('btn-start-game');
     if (startBtn) {
       startBtn.addEventListener('click', () => {
-        this.startGame();
+        const startScreen = document.getElementById('start-screen');
+        const mapScreen = document.getElementById('map-select-screen');
+        if (mapScreen) {
+          if (startScreen) startScreen.style.display = 'none';
+          mapScreen.style.display = 'flex';
+          this.syncMapSelectorButtons();
+          audio.init();
+          audio.resume();
+          audio.announce('SELECT YOUR MAP');
+        } else {
+          this.startGame();
+        }
+      });
+    }
+
+    const backToCharsBtn = document.getElementById('btn-back-to-chars');
+    if (backToCharsBtn) {
+      backToCharsBtn.addEventListener('click', () => {
+        const startScreen = document.getElementById('start-screen');
+        const mapScreen = document.getElementById('map-select-screen');
+        if (mapScreen) mapScreen.style.display = 'none';
+        if (startScreen) startScreen.style.display = 'flex';
+      });
+    }
+
+    const launchMissionBtn = document.getElementById('btn-launch-mission');
+    if (launchMissionBtn) {
+      launchMissionBtn.addEventListener('click', () => {
+        this.startGame(this.selectedMap);
       });
     }
 
@@ -512,6 +541,17 @@ class Game {
         audio.announce('MAP TWO CHAOS DOMAIN');
       });
     }
+
+    document.querySelectorAll('.map-card[data-map]').forEach(card => {
+      card.addEventListener('click', () => {
+        const mapId = parseInt(card.dataset.map, 10) || 1;
+        this.selectedMap = mapId;
+        this.syncMapSelectorButtons();
+        audio.init();
+        audio.resume();
+        audio.announce(mapId === 2 ? 'MAP TWO CHAOS DOMAIN' : 'MAP ONE NEON FRONT');
+      });
+    });
   }
 
   syncMapSelectorButtons() {
@@ -519,6 +559,11 @@ class Game {
     const map2Btn = document.getElementById('btn-map-2');
     if (map1Btn) map1Btn.classList.toggle('active', this.selectedMap === 1);
     if (map2Btn) map2Btn.classList.toggle('active', this.selectedMap === 2);
+
+    document.querySelectorAll('.map-card[data-map]').forEach(card => {
+      const mapId = parseInt(card.dataset.map, 10) || 1;
+      card.classList.toggle('active', mapId === this.selectedMap);
+    });
   }
 
   setupCharacterSelection() {
@@ -612,6 +657,8 @@ class Game {
     }
 
     document.getElementById('start-screen').style.display = 'none';
+    const mapScreen = document.getElementById('map-select-screen');
+    if (mapScreen) mapScreen.style.display = 'none';
     document.getElementById('gameover-screen').style.display = 'none';
     document.getElementById('victory-screen').style.display = 'none';
 
@@ -699,6 +746,7 @@ class Game {
     this.announcedRegions = {};
 
     this.state = 'PLAYING';
+    this.accumulator = 0;
     this.lastTime = performance.now();
   }
 
@@ -709,6 +757,8 @@ class Game {
     document.getElementById('pause-screen').style.display = 'none';
     document.getElementById('gameover-screen').style.display = 'none';
     document.getElementById('victory-screen').style.display = 'none';
+    const mapScreen = document.getElementById('map-select-screen');
+    if (mapScreen) mapScreen.style.display = 'none';
     document.getElementById('start-screen').style.display = 'flex';
 
     this.players = [];
@@ -732,30 +782,46 @@ class Game {
   }
 
   gameLoop(currentTime) {
-
-
     if (this.runtimeError) {
       requestAnimationFrame((t) => this.gameLoop(t));
       return;
     }
 
-    const dt = Math.min((currentTime - this.lastTime) / 1000, 0.1);
+    if (!this.lastTime) this.lastTime = currentTime;
+    const rawDt = Math.min(Math.max(0, (currentTime - this.lastTime) / 1000), 0.1);
     this.lastTime = currentTime;
-    try {
-      this.time += dt;
-      this.input.updateGamepad();
 
+    const FIXED_DT = 1 / 60;
+    this.accumulator = (this.accumulator || 0) + rawDt;
+    let stepped = false;
+
+    try {
+      this.input.updateGamepad();
 
       if (this.state === 'PLAYING' && this.input.isPressed('pause')) {
         this.togglePause();
+        this.input.clearPressed();
       }
-
 
       if (this.state === 'PLAYING' && !this.isPaused) {
-        this.update(dt);
+        // Lock simulation to 60 FPS so 120Hz/144Hz/240Hz PC monitors run at exact 1x speed without double-rendering!
+        let steps = 0;
+        while (this.accumulator >= FIXED_DT && steps < 3) {
+          this.time += FIXED_DT;
+          this.update(FIXED_DT);
+          this.input.clearPressed();
+          this.accumulator -= FIXED_DT;
+          stepped = true;
+          steps++;
+        }
+        if (steps >= 3) this.accumulator = 0;
+        if (stepped) this.render();
+      } else {
+        this.time += rawDt;
+        this.accumulator = 0;
+        this.input.clearPressed();
+        this.render();
       }
-
-      this.render();
     } catch (error) {
       this.runtimeError = error;
       this.isPaused = true;
@@ -790,7 +856,9 @@ class Game {
         pauseScreen.style.display = 'flex';
       }
     } finally {
-      this.input.clearPressed();
+      if (stepped && this.state !== 'PLAYING') {
+        this.input.clearPressed();
+      }
       requestAnimationFrame((t) => this.gameLoop(t));
     }
   }
@@ -906,7 +974,7 @@ class Game {
     this.enemies = this.enemies.filter(e => {
       if (e.hp <= 0) {
 
-        if (e.biome && this.biomeGates[e.biome] && !this.biomeGates[e.biome].cleared) {
+        if (!e.isSummon && e.biome && this.biomeGates[e.biome] && !this.biomeGates[e.biome].cleared) {
           this.biomeGates[e.biome].enemiesKilled++;
           
 
@@ -936,9 +1004,9 @@ class Game {
         this.boss = new VenomBoss(this.map.venomSpawn.x, this.map.venomSpawn.y);
         audio.playBossWarning();
         audio.playVenomRoar();
-        audio.announce('WARNING! VENOM DETECTED');
+        audio.announce('WARNING! SHREDDED COCONUT MONSTER DETECTED');
         this.bossHud.style.display = 'flex';
-        this.addFloatingText(this.boss.x, this.boss.y - 30, '🕷️ ALERTA! SIMBIONTE VENOM! 🕷️', '#c084fc', 16);
+        this.addFloatingText(this.boss.x, this.boss.y - 30, '🥥 ALERTA! MONSTRO DO COCO RALADO! 🥥', '#fbbf24', 16);
       } else if (this.bossStage === 'DOOM' && !this.boss && this.map.doomSpawn && leadPlayerX > this.map.doomSpawn.triggerX) {
         this.boss = new DoctorDoomBoss(this.map.doomSpawn.x, this.map.doomSpawn.y);
         audio.playBossWarning();
@@ -1029,6 +1097,8 @@ class Game {
 
 
     this.updateParticles(dt);
+    if (this.particles.length > 140) this.particles.splice(0, this.particles.length - 140);
+    if (this.floatingTexts.length > 24) this.floatingTexts.splice(0, this.floatingTexts.length - 24);
     this.updateExecutionEffects(dt);
     this.updateLightningEffects(dt);
 
@@ -1399,6 +1469,8 @@ class Game {
     this.explosions.forEach(explosion => { explosion.life -= dt; });
     this.explosions = this.explosions.filter(explosion => explosion.life > 0);
     this.updateParticles(dt);
+    if (this.particles.length > 140) this.particles.splice(0, this.particles.length - 140);
+    if (this.floatingTexts.length > 24) this.floatingTexts.splice(0, this.floatingTexts.length - 24);
     this.updateExecutionEffects(dt);
     this.updateLightningEffects(dt);
     this.floatingTexts.forEach(text => {
@@ -2001,11 +2073,11 @@ class Game {
       const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
       this.bossHpFill.style.width = `${bossHpPct}%`;
       if (this.boss.isVenom) {
-        if (this.bossTitle) this.bossTitle.textContent = '🕷️ SIMBIONTE LETAL: VENOM 🕷️';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #4c1d95, #a855f7, #f43f5e)';
-        this.bossHpFill.style.boxShadow = '0 0 15px #a855f7';
+        if (this.bossTitle) this.bossTitle.textContent = '🥥 FERA TROPICAL: COCO RALADO 🥥';
+        this.bossHpFill.style.background = 'linear-gradient(90deg, #78350f, #d97706, #fef3c7)';
+        this.bossHpFill.style.boxShadow = '0 0 15px #f59e0b';
         if (this.bossPhase) {
-          const labels = this.boss.phaseLabels || ['CAÇADOR SIMBIONTE', 'FÚRIA DE TENTÁCULOS', 'CARNIFICINA TOTAL'];
+          const labels = this.boss.phaseLabels || ['COCO FRESCO FEROZ', 'CHUVA DE COCO RALADO', 'COCO PODRE DECOMPOSTO'];
           this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
         }
       } else if (this.boss.isDoctorDoom) {
@@ -2072,7 +2144,7 @@ class Game {
     const sub = document.getElementById('victory-subtitle');
     const nextMapBtn = document.getElementById('btn-next-map');
     if (this.selectedMap === 2) {
-      if (sub) sub.textContent = 'VENOM, DOCTOR DOOM E A NÃO-ALFABETIZAÇÃO FORAM DERROTADOS! O CONHECIMENTO VENCEU!';
+      if (sub) sub.textContent = 'COCO RALADO, DOCTOR DOOM E A NÃO-ALFABETIZAÇÃO FORAM DERROTADOS! O CONHECIMENTO VENCEU!';
       if (nextMapBtn) nextMapBtn.style.display = 'none';
     } else {
       if (sub) sub.textContent = 'MECHAGODZILLA, KING GHIDORAH E KING KONG FORAM DERROTADOS! PRONTO PARA O MAPA 2?';

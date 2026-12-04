@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyber-classica-v3';
+const CACHE_NAME = 'cyber-classica-v5';
 const urlsToCache = [
   './',
   './index.html',
@@ -52,28 +52,14 @@ self.addEventListener('message', event => {
 
 self.addEventListener('fetch', event => {
   event.respondWith(
-    caches.match(event.request)
+    fetch(event.request)
       .then(response => {
-        if (response) {
-          return response;
-        }
-        
-        return fetch(event.request).then(response => {
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-          
+        if (response && response.status === 200 && response.type === 'basic') {
           const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, responseToCache);
-          });
-          
-          return response;
-        }).catch(() => {
-          if (event.request.destination === 'image') {
-            return new Response('', { status: 404, statusText: 'Imagem não disponível offline' });
-          }
-        });
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, responseToCache));
+        }
+        return response;
       })
+      .catch(() => caches.match(event.request))
   );
 });

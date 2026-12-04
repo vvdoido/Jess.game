@@ -159,8 +159,17 @@ class GameRenderer {
     };
 
     this.claudioSprites = loadSpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
-    this.jessicaSprites = loadSpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe']);
-    this.venomSprites = loadSpriteSet('assets/venom', ['idle', 'walk', 'slash', 'leap', 'hurt', 'dead']);
+    this.jessicaSprites = loadSpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
+    this.studentSprites = loadSpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
+
+    // Coco Ralado Boss sprite sets (substitui Venom!)
+    const cocoCounts = { idle: 4, walk: 7, run: 5, jump: 4, bite: 4, smash: 4, fall: 4, death: 5, rotten: 6 };
+    const cocoKeys = [];
+    Object.entries(cocoCounts).forEach(([k, n]) => {
+      for (let i = 1; i <= n; i++) cocoKeys.push(`${k}_${i}`);
+    });
+    this.cocoSprites = loadSpriteSet('assets/coco', cocoKeys);
+    this.cocoCounts = cocoCounts;
     this.doomSprites = loadSpriteSet('assets/doom', [
       'idle', 'walk1', 'walk2', 'walk3',
       'hover', 'fly_dash', 'dive',
@@ -170,6 +179,13 @@ class GameRenderer {
       'hurt', 'kneel', 'dead'
     ]);
     this.analfabetusSprites = loadSpriteSet('assets/analfabetus', ['idle', 'idle2', 'attack', 'storm', 'hurt', 'dead']);
+    this.enemySprites = loadSpriteSet('assets/enemies', [
+      'soldier_1', 'soldier_2',
+      'shield_1', 'shield_2',
+      'rocket_1', 'rocket_2',
+      'drone_1', 'drone_2',
+      'beast_1', 'beast_2'
+    ]);
   }
 
   update(dt) {
@@ -443,6 +459,208 @@ class GameRenderer {
 
 
 
+  // ==================== 3D PERSPECTIVE PROJECTION HELPERS ====================
+  draw3DBox(ctx, x, y, w, h, depth, vpX, vpY, colors) {
+    const bxL = x + (vpX - x) * depth;
+    const bxR = (x + w) + (vpX - (x + w)) * depth;
+    const byT = y + (vpY - y) * depth;
+    const byB = (y + h) + (vpY - (y + h)) * depth;
+
+    if (y > vpY && colors.top) {
+      ctx.fillStyle = colors.top;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(bxR, byT);
+      ctx.lineTo(bxL, byT);
+      ctx.closePath();
+      ctx.fill();
+    } else if (y + h < vpY && colors.bottom) {
+      ctx.fillStyle = colors.bottom;
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(bxR, byB);
+      ctx.lineTo(bxL, byB);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const cx = x + w * 0.5;
+    if (cx < vpX && x + w < vpX) {
+      ctx.fillStyle = colors.sideRight || colors.sideLeft || '#0a0e1a';
+      ctx.beginPath();
+      ctx.moveTo(x + w, y);
+      ctx.lineTo(bxR, byT);
+      ctx.lineTo(bxR, byB);
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath();
+      ctx.fill();
+
+      if (colors.edge) {
+        ctx.strokeStyle = colors.edge;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + w, y);
+        ctx.lineTo(bxR, byT);
+        ctx.lineTo(bxR, byB);
+        ctx.stroke();
+      }
+
+      if (colors.windowColor && Math.abs(bxR - (x + w)) > 7) {
+        ctx.fillStyle = colors.windowColor;
+        ctx.globalAlpha = 0.55;
+        for (let f = 0.16; f < 0.88; f += 0.18) {
+          const fy0 = y + h * f;
+          const by0 = byT + (byB - byT) * f;
+          ctx.beginPath();
+          ctx.moveTo(x + w + (bxR - (x + w)) * 0.25, fy0 + (by0 - fy0) * 0.25);
+          ctx.lineTo(x + w + (bxR - (x + w)) * 0.78, fy0 + (by0 - fy0) * 0.78);
+          ctx.lineTo(x + w + (bxR - (x + w)) * 0.78, fy0 + (by0 - fy0) * 0.78 + 5);
+          ctx.lineTo(x + w + (bxR - (x + w)) * 0.25, fy0 + (by0 - fy0) * 0.25 + 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else if (cx > vpX && x > vpX) {
+      ctx.fillStyle = colors.sideLeft || colors.sideRight || '#070a14';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(bxL, byT);
+      ctx.lineTo(bxL, byB);
+      ctx.lineTo(x, y + h);
+      ctx.closePath();
+      ctx.fill();
+
+      if (colors.edge) {
+        ctx.strokeStyle = colors.edge;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(bxL, byT);
+        ctx.lineTo(bxL, byB);
+        ctx.stroke();
+      }
+
+      if (colors.windowColor && Math.abs(x - bxL) > 7) {
+        ctx.fillStyle = colors.windowColor;
+        ctx.globalAlpha = 0.45;
+        for (let f = 0.16; f < 0.88; f += 0.18) {
+          const fy0 = y + h * f;
+          const by0 = byT + (byB - byT) * f;
+          ctx.beginPath();
+          ctx.moveTo(x + (bxL - x) * 0.25, fy0 + (by0 - fy0) * 0.25);
+          ctx.lineTo(x + (bxL - x) * 0.78, fy0 + (by0 - fy0) * 0.78);
+          ctx.lineTo(x + (bxL - x) * 0.78, fy0 + (by0 - fy0) * 0.78 + 5);
+          ctx.lineTo(x + (bxL - x) * 0.25, fy0 + (by0 - fy0) * 0.25 + 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    ctx.fillStyle = colors.front;
+    ctx.fillRect(x, y, w, h);
+
+    if (colors.edge) {
+      ctx.strokeStyle = colors.edge;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
+  draw3DPerspectiveFloor(ctx, camX, canvasWidth, groundY, horizonY, vpX, palette) {
+    const floorGrad = ctx.createLinearGradient(0, horizonY, 0, groundY);
+    floorGrad.addColorStop(0, palette.far);
+    floorGrad.addColorStop(0.45, palette.mid);
+    floorGrad.addColorStop(1, palette.near);
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, horizonY, canvasWidth, groundY - horizonY);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, horizonY, canvasWidth, groundY - horizonY);
+    ctx.clip();
+
+    const spacing = 88;
+    const scrollOffset = ((camX * 0.88) % spacing + spacing) % spacing;
+    ctx.lineWidth = 1.3;
+    for (let i = -14; i <= 26; i++) {
+      const xBottom = i * spacing - scrollOffset;
+      const xHorizon = vpX + (xBottom - vpX) * 0.11;
+      ctx.strokeStyle = (Math.abs(i) % 3 === 0) ? palette.lineSecondary : palette.linePrimary;
+      ctx.beginPath();
+      ctx.moveTo(xHorizon, horizonY);
+      ctx.lineTo(xBottom, groundY);
+      ctx.stroke();
+    }
+
+    const spanY = groundY - horizonY;
+    const zScroll = (this.time * 0.65) % 1;
+    for (let k = 0; k < 11; k++) {
+      const z = 1.0 + (k + zScroll) * 0.58;
+      const py = horizonY + spanY / z;
+      const alpha = Math.max(0.08, Math.min(0.65, 1.15 / z));
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = (k % 2 === 0) ? palette.linePrimary : palette.lineSecondary;
+      ctx.lineWidth = Math.max(0.8, 2.2 / z);
+      ctx.beginPath();
+      ctx.moveTo(0, py);
+      ctx.lineTo(canvasWidth, py);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    const laneY = horizonY + spanY * 0.52;
+    ctx.strokeStyle = palette.glow;
+    ctx.shadowColor = palette.glow;
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([28, 22]);
+    ctx.lineDashOffset = camX * 0.65;
+    ctx.beginPath();
+    ctx.moveTo(0, laneY);
+    ctx.lineTo(canvasWidth, laneY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+
+    const hGlow = ctx.createLinearGradient(0, horizonY - 26, 0, horizonY + 34);
+    hGlow.addColorStop(0, 'rgba(0,0,0,0)');
+    hGlow.addColorStop(0.5, palette.glow);
+    hGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = hGlow;
+    ctx.fillRect(0, horizonY - 26, canvasWidth, 60);
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  draw3DHoloGyro(ctx, cx, cy, baseRadius, color1, color2) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let r = 0; r < 3; r++) {
+      const rad = baseRadius + r * 22;
+      const tilt = 0.28 + 0.18 * Math.sin(this.time * (0.9 + r * 0.35) + r);
+      const rot = this.time * (0.55 + r * 0.25) * (r % 2 === 0 ? 1 : -1);
+      ctx.save();
+      ctx.rotate(rot);
+      ctx.strokeStyle = r % 2 === 0 ? color1 : color2;
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2.2 - r * 0.4;
+      ctx.setLineDash(r === 1 ? [14, 10] : []);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rad, Math.max(8, rad * tilt), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   drawParallaxBackground(ctx, camera, canvasWidth, canvasHeight, mapWidth, mapId = 1) {
     if (mapId === 2) {
       this.drawMap2ParallaxBackground(ctx, camera, canvasWidth, canvasHeight);
@@ -450,8 +668,9 @@ class GameRenderer {
     }
     ctx.save();
     const camX = camera.x;
-
-
+    const groundY = canvasHeight - 80;
+    const horizonY = canvasHeight - 196;
+    const vpX = canvasWidth * 0.5;
 
     let region = 'tokyo';
     if (camX > 4800) region = 'newyork';
@@ -459,414 +678,398 @@ class GameRenderer {
     else if (camX > 2300) region = 'europe';
     else if (camX > 1100) region = 'brazil';
 
-
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
-
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 20);
     if (region === 'tokyo') {
-
-      skyGrad.addColorStop(0, '#0a091a');
-      skyGrad.addColorStop(0.4, '#1b1233');
-      skyGrad.addColorStop(0.7, '#3c184e');
-      skyGrad.addColorStop(0.9, '#6d1b5b');
-      skyGrad.addColorStop(1, '#ff3366');
+      skyGrad.addColorStop(0, '#04030d');
+      skyGrad.addColorStop(0.38, '#120a2a');
+      skyGrad.addColorStop(0.74, '#32124a');
+      skyGrad.addColorStop(1, '#ff2a75');
     } else if (region === 'brazil') {
-
-      skyGrad.addColorStop(0, '#0c1b24');
-      skyGrad.addColorStop(0.35, '#193f40');
-      skyGrad.addColorStop(0.65, '#5c481e');
-      skyGrad.addColorStop(0.85, '#a6511b');
-      skyGrad.addColorStop(1, '#ff8800');
+      skyGrad.addColorStop(0, '#06131c');
+      skyGrad.addColorStop(0.38, '#123538');
+      skyGrad.addColorStop(0.75, '#7c4716');
+      skyGrad.addColorStop(1, '#ff9914');
     } else if (region === 'europe') {
-
-      skyGrad.addColorStop(0, '#050a14');
-      skyGrad.addColorStop(0.4, '#0d1829');
-      skyGrad.addColorStop(0.7, '#182b45');
-      skyGrad.addColorStop(0.9, '#243e61');
-      skyGrad.addColorStop(1, '#3a5d8c');
+      skyGrad.addColorStop(0, '#030711');
+      skyGrad.addColorStop(0.45, '#0b172a');
+      skyGrad.addColorStop(0.8, '#1a3254');
+      skyGrad.addColorStop(1, '#38bdf8');
     } else if (region === 'egypt') {
-
-      skyGrad.addColorStop(0, '#ffd89b');
-      skyGrad.addColorStop(0.35, '#ff8a5a');
-      skyGrad.addColorStop(0.65, '#ff6b45');
-      skyGrad.addColorStop(0.85, '#d4855b');
-      skyGrad.addColorStop(1, '#c49060');
+      skyGrad.addColorStop(0, '#1e1028');
+      skyGrad.addColorStop(0.32, '#7c2d12');
+      skyGrad.addColorStop(0.68, '#ea580c');
+      skyGrad.addColorStop(1, '#fde047');
     } else {
-
-      skyGrad.addColorStop(0, '#0a0208');
-      skyGrad.addColorStop(0.25, '#220410');
-      skyGrad.addColorStop(0.55, '#4a0b18');
-      skyGrad.addColorStop(0.8, '#8c1616');
-      skyGrad.addColorStop(1, '#ff3300');
+      skyGrad.addColorStop(0, '#070106');
+      skyGrad.addColorStop(0.35, '#260510');
+      skyGrad.addColorStop(0.72, '#6e0f18');
+      skyGrad.addColorStop(1, '#ff4500');
     }
-
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
+    for (let s = 0; s < 38; s++) {
+      const z = 1 + (s % 4) * 0.8;
+      const sx = (((s * 97) - camX * (0.04 / z)) % canvasWidth + canvasWidth) % canvasWidth;
+      const sy = (s * 41) % (horizonY - 35);
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 2.5 + s));
+      ctx.fillStyle = `rgba(255, 255, 255, ${twinkle * (region === 'egypt' ? 0.35 : 0.75)})`;
+      ctx.fillRect(sx, sy, 2.2 / z + 0.6, 2.2 / z + 0.6);
+    }
 
-    const celX = canvasWidth * 0.7 - (camX % 1300) * 0.05;
-    const celY = 95;
+    const celX = canvasWidth * 0.68 - (camX % 1400) * 0.04;
+    const celY = 92;
 
     if (region === 'tokyo') {
-
-      const fujiGrad = ctx.createRadialGradient(celX, celY, 10, celX, celY, 65);
-      fujiGrad.addColorStop(0, '#ffffff');
-      fujiGrad.addColorStop(0.3, '#ff0055');
-      fujiGrad.addColorStop(0.8, 'rgba(255, 0, 85, 0)');
-      ctx.fillStyle = fujiGrad;
+      const sunG = ctx.createRadialGradient(celX, celY, 8, celX, celY, 82);
+      sunG.addColorStop(0, '#ffffff');
+      sunG.addColorStop(0.3, '#ff2a85');
+      sunG.addColorStop(0.65, '#7e22ce');
+      sunG.addColorStop(1, 'rgba(126, 34, 206, 0)');
+      ctx.fillStyle = sunG;
       ctx.beginPath();
-      ctx.arc(celX, celY, 65, 0, Math.PI * 2);
+      ctx.arc(celX, celY, 82, 0, Math.PI * 2);
       ctx.fill();
+      this.draw3DHoloGyro(ctx, celX, celY, 52, 'rgba(0, 217, 255, 0.55)', 'rgba(255, 0, 128, 0.5)');
 
-
-      ctx.fillStyle = '#18122b';
+      ctx.fillStyle = '#120c29';
       ctx.beginPath();
-      ctx.moveTo(celX - 160, canvasHeight - 120);
-      ctx.lineTo(celX - 25, celY + 30);
-      ctx.lineTo(celX + 25, celY + 30);
-      ctx.lineTo(celX + 160, canvasHeight - 120);
+      ctx.moveTo(celX - 210, horizonY);
+      ctx.lineTo(celX - 22, celY + 38);
+      ctx.lineTo(celX + 4, horizonY);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#ff66aa';
+      ctx.fillStyle = '#241545';
       ctx.beginPath();
-      ctx.moveTo(celX - 35, celY + 45);
-      ctx.lineTo(celX - 25, celY + 30);
-      ctx.lineTo(celX + 25, celY + 30);
-      ctx.lineTo(celX + 35, celY + 45);
+      ctx.moveTo(celX + 4, horizonY);
+      ctx.lineTo(celX - 22, celY + 38);
+      ctx.lineTo(celX + 24, celY + 38);
+      ctx.lineTo(celX + 215, horizonY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fbcfe8';
+      ctx.beginPath();
+      ctx.moveTo(celX - 42, celY + 66);
+      ctx.lineTo(celX - 22, celY + 38);
+      ctx.lineTo(celX + 24, celY + 38);
+      ctx.lineTo(celX + 46, celY + 68);
+      ctx.lineTo(celX + 12, celY + 58);
+      ctx.lineTo(celX - 10, celY + 70);
       ctx.closePath();
       ctx.fill();
 
     } else if (region === 'brazil') {
-
-      const sunGrad = ctx.createRadialGradient(celX, celY, 15, celX, celY, 80);
-      sunGrad.addColorStop(0, '#fff4cc');
-      sunGrad.addColorStop(0.3, '#ffaa00');
-      sunGrad.addColorStop(0.7, '#ff4400');
-      sunGrad.addColorStop(1, 'rgba(255, 68, 0, 0)');
-      ctx.fillStyle = sunGrad;
+      const sunG = ctx.createRadialGradient(celX, celY, 12, celX, celY, 90);
+      sunG.addColorStop(0, '#fef9c3');
+      sunG.addColorStop(0.35, '#f59e0b');
+      sunG.addColorStop(0.75, '#ea580c');
+      sunG.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = sunG;
       ctx.beginPath();
-      ctx.arc(celX, celY, 80, 0, Math.PI * 2);
+      ctx.arc(celX, celY, 90, 0, Math.PI * 2);
       ctx.fill();
 
-
-      ctx.fillStyle = '#0f241a';
-      ctx.beginPath();
-      ctx.arc(celX - 80, canvasHeight - 40, 130, Math.PI, 0);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(celX + 70, canvasHeight - 20, 150, Math.PI, 0);
-      ctx.fill();
+      const tempX = 360 - (camX - 1200) * 0.08;
+      for (let step = 0; step < 4; step++) {
+        const sw = 180 - step * 36;
+        const sh = 24;
+        const sy = horizonY - (step + 1) * sh;
+        this.draw3DBox(ctx, tempX - sw / 2, sy, sw, sh, 0.16, vpX, horizonY - 40, {
+          front: step % 2 === 0 ? '#3f2e18' : '#523b1e',
+          sideLeft: '#261b0d',
+          sideRight: '#78562a',
+          top: '#a17438',
+          edge: 'rgba(251, 191, 36, 0.35)'
+        });
+      }
 
     } else if (region === 'europe') {
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.shadowColor = '#00d9ff';
-      ctx.shadowBlur = 25;
+      const moonG = ctx.createRadialGradient(celX, celY, 8, celX, celY, 68);
+      moonG.addColorStop(0, '#ffffff');
+      moonG.addColorStop(0.45, '#bae6fd');
+      moonG.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = moonG;
       ctx.beginPath();
-      ctx.arc(celX, celY, 40, 0, Math.PI * 2);
+      ctx.arc(celX, celY, 68, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
 
-
-      ctx.fillStyle = '#0d1522';
+      const eifX = celX - 90;
+      ctx.strokeStyle = '#1e3a5f';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(celX - 45, canvasHeight - 110);
-      ctx.lineTo(celX - 5, celY + 50);
-      ctx.lineTo(celX, celY + 10);
-      ctx.lineTo(celX + 5, celY + 50);
-      ctx.lineTo(celX + 45, canvasHeight - 110);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(eifX - 48, horizonY);
+      ctx.quadraticCurveTo(eifX - 14, horizonY - 110, eifX, celY + 12);
+      ctx.quadraticCurveTo(eifX + 14, horizonY - 110, eifX + 48, horizonY);
+      ctx.stroke();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(eifX - 28, horizonY - 78, 56, 7);
+      ctx.strokeRect(eifX - 16, horizonY - 145, 32, 6);
 
     } else if (region === 'egypt') {
-
-      const sunGrad = ctx.createRadialGradient(celX, celY, 20, celX, celY, 80);
-      sunGrad.addColorStop(0, '#ffffff');
-      sunGrad.addColorStop(0.3, '#ffeb3b');
-      sunGrad.addColorStop(0.6, '#ff9800');
-      sunGrad.addColorStop(1, 'rgba(255, 152, 0, 0)');
-      ctx.fillStyle = sunGrad;
+      const sunG = ctx.createRadialGradient(celX, celY, 16, celX, celY, 95);
+      sunG.addColorStop(0, '#ffffff');
+      sunG.addColorStop(0.35, '#fde047');
+      sunG.addColorStop(0.7, '#f97316');
+      sunG.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = sunG;
       ctx.beginPath();
-      ctx.arc(celX, celY, 80, 0, Math.PI * 2);
-      ctx.fill();
-      
-      ctx.fillStyle = '#fff9e6';
-      ctx.beginPath();
-      ctx.arc(celX, celY, 42, 0, Math.PI * 2);
+      ctx.arc(celX, celY, 95, 0, Math.PI * 2);
       ctx.fill();
 
-      const pyrParallax = (camX - 3500) * 0.15;
-      const p1x = 240 - pyrParallax;
-      ctx.fillStyle = '#2a1f15';
-      ctx.beginPath();
-      ctx.moveTo(p1x - 280, canvasHeight - 80);
-      ctx.lineTo(p1x, canvasHeight - 420);
-      ctx.lineTo(p1x + 280, canvasHeight - 80);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#d4a373';
-      ctx.beginPath();
-      ctx.moveTo(p1x, canvasHeight - 420);
-      ctx.lineTo(p1x + 280, canvasHeight - 80);
-      ctx.lineTo(p1x, canvasHeight - 80);
-      ctx.closePath();
-      ctx.fill();
-
-      const p2x = 580 - pyrParallax;
-      ctx.fillStyle = '#24190f';
-      ctx.beginPath();
-      ctx.moveTo(p2x - 230, canvasHeight - 80);
-      ctx.lineTo(p2x, canvasHeight - 380);
-      ctx.lineTo(p2x + 230, canvasHeight - 80);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#c2956b';
-      ctx.beginPath();
-      ctx.moveTo(p2x, canvasHeight - 380);
-      ctx.lineTo(p2x + 180, canvasHeight - 100);
-      ctx.lineTo(p2x, canvasHeight - 100);
-      ctx.closePath();
-      ctx.fill();
-
-    } else {
-
-      const moonGrad = ctx.createRadialGradient(celX, celY, 15, celX, celY, 85);
-      moonGrad.addColorStop(0, '#fff0d0');
-      moonGrad.addColorStop(0.3, '#ff2200');
-      moonGrad.addColorStop(0.7, '#880000');
-      moonGrad.addColorStop(1, 'rgba(120, 0, 0, 0)');
-      ctx.fillStyle = moonGrad;
-      ctx.beginPath();
-      ctx.arc(celX, celY, 85, 0, Math.PI * 2);
-      ctx.fill();
-
-
-      const nyParallax = (camX - 5000) * 0.12;
-      const esbX = 420 - nyParallax;
-      
-      ctx.fillStyle = '#140810';
-
-      ctx.fillRect(esbX - 55, canvasHeight - 360, 110, 280);
-
-      ctx.fillRect(esbX - 38, canvasHeight - 450, 76, 95);
-
-      ctx.fillRect(esbX - 22, canvasHeight - 510, 44, 65);
-
-      ctx.fillRect(esbX - 4, canvasHeight - 570, 8, 65);
-      ctx.fillRect(esbX - 1.5, canvasHeight - 595, 3, 28);
-
-
-      const beaconGlow = Math.sin(this.time * 6) > 0 ? 1 : 0.2;
-      ctx.fillStyle = `rgba(255, 0, 0, ${beaconGlow})`;
-      ctx.shadowColor = '#ff0000';
-      ctx.shadowBlur = 18;
-      ctx.beginPath();
-      ctx.arc(esbX, canvasHeight - 596, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-
-      const chryX = 720 - nyParallax;
-      ctx.fillStyle = '#11060e';
-      ctx.fillRect(chryX - 40, canvasHeight - 380, 80, 300);
-      ctx.fillRect(chryX - 25, canvasHeight - 460, 50, 85);
-
-      ctx.beginPath();
-      ctx.moveTo(chryX - 20, canvasHeight - 460);
-      ctx.lineTo(chryX, canvasHeight - 530);
-      ctx.lineTo(chryX + 20, canvasHeight - 460);
-      ctx.closePath();
-      ctx.fill();
-
-
-      for (let s = 0; s < 3; s++) {
-        const sweepAngle = Math.sin(this.time * 1.5 + s * 1.8) * 0.4 - 0.2;
-        const beamBaseX = 200 + s * 300 - nyParallax;
-        ctx.save();
-        ctx.translate(beamBaseX, canvasHeight - 80);
-        ctx.rotate(sweepAngle);
-        const beamGrad = ctx.createLinearGradient(0, 0, 0, -500);
-        beamGrad.addColorStop(0, 'rgba(255, 230, 150, 0.25)');
-        beamGrad.addColorStop(0.5, 'rgba(255, 200, 100, 0.12)');
-        beamGrad.addColorStop(1, 'rgba(255, 100, 0, 0)');
-        ctx.fillStyle = beamGrad;
+      const pyrP = (camX - 3500) * 0.11;
+      [[250 - pyrP, 230, 195], [610 - pyrP, 185, 160]].forEach(([px, halfW, ph]) => {
+        const apexShift = (vpX - px) * 0.08;
+        ctx.fillStyle = '#452713';
         ctx.beginPath();
-        ctx.moveTo(-15, 0);
-        ctx.lineTo(-70, -500);
-        ctx.lineTo(70, -500);
-        ctx.lineTo(15, 0);
+        ctx.moveTo(px - halfW, horizonY);
+        ctx.lineTo(px + apexShift, horizonY - ph);
+        ctx.lineTo(px, horizonY);
         ctx.closePath();
         ctx.fill();
+
+        ctx.fillStyle = '#d99b52';
+        ctx.beginPath();
+        ctx.moveTo(px, horizonY);
+        ctx.lineTo(px + apexShift, horizonY - ph);
+        ctx.lineTo(px + halfW, horizonY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(px + apexShift - 14, horizonY - ph + 24);
+        ctx.lineTo(px + apexShift, horizonY - ph);
+        ctx.lineTo(px + apexShift + 14, horizonY - ph + 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+
+    } else {
+      const moonG = ctx.createRadialGradient(celX, celY, 12, celX, celY, 90);
+      moonG.addColorStop(0, '#fef2f2');
+      moonG.addColorStop(0.35, '#ef4444');
+      moonG.addColorStop(0.75, '#7f1d1d');
+      moonG.addColorStop(1, 'rgba(127, 29, 29, 0)');
+      ctx.fillStyle = moonG;
+      ctx.beginPath();
+      ctx.arc(celX, celY, 90, 0, Math.PI * 2);
+      ctx.fill();
+
+      const nyP = (camX - 5000) * 0.1;
+      for (let s = 0; s < 3; s++) {
+        const ang = Math.sin(this.time * 1.5 + s * 1.9) * 0.36;
+        const bx = 200 + s * 290 - nyP;
+        ctx.save();
+        ctx.translate(bx, horizonY + 20);
+        ctx.rotate(ang);
+        const bg = ctx.createLinearGradient(0, 0, 0, -420);
+        bg.addColorStop(0, 'rgba(255, 210, 120, 0.28)');
+        bg.addColorStop(1, 'rgba(255, 80, 0, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(-10, 0); ctx.lineTo(-65, -420); ctx.lineTo(65, -420); ctx.lineTo(10, 0);
+        ctx.closePath(); ctx.fill();
         ctx.restore();
       }
     }
 
+    const floorThemes = {
+      tokyo:   { far: '#140826', mid: '#1b1038', near: '#0f172a', linePrimary: 'rgba(0, 217, 255, 0.35)', lineSecondary: 'rgba(255, 0, 119, 0.45)', glow: '#00d9ff' },
+      brazil:  { far: '#0c291e', mid: '#143828', near: '#1e2918', linePrimary: 'rgba(82, 183, 136, 0.30)', lineSecondary: 'rgba(251, 191, 36, 0.35)', glow: '#52b788' },
+      europe:  { far: '#0a1628', mid: '#16253d', near: '#1e293b', linePrimary: 'rgba(148, 163, 184, 0.28)', lineSecondary: 'rgba(56, 189, 248, 0.38)', glow: '#38bdf8' },
+      egypt:   { far: '#5c2d16', mid: '#854d27', near: '#a16232', linePrimary: 'rgba(253, 224, 71, 0.28)', lineSecondary: 'rgba(120, 53, 15, 0.42)', glow: '#fbbf24' },
+      newyork: { far: '#1f070c', mid: '#2d0c14', near: '#18181b', linePrimary: 'rgba(239, 68, 68, 0.35)', lineSecondary: 'rgba(251, 146, 60, 0.42)', glow: '#ff3300' }
+    };
+    this.draw3DPerspectiveFloor(ctx, camX, canvasWidth, groundY, horizonY, vpX, floorThemes[region] || floorThemes.tokyo);
 
-    const midP = camX * 0.3;
+    const farP = camX * 0.22;
+    const midP = camX * 0.44;
+    const wrapSpan = canvasWidth + 360;
 
-    if (region === 'tokyo') {
-
-      ctx.fillStyle = '#131124';
-      for (let i = -100; i < canvasWidth + 200; i += 110) {
-        const bx = ((i - midP) % (canvasWidth + 250) + canvasWidth + 250) % (canvasWidth + 250) - 100;
-        const bh = 180 + Math.sin(i * 9) * 70;
-        ctx.fillRect(bx, canvasHeight - bh - 100, 75, bh);
-
-        if (i % 2 === 0) {
-          ctx.fillStyle = '#ff0055';
-          ctx.beginPath();
-          ctx.moveTo(bx - 12, canvasHeight - bh - 100);
-          ctx.lineTo(bx + 37, canvasHeight - bh - 120);
-          ctx.lineTo(bx + 87, canvasHeight - bh - 100);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        ctx.fillStyle = (i % 3 === 0) ? '#00d9ff' : ((i % 3 === 1) ? '#ff0055' : '#ffff00');
-        ctx.font = '10px sans-serif';
-        ctx.fillText(i % 2 === 0 ? '東京' : 'ネオン', bx + 18, canvasHeight - bh - 50);
-        ctx.fillStyle = '#131124';
+    for (let i = 0; i < 9; i++) {
+      const rawX = i * 160 - farP;
+      const bx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
+      const bh = 95 + ((i * 53) % 95);
+      const baseLine = horizonY + 18;
+      if (region === 'tokyo' || region === 'newyork' || region === 'europe') {
+        this.draw3DBox(ctx, bx, baseLine - bh, 68, bh, 0.14, vpX, horizonY - 20, {
+          front: region === 'tokyo' ? '#140e2e' : (region === 'europe' ? '#111c30' : '#1b0910'),
+          sideLeft: '#090617',
+          sideRight: region === 'tokyo' ? '#2a1650' : (region === 'europe' ? '#1e3252' : '#3b101c'),
+          top: '#2dd4bf',
+          edge: region === 'tokyo' ? 'rgba(0, 217, 255, 0.25)' : 'rgba(255, 120, 80, 0.2)'
+        });
       }
+    }
 
-    } else if (region === 'brazil') {
+    const midBaseY = groundY - 30;
+    for (let i = 0; i < 8; i++) {
+      const rawX = i * 185 - midP;
+      const bx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
 
-      ctx.fillStyle = '#12261a';
-      for (let i = -100; i < canvasWidth + 200; i += 130) {
-        const tx = ((i - midP) % (canvasWidth + 250) + canvasWidth + 250) % (canvasWidth + 250) - 100;
-        const th = 150 + Math.sin(i * 11) * 50;
-        ctx.fillRect(tx + 28, canvasHeight - th - 100, 14, th);
-        ctx.fillStyle = '#1b4028';
-        ctx.beginPath();
-        ctx.arc(tx + 35, canvasHeight - th - 105, 45, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#12261a';
-      }
-
-    } else if (region === 'europe') {
-
-      ctx.fillStyle = '#181d2e';
-      for (let i = -100; i < canvasWidth + 200; i += 140) {
-        const cx = ((i - midP) % (canvasWidth + 250) + canvasWidth + 250) % (canvasWidth + 250) - 100;
-        const ch = 160 + Math.sin(i * 5) * 60;
-        ctx.fillRect(cx, canvasHeight - ch - 100, 90, ch);
-        ctx.beginPath();
-        ctx.moveTo(cx, canvasHeight - ch - 100);
-        ctx.lineTo(cx + 45, canvasHeight - ch - 160);
-        ctx.lineTo(cx + 90, canvasHeight - ch - 100);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#ffaa00';
-        ctx.beginPath();
-        ctx.arc(cx + 45, canvasHeight - ch - 60, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#181d2e';
-      }
-
-    } else if (region === 'egypt') {
-
-      ctx.fillStyle = '#422814';
-      for (let i = -100; i < canvasWidth + 200; i += 180) {
-        const dx = ((i - midP) % (canvasWidth + 300) + canvasWidth + 300) % (canvasWidth + 300) - 100;
-        ctx.beginPath();
-        ctx.moveTo(dx, canvasHeight - 100);
-        ctx.quadraticCurveTo(dx + 90, canvasHeight - 190, dx + 180, canvasHeight - 100);
-        ctx.fill();
-        if (i % 2 === 0) {
-          ctx.fillStyle = '#5c381c';
-          ctx.beginPath();
-          ctx.moveTo(dx + 75, canvasHeight - 100);
-          ctx.lineTo(dx + 82, canvasHeight - 240);
-          ctx.lineTo(dx + 85, canvasHeight - 255);
-          ctx.lineTo(dx + 88, canvasHeight - 240);
-          ctx.lineTo(dx + 95, canvasHeight - 100);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#422814';
-        }
-      }
-
-    } else {
-
-      ctx.fillStyle = '#1c0c14';
-      for (let i = -100; i < canvasWidth + 250; i += 135) {
-        const nx = ((i - midP) % (canvasWidth + 300) + canvasWidth + 300) % (canvasWidth + 300) - 100;
-        const nh = 210 + Math.sin(i * 7) * 75;
-
-
-        ctx.fillRect(nx, canvasHeight - nh - 90, 95, nh);
-
-
-        for (let row = 0; row < nh - 40; row += 22) {
-          for (let col = 8; col < 80; col += 18) {
-            const isLit = (Math.sin(i + row * 3 + col) > 0.3);
-            if (isLit) {
-              ctx.fillStyle = (Math.random() < 0.1 && Math.sin(this.time * 15 + i) > 0) ? '#ff0033' : '#ffaa33';
-              ctx.fillRect(nx + col, canvasHeight - nh - 75 + row, 10, 12);
-              ctx.fillStyle = '#1c0c14';
+      if (region === 'tokyo') {
+        const bh = 155 + ((i * 67) % 105);
+        const bw = 82;
+        const winCol = (i % 2 === 0) ? '#00d9ff' : '#ff2a85';
+        this.draw3DBox(ctx, bx, midBaseY - bh, bw, bh, 0.20, vpX, horizonY - 10, {
+          front: '#121026',
+          sideLeft: '#090817',
+          sideRight: '#241b46',
+          top: '#1e1b4b',
+          edge: i % 2 === 0 ? 'rgba(0, 217, 255, 0.5)' : 'rgba(255, 42, 133, 0.5)',
+          windowColor: winCol
+        });
+        for (let r = 18; r < bh - 22; r += 22) {
+          for (let c = 10; c < bw - 14; c += 16) {
+            if (((i + r + c) % 3) !== 0) {
+              ctx.fillStyle = ((c + i) % 2 === 0) ? '#00d9ff' : '#fde047';
+              ctx.fillRect(bx + c, midBaseY - bh + r, 8, 10);
             }
           }
         }
+        ctx.save();
+        ctx.fillStyle = winCol;
+        ctx.shadowColor = winCol;
+        ctx.shadowBlur = 10;
+        ctx.font = 'bold 9px "Press Start 2P", monospace';
+        ctx.fillText(i % 2 === 0 ? 'NEO-3D' : 'CYBER', bx + 10, midBaseY - bh - 8);
+        ctx.restore();
 
+      } else if (region === 'brazil') {
+        const th = 130 + ((i * 47) % 65);
+        this.draw3DBox(ctx, bx + 20, midBaseY - th, 36, th, 0.18, vpX, horizonY, {
+          front: '#3a2614',
+          sideLeft: '#24160a',
+          sideRight: '#5c3d22',
+          top: '#2d6a4f',
+          edge: 'rgba(82, 183, 136, 0.35)'
+        });
+        const crownGrad = ctx.createRadialGradient(bx + 38, midBaseY - th - 12, 8, bx + 38, midBaseY - th - 6, 52);
+        crownGrad.addColorStop(0, '#52b788');
+        crownGrad.addColorStop(0.55, '#1b4332');
+        crownGrad.addColorStop(1, '#081c15');
+        ctx.fillStyle = crownGrad;
+        ctx.beginPath();
+        ctx.arc(bx + 38, midBaseY - th - 6, 48, 0, Math.PI * 2);
+        ctx.fill();
 
-        const signs = ['NYC', 'EMPIRE', 'HOTEL', 'BROADWAY'];
-        const signText = signs[Math.abs(i) % signs.length];
-        const blink = Math.sin(this.time * 8 + i) > -0.2;
-        if (blink) {
-          ctx.fillStyle = (i % 2 === 0) ? '#ff2200' : '#00ffff';
-          ctx.shadowColor = ctx.fillStyle;
-          ctx.shadowBlur = 12;
-          ctx.font = 'bold 9px "Press Start 2P", monospace';
-          ctx.fillText(signText, nx + 12, canvasHeight - nh - 100);
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = '#1c0c14';
-        }
+      } else if (region === 'europe') {
+        const ch = 150 + ((i * 59) % 80);
+        const bw = 88;
+        this.draw3DBox(ctx, bx, midBaseY - ch, bw, ch, 0.20, vpX, horizonY, {
+          front: '#172033',
+          sideLeft: '#0d1321',
+          sideRight: '#293856',
+          top: '#334155',
+          edge: 'rgba(148, 163, 184, 0.4)',
+          windowColor: '#fbbf24'
+        });
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(bx - 4, midBaseY - ch);
+        ctx.lineTo(bx + bw / 2, midBaseY - ch - 48);
+        ctx.lineTo(bx + bw + 4, midBaseY - ch);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(bx + bw / 2, midBaseY - ch + 34, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
 
+      } else if (region === 'egypt') {
+        const oh = 135 + ((i * 43) % 70);
+        this.draw3DBox(ctx, bx + 18, midBaseY - oh, 44, oh, 0.20, vpX, horizonY, {
+          front: '#9a5b25',
+          sideLeft: '#5c3412',
+          sideRight: '#d4944e',
+          top: '#fde047',
+          edge: 'rgba(253, 224, 71, 0.45)',
+          windowColor: '#fde047'
+        });
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(bx + 18, midBaseY - oh);
+        ctx.lineTo(bx + 40, midBaseY - oh - 28);
+        ctx.lineTo(bx + 62, midBaseY - oh);
+        ctx.closePath();
+        ctx.fill();
 
-        if (i % 2 === 0) {
-          ctx.fillStyle = 'rgba(60, 20, 20, 0.4)';
-          ctx.beginPath();
-          ctx.arc(nx + 45 + Math.sin(this.time * 2 + i) * 15, canvasHeight - nh - 110, 22, 0, Math.PI * 2);
-          ctx.fill();
+      } else {
+        const nh = 165 + ((i * 71) % 95);
+        const bw = 90;
+        this.draw3DBox(ctx, bx, midBaseY - nh, bw, nh, 0.21, vpX, horizonY - 10, {
+          front: '#1c0b12',
+          sideLeft: '#0f0509',
+          sideRight: '#38131e',
+          top: '#450a0a',
+          edge: 'rgba(255, 68, 0, 0.45)',
+          windowColor: '#fb923c'
+        });
+        for (let r = 18; r < nh - 24; r += 24) {
+          for (let c = 10; c < bw - 14; c += 18) {
+            if (((i * 3 + r + c) % 4) === 0) {
+              ctx.fillStyle = (r % 48 === 18) ? '#ff2200' : '#fbbf24';
+              ctx.fillRect(bx + c, midBaseY - nh + r, 9, 11);
+            }
+          }
         }
       }
     }
 
+    if (region === 'tokyo' || region === 'newyork') {
+      for (let v = 0; v < 4; v++) {
+        const dir = v % 2 === 0 ? 1 : -1;
+        const speed = 130 + v * 45;
+        const vx = (((this.time * speed * dir + v * 260 - camX * 0.3) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
+        const vy = 135 + v * 42;
+        ctx.save();
+        ctx.fillStyle = dir === 1 ? '#00d9ff' : '#ff2a85';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 10;
+        ctx.fillRect(vx, vy, 22, 4);
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(vx - dir * 28, vy + 1, 28, 2);
+        ctx.restore();
+      }
+    }
 
-    this.ambientParticles.forEach(p => {
+    this.ambientParticles.forEach((p, idx) => {
+      const zScale = 0.7 + (idx % 3) * 0.45;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-
+      ctx.scale(zScale, zScale);
       if (region === 'tokyo') {
-        ctx.fillStyle = 'rgba(255, 180, 210, 0.75)';
+        ctx.fillStyle = 'rgba(255, 160, 220, 0.8)';
         ctx.beginPath();
-        ctx.ellipse(0, 0, p.size * 1.5, p.size, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.85, 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (region === 'brazil') {
-        ctx.fillStyle = 'rgba(160, 255, 60, 0.85)';
+        ctx.fillStyle = 'rgba(160, 255, 60, 0.88)';
         ctx.shadowColor = '#a0ff3c';
         ctx.shadowBlur = 6;
         ctx.beginPath();
         ctx.arc(0, 0, p.size * 0.8, 0, Math.PI * 2);
         ctx.fill();
       } else if (region === 'europe') {
-        ctx.fillStyle = 'rgba(255, 180, 60, 0.6)';
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.65)';
         ctx.beginPath();
         ctx.arc(0, 0, p.size * 0.7, 0, Math.PI * 2);
         ctx.fill();
       } else if (region === 'egypt') {
-        ctx.fillStyle = 'rgba(255, 204, 102, 0.7)';
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
         ctx.fillRect(0, 0, p.size * 1.2, p.size * 0.8);
       } else {
-
-        const isEmber = Math.random() < 0.4;
-        ctx.fillStyle = isEmber ? '#ff4400' : 'rgba(180, 160, 160, 0.65)';
-        if (isEmber) {
-          ctx.shadowColor = '#ff2200';
-          ctx.shadowBlur = 6;
-        }
+        ctx.fillStyle = (idx % 2 === 0) ? '#ff4400' : 'rgba(220, 180, 180, 0.65)';
         ctx.fillRect(0, 0, p.size * 1.1, p.size * 0.9);
       }
-
       ctx.restore();
     });
 
@@ -877,95 +1080,89 @@ class GameRenderer {
   drawMap2ParallaxBackground(ctx, camera, canvasWidth, canvasHeight) {
     ctx.save();
     const camX = camera.x;
+    const groundY = canvasHeight - 80;
+    const horizonY = canvasHeight - 198;
+    const vpX = canvasWidth * 0.5;
+
     let region = 'symbiote_city';
     if (camX > 4600) region = 'ruined_library';
     else if (camX > 2200) region = 'latveria';
 
-    const sky = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 25);
     if (region === 'symbiote_city') {
-      sky.addColorStop(0, '#070412');
-      sky.addColorStop(0.45, '#190b2e');
-      sky.addColorStop(0.8, '#2d124a');
-      sky.addColorStop(1, '#581c87');
+      sky.addColorStop(0, '#04020a');
+      sky.addColorStop(0.45, '#15082b');
+      sky.addColorStop(0.82, '#3b0764');
+      sky.addColorStop(1, '#a855f7');
     } else if (region === 'latveria') {
-      sky.addColorStop(0, '#020d08');
-      sky.addColorStop(0.45, '#06261a');
-      sky.addColorStop(0.8, '#0b422b');
-      sky.addColorStop(1, '#10b981');
+      sky.addColorStop(0, '#010805');
+      sky.addColorStop(0.45, '#052418');
+      sky.addColorStop(0.82, '#065f46');
+      sky.addColorStop(1, '#22ff66');
     } else {
-      sky.addColorStop(0, '#0c050a');
-      sky.addColorStop(0.4, '#240b18');
-      sky.addColorStop(0.75, '#4c1424');
-      sky.addColorStop(1, '#9f1239');
+      sky.addColorStop(0, '#090308');
+      sky.addColorStop(0.42, '#280918');
+      sky.addColorStop(0.8, '#701a32');
+      sky.addColorStop(1, '#fb7185');
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-    const farP = camX * 0.14;
-    const midP = camX * 0.34;
+    const m2Floors = {
+      symbiote_city:  { far: '#0f0524', mid: '#1a0b38', near: '#11091f', linePrimary: 'rgba(168, 85, 247, 0.40)', lineSecondary: 'rgba(56, 189, 248, 0.42)', glow: '#c084fc' },
+      latveria:       { far: '#02170f', mid: '#062c1e', near: '#091f17', linePrimary: 'rgba(16, 185, 129, 0.38)', lineSecondary: 'rgba(234, 179, 8, 0.35)', glow: '#22ff66' },
+      ruined_library: { far: '#1c0711', mid: '#300e1d', near: '#1f0a12', linePrimary: 'rgba(251, 113, 133, 0.36)', lineSecondary: 'rgba(253, 224, 71, 0.42)', glow: '#fb7185' }
+    };
+    this.draw3DPerspectiveFloor(ctx, camX, canvasWidth, groundY, horizonY, vpX, m2Floors[region]);
+
+    const midP = camX * 0.42;
+    const wrapSpan = canvasWidth + 360;
+    const midBaseY = groundY - 28;
 
     if (region === 'symbiote_city') {
       const moonX = canvasWidth * 0.72 - (camX % 1800) * 0.04;
-      const mg = ctx.createRadialGradient(moonX, 92, 10, moonX, 92, 85);
-      mg.addColorStop(0, '#f5d0fe');
-      mg.addColorStop(0.35, '#a855f7');
+      const mg = ctx.createRadialGradient(moonX, 88, 10, moonX, 88, 88);
+      mg.addColorStop(0, '#fae8ff');
+      mg.addColorStop(0.38, '#a855f7');
       mg.addColorStop(1, 'rgba(168, 85, 247, 0)');
       ctx.fillStyle = mg;
       ctx.beginPath();
-      ctx.arc(moonX, 92, 85, 0, Math.PI * 2);
+      ctx.arc(moonX, 88, 88, 0, Math.PI * 2);
       ctx.fill();
+      this.draw3DHoloGyro(ctx, moonX, 88, 56, 'rgba(56, 189, 248, 0.5)', 'rgba(192, 132, 252, 0.55)');
 
-      for (let s = 0; s < 3; s++) {
-        const bx = ((s * 340 + 140 - farP) % (canvasWidth + 200) + canvasWidth + 200) % (canvasWidth + 200) - 80;
-        const ang = Math.sin(this.time * 1.4 + s * 2.1) * 0.38;
-        ctx.save();
-        ctx.translate(bx, canvasHeight - 80);
-        ctx.rotate(ang);
-        const bg = ctx.createLinearGradient(0, 0, 0, -480);
-        bg.addColorStop(0, 'rgba(192, 132, 252, 0.24)');
-        bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.fillStyle = bg;
-        ctx.beginPath();
-        ctx.moveTo(-12, 0); ctx.lineTo(-70, -480); ctx.lineTo(70, -480); ctx.lineTo(12, 0);
-        ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
-
-      for (let i = -120; i < canvasWidth + 260; i += 128) {
-        const bx = ((i - midP) % (canvasWidth + 320) + canvasWidth + 320) % (canvasWidth + 320) - 120;
-        const bh = 185 + Math.sin(i * 7) * 75;
-        ctx.fillStyle = '#0e081f';
-        ctx.fillRect(bx, canvasHeight - bh - 80, 96, bh);
-        for (let r = 16; r < bh - 24; r += 22) {
-          for (let c = 10; c < 82; c += 18) {
-            if (Math.sin(i + r * 3 + c) > 0.25) {
-              ctx.fillStyle = (c % 36 === 10) ? '#38bdf8' : '#a855f7';
-              ctx.fillRect(bx + c, canvasHeight - bh - 80 + r, 9, 11);
+      for (let i = 0; i < 8; i++) {
+        const rawX = i * 180 - midP;
+        const bx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
+        const bh = 165 + ((i * 61) % 95);
+        this.draw3DBox(ctx, bx, midBaseY - bh, 88, bh, 0.21, vpX, horizonY - 12, {
+          front: '#0e0720',
+          sideLeft: '#070312',
+          sideRight: '#241046',
+          top: '#3b0764',
+          edge: i % 2 === 0 ? 'rgba(56, 189, 248, 0.5)' : 'rgba(192, 132, 252, 0.5)',
+          windowColor: i % 2 === 0 ? '#38bdf8' : '#c084fc'
+        });
+        for (let r = 18; r < bh - 24; r += 22) {
+          for (let c = 12; c < 76; c += 18) {
+            if (((i + r + c) % 3) !== 0) {
+              ctx.fillStyle = (c % 36 === 12) ? '#38bdf8' : '#a855f7';
+              ctx.fillRect(bx + c, midBaseY - bh + r, 9, 11);
             }
           }
         }
-        const pulse = 0.65 + Math.sin(this.time * 6 + i) * 0.35;
         ctx.save();
-        ctx.globalAlpha = pulse;
         ctx.fillStyle = i % 2 === 0 ? '#22ff88' : '#e879f9';
         ctx.shadowColor = ctx.fillStyle;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 10;
         ctx.font = 'bold 8px "Press Start 2P", monospace';
-        ctx.fillText(i % 2 === 0 ? 'OSCORP' : 'SYMBIOTE', bx + 8, canvasHeight - bh - 92);
+        ctx.fillText(i % 2 === 0 ? 'OSCORP' : 'SYMBIOTE', bx + 8, midBaseY - bh - 8);
         ctx.restore();
-
-        const sway = Math.sin(this.time * 2.5 + i) * 6;
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(bx + 90, canvasHeight - bh - 65);
-        ctx.quadraticCurveTo(bx + 112, canvasHeight - bh - 35 + sway, bx + 132, canvasHeight - bh - 65);
-        ctx.stroke();
       }
 
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.36)';
       ctx.lineWidth = 1.4;
-      for (let r = 0; r < 55; r++) {
+      for (let r = 0; r < 50; r++) {
         const rx = ((r * 37 + this.time * 260) % (canvasWidth + 100)) - 50;
         const ry = ((r * 53 + this.time * 540) % (canvasHeight + 60)) - 30;
         ctx.beginPath();
@@ -973,56 +1170,65 @@ class GameRenderer {
         ctx.lineTo(rx - 8, ry + 18);
         ctx.stroke();
       }
-    } else if (region === 'latveria') {
-      if (Math.sin(this.time * 4.7) > 0.92) {
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
-        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      }
 
-      const castleX = 480 - (camX - 2400) * 0.1;
-      ctx.fillStyle = '#031a12';
-      ctx.fillRect(castleX - 140, canvasHeight - 360, 280, 280);
-      [-110, 0, 110].forEach((ox, idx) => {
-        const h = idx === 1 ? 450 : 395;
-        ctx.fillRect(castleX + ox - 28, canvasHeight - h, 56, h - 80);
+    } else if (region === 'latveria') {
+      const castleX = 480 - (camX - 2400) * 0.10;
+      this.draw3DHoloGyro(ctx, castleX, 108, 68, 'rgba(34, 255, 102, 0.55)', 'rgba(250, 204, 21, 0.45)');
+
+      this.draw3DBox(ctx, castleX - 135, horizonY - 165, 270, 185, 0.22, vpX, horizonY - 30, {
+        front: '#041e15',
+        sideLeft: '#02120c',
+        sideRight: '#0b3b29',
+        top: '#10b981',
+        edge: 'rgba(34, 255, 102, 0.45)',
+        windowColor: '#22ff66'
+      });
+      [-105, 0, 105].forEach((ox, idx) => {
+        const th = idx === 1 ? 235 : 195;
+        this.draw3DBox(ctx, castleX + ox - 26, horizonY - th, 52, th, 0.18, vpX, horizonY - 30, {
+          front: '#06291d',
+          sideLeft: '#031710',
+          sideRight: '#0f4c35',
+          top: '#22ff66',
+          edge: 'rgba(34, 255, 102, 0.5)'
+        });
+        ctx.fillStyle = '#031710';
         ctx.beginPath();
-        ctx.moveTo(castleX + ox - 36, canvasHeight - h);
-        ctx.lineTo(castleX + ox, canvasHeight - h - 75);
-        ctx.lineTo(castleX + ox + 36, canvasHeight - h);
+        ctx.moveTo(castleX + ox - 32, horizonY - th);
+        ctx.lineTo(castleX + ox, horizonY - th - 58);
+        ctx.lineTo(castleX + ox + 32, horizonY - th);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#22ff66';
-        ctx.shadowColor = '#22ff66';
-        ctx.shadowBlur = 12;
-        ctx.fillRect(castleX + ox - 6, canvasHeight - h + 30, 12, 34);
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#031a12';
       });
 
-      for (let i = -120; i < canvasWidth + 260; i += 155) {
-        const tx = ((i - midP) % (canvasWidth + 320) + canvasWidth + 320) % (canvasWidth + 320) - 120;
-        const th = 195 + Math.sin(i * 5) * 55;
-        ctx.fillStyle = '#072419';
-        ctx.fillRect(tx, canvasHeight - th - 80, 92, th);
-        for (let b = 0; b < 92; b += 22) {
-          ctx.fillRect(tx + b, canvasHeight - th - 96, 12, 16);
-        }
-        const wave = Math.sin(this.time * 4.2 + i) * 7;
+      for (let i = 0; i < 7; i++) {
+        const rawX = i * 195 - midP;
+        const tx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
+        const th = 160 + ((i * 43) % 65);
+        this.draw3DBox(ctx, tx, midBaseY - th, 84, th, 0.20, vpX, horizonY, {
+          front: '#072419',
+          sideLeft: '#03140e',
+          sideRight: '#0d3d2b',
+          top: '#10b981',
+          edge: 'rgba(16, 185, 129, 0.45)',
+          windowColor: '#22ff66'
+        });
+        const wave = Math.sin(this.time * 4.5 + i) * 6;
         ctx.fillStyle = '#059669';
         ctx.beginPath();
-        ctx.moveTo(tx + 34, canvasHeight - th - 52);
-        ctx.lineTo(tx + 58, canvasHeight - th - 52);
-        ctx.lineTo(tx + 58 + wave, canvasHeight - th + 10);
-        ctx.lineTo(tx + 46 + wave * 0.7, canvasHeight - th - 4);
-        ctx.lineTo(tx + 34 + wave, canvasHeight - th + 10);
+        ctx.moveTo(tx + 28, midBaseY - th + 24);
+        ctx.lineTo(tx + 56, midBaseY - th + 24);
+        ctx.lineTo(tx + 56 + wave, midBaseY - th + 88);
+        ctx.lineTo(tx + 42 + wave * 0.6, midBaseY - th + 72);
+        ctx.lineTo(tx + 28 + wave, midBaseY - th + 88);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#eab308';
-        ctx.fillRect(tx + 42, canvasHeight - th - 44, 8, 8);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(tx + 38, midBaseY - th + 36, 8, 8);
       }
 
       this.ambientParticles.forEach(p => {
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.8)';
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
         ctx.shadowColor = '#22ff66';
         ctx.shadowBlur = 8;
         ctx.beginPath();
@@ -1030,36 +1236,29 @@ class GameRenderer {
         ctx.fill();
       });
       ctx.shadowBlur = 0;
-    } else {
-      const vx = canvasWidth * 0.62;
-      const vy = 165;
-      ctx.save();
-      ctx.translate(vx, vy);
-      for (let ring = 0; ring < 4; ring++) {
-        ctx.save();
-        ctx.rotate(this.time * (0.4 + ring * 0.25) * (ring % 2 === 0 ? 1 : -1));
-        ctx.strokeStyle = ring % 2 === 0 ? 'rgba(244, 63, 94, 0.32)' : 'rgba(253, 224, 71, 0.25)';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([18, 14]);
-        ctx.beginPath();
-        ctx.arc(0, 0, 55 + ring * 38, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-      ctx.restore();
 
-      for (let i = -120; i < canvasWidth + 260; i += 140) {
-        const bx = ((i - midP) % (canvasWidth + 320) + canvasWidth + 320) % (canvasWidth + 320) - 120;
-        const bh = 230 + Math.sin(i * 3) * 65;
-        ctx.fillStyle = '#1f0d14';
-        ctx.fillRect(bx, canvasHeight - bh - 80, 104, bh);
-        for (let sy = 20; sy < bh - 20; sy += 34) {
-          ctx.fillStyle = '#3b1822';
-          ctx.fillRect(bx + 6, canvasHeight - bh - 80 + sy, 92, 6);
-          for (let bk = 8; bk < 90; bk += 12) {
-            if (Math.sin(i + sy + bk) > -0.3) {
-              ctx.fillStyle = (bk % 24 === 8) ? '#b91c1c' : ((bk % 36 === 20) ? '#ca8a04' : '#4338ca');
-              ctx.fillRect(bx + bk, canvasHeight - bh - 80 + sy - 18, 8, 18);
+    } else {
+      this.draw3DHoloGyro(ctx, canvasWidth * 0.60, 125, 64, 'rgba(244, 63, 94, 0.6)', 'rgba(253, 224, 71, 0.55)');
+
+      for (let i = 0; i < 8; i++) {
+        const rawX = i * 185 - midP;
+        const bx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
+        const bh = 185 + ((i * 51) % 75);
+        this.draw3DBox(ctx, bx, midBaseY - bh, 94, bh, 0.22, vpX, horizonY - 12, {
+          front: '#240d15',
+          sideLeft: '#14060b',
+          sideRight: '#471827',
+          top: '#ca8a04',
+          edge: 'rgba(250, 204, 21, 0.42)',
+          windowColor: '#fde047'
+        });
+        for (let sy = 22; sy < bh - 18; sy += 32) {
+          ctx.fillStyle = '#4c1d29';
+          ctx.fillRect(bx + 6, midBaseY - bh + sy, 82, 5);
+          for (let bk = 8; bk < 82; bk += 12) {
+            if (((i + sy + bk) % 4) !== 0) {
+              ctx.fillStyle = (bk % 24 === 8) ? '#e11d48' : ((bk % 36 === 20) ? '#eab308' : '#6366f1');
+              ctx.fillRect(bx + bk, midBaseY - bh + sy - 17, 8, 17);
             }
           }
         }
@@ -1070,19 +1269,11 @@ class GameRenderer {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(Math.sin(this.time * 3 + idx) * 0.7);
-        if (idx % 2 === 0) {
-          ctx.fillStyle = 'rgba(245, 240, 225, 0.78)';
-          ctx.fillRect(-6, -4, 12, 8);
-          ctx.fillStyle = 'rgba(59, 130, 246, 0.5)';
-          ctx.fillRect(-5, -1, 10, 1);
-          ctx.fillRect(-5, 2, 10, 1);
-        } else {
-          ctx.font = 'bold 12px "Press Start 2P", monospace';
-          ctx.fillStyle = idx % 3 === 0 ? '#fde047' : '#fb7185';
-          ctx.shadowColor = ctx.fillStyle;
-          ctx.shadowBlur = 8;
-          ctx.fillText(glyphs[idx % glyphs.length], 0, 0);
-        }
+        ctx.font = 'bold 11px "Press Start 2P", monospace';
+        ctx.fillStyle = idx % 2 === 0 ? '#fde047' : '#fb7185';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 8;
+        ctx.fillText(glyphs[idx % glyphs.length], 0, 0);
         ctx.restore();
       });
     }
@@ -1094,13 +1285,52 @@ class GameRenderer {
   drawMapElements(ctx, camera, map) {
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
+    const vpWorldX = camera.x + 480;
+    const vpWorldY = 344;
 
     map.platforms.forEach(plat => {
       const biome = plat.biome || 'tokyo';
 
+      if (plat.isGround) {
+        const deckDepth = 14;
+        const deckPalettes = {
+          tokyo:          ['#1e293b', '#334155', '#00d9ff'],
+          brazil:         ['#1b4332', '#2d6a4f', '#52b788'],
+          europe:         ['#334155', '#475569', '#38bdf8'],
+          egypt:          ['#b47b44', '#d4a373', '#fde047'],
+          newyork:        ['#27272a', '#3f3f46', '#ff4400'],
+          symbiote_city:  ['#1e1b4b', '#2e1065', '#c084fc'],
+          latveria:       ['#064e3b', '#065f46', '#22ff66'],
+          ruined_library: ['#3b1522', '#4c1d2e', '#fde047']
+        };
+        const dp = deckPalettes[biome] || deckPalettes.tokyo;
+        const deckGrad = ctx.createLinearGradient(0, plat.y - deckDepth, 0, plat.y);
+        deckGrad.addColorStop(0, dp[0]);
+        deckGrad.addColorStop(1, dp[1]);
+        ctx.fillStyle = deckGrad;
+        ctx.fillRect(plat.x, plat.y - deckDepth, plat.width, deckDepth);
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-      ctx.fillRect(plat.x + 4, plat.y + 4, plat.width, plat.height);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1.2;
+        for (let jx = plat.x; jx < plat.x + plat.width; jx += 72) {
+          const backJx = jx + (vpWorldX - jx) * 0.04;
+          ctx.beginPath();
+          ctx.moveTo(backJx, plat.y - deckDepth);
+          ctx.lineTo(jx, plat.y);
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(plat.x + 6, plat.y + 8, plat.width, plat.height);
+        this.draw3DBox(ctx, plat.x, plat.y, plat.width, plat.height, 0.055, vpWorldX, vpWorldY, {
+          front: '#1e293b',
+          sideLeft: '#0f172a',
+          sideRight: '#475569',
+          top: plat.moving ? '#38bdf8' : '#64748b',
+          bottom: '#090d16',
+          edge: plat.moving ? 'rgba(56, 189, 248, 0.65)' : 'rgba(255, 255, 255, 0.22)'
+        });
+      }
 
       if (plat.isGround) {
         if (biome === 'symbiote_city') {
@@ -1421,6 +1651,22 @@ class GameRenderer {
       });
     }
 
+    if (camera.x < 120) {
+      ctx.save();
+      const barGrad = ctx.createLinearGradient(0, 0, 22, 0);
+      barGrad.addColorStop(0, 'rgba(0, 217, 255, 0.55)');
+      barGrad.addColorStop(1, 'rgba(0, 217, 255, 0)');
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(0, 0, 22, 460);
+      ctx.strokeStyle = '#00d9ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(4, 0);
+      ctx.lineTo(4, 460);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -1462,22 +1708,34 @@ class GameRenderer {
       }
 
       let img = null;
-      let targetH = 68;
+      let frameKey = 'idle';
+      let targetH = 70;
       if (charId === 'claudio') {
         const s = this.claudioSprites;
-        if (p.isSpinning) img = s.tornado;
-        else if (p.isAttacking) img = (p.swordComboStep % 2 === 0) ? s.slash1 : s.slash2;
-        else if (!p.onGround) img = s.jump;
-        else if (isCrouching) { img = s.crouch; targetH = 56; }
-        else if (isRunning) img = (Math.floor(this.time * 10) % 2 === 0) ? s.run1 : s.run2;
-        else img = s.idle;
+        if (p.isSpinning) { img = s.tornado; frameKey = 'tornado'; }
+        else if (p.isAttacking) {
+          const isFirst = (p.swordComboStep % 2 === 0);
+          img = isFirst ? s.slash1 : s.slash2;
+          frameKey = isFirst ? 'slash1' : 'slash2';
+        }
+        else if (!p.onGround) { img = s.jump; frameKey = 'jump'; }
+        else if (isCrouching) { img = s.crouch; frameKey = 'crouch'; targetH = 58; }
+        else if (isRunning) {
+          const r1 = (Math.floor(this.time * 10) % 2 === 0);
+          img = r1 ? s.run1 : s.run2;
+          frameKey = r1 ? 'run1' : 'run2';
+        }
+        else { img = s.idle; frameKey = 'idle'; }
       } else {
         const s = this.jessicaSprites;
-        if (p.shootFlashTimer > 0 || p.shootRecoil) img = s.shoot;
-        else if (isCrouching) { img = s.snipe; targetH = 58; }
-        else if (!p.onGround) img = s.jump;
-        else if (isRunning) img = (Math.floor(this.time * 10) % 2 === 0) ? s.run1 : s.run2;
-        else img = s.idle;
+        if (p.aimY < 0 && !isCrouching) {
+          if (p.shootFlashTimer > 0 || p.shootRecoil) { img = s.aim_up_shoot; frameKey = 'aim_up_shoot'; }
+          else { img = s.aim_up; frameKey = 'aim_up'; }
+        } else if (p.shootFlashTimer > 0 || p.shootRecoil) { img = s.shoot; frameKey = 'shoot'; }
+        else if (isCrouching) { img = s.snipe; frameKey = 'snipe'; targetH = 58; }
+        else if (!p.onGround) { img = s.jump; frameKey = 'jump'; }
+        else if (isRunning) { img = (Math.floor(this.time * 10) % 2 === 0) ? s.run1 : s.run2; frameKey = 'run'; }
+        else { img = s.idle; frameKey = 'idle'; }
       }
 
       if (img && img.complete && img.naturalWidth > 0) {
@@ -1488,21 +1746,65 @@ class GameRenderer {
         }
         const bob = isRunning ? Math.abs(Math.sin(this.time * 16)) * -3 : Math.sin(this.time * 4) * -1;
         ctx.scale(scaleX, 1);
-        const aspect = img.naturalWidth / img.naturalHeight;
-        const drawH = targetH;
-        const drawW = drawH * aspect;
-        ctx.drawImage(img, -drawW * 0.45, -drawH + 2 + bob, drawW, drawH);
 
-        // Extra Yasuo wind-slash arc during Claudio's sword attack
+        let drawW = 0;
+        let drawH = targetH;
+        if (charId === 'claudio') {
+          // Preserve Claudio's exact 70px body height while allowing his giant Odachi blade to extend freely!
+          const claudioAnchors = {
+            idle:    { ax: 0.24, baseH: 140 },
+            crouch:  { ax: 0.40, baseH: 140 },
+            run1:    { ax: 0.57, baseH: 140 },
+            run2:    { ax: 0.57, baseH: 140 },
+            jump:    { ax: 0.47, baseH: 140 },
+            slash1:  { ax: 0.20, baseH: 140 },
+            slash2:  { ax: 0.29, baseH: 140 },
+            tornado: { ax: 0.50, baseH: 140 }
+          };
+          const anc = claudioAnchors[frameKey] || { ax: 0.45, baseH: 140 };
+          const pxScale = targetH / anc.baseH;
+          drawW = img.naturalWidth * pxScale;
+          drawH = img.naturalHeight * pxScale;
+          ctx.drawImage(img, -drawW * anc.ax, -drawH + 2 + bob, drawW, drawH);
+        } else if (frameKey === 'aim_up' || frameKey === 'aim_up_shoot') {
+          // Keep Jessica's body at exact 70px while raised rifle extends above her hat!
+          const pxScale = targetH / 140;
+          drawW = img.naturalWidth * pxScale;
+          drawH = img.naturalHeight * pxScale;
+          const ax = frameKey === 'aim_up_shoot' ? 0.33 : 0.41;
+          ctx.drawImage(img, -drawW * ax, -drawH + 2 + bob, drawW, drawH);
+        } else {
+          const aspect = img.naturalWidth / img.naturalHeight;
+          drawH = targetH;
+          drawW = drawH * aspect;
+          ctx.drawImage(img, -drawW * 0.45, -drawH + 2 + bob, drawW, drawH);
+        }
+
+        // Massive Odachi Yasuo wind-slash wave during Claudio's sword attack (zero-shadowBlur fast path)
         if (charId === 'claudio' && p.isAttacking) {
-          ctx.strokeStyle = '#7dd3fc';
-          ctx.shadowColor = '#38bdf8';
-          ctx.shadowBlur = 12;
-          ctx.lineWidth = 3.5;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 9;
           ctx.beginPath();
-          ctx.arc(16, -34, 34, -0.9, 0.9);
+          ctx.arc(26, -34, 68, -0.95, 0.92);
           ctx.stroke();
-          ctx.shadowBlur = 0;
+
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(30, -34, 72, -0.82, 0.80);
+          ctx.stroke();
+
+          // Horizontal piercing wind-thrust streak on combo step 0
+          if (p.swordComboStep % 2 === 0) {
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(18, -36);
+            ctx.lineTo(118, -36);
+            ctx.stroke();
+          }
+          ctx.restore();
         }
 
         // Caitlyn Hextech golden headshot prime glint on Jessica's rifle
@@ -1511,7 +1813,9 @@ class GameRenderer {
           ctx.shadowColor = '#fbbf24';
           ctx.shadowBlur = 12;
           ctx.beginPath();
-          ctx.arc(drawW * 0.45, -drawH * 0.56, 4.5 + Math.sin(this.time * 18) * 1.5, 0, Math.PI * 2);
+          const gx = (frameKey === 'aim_up' || frameKey === 'aim_up_shoot') ? 22 : drawW * 0.45;
+          const gy = (frameKey === 'aim_up' || frameKey === 'aim_up_shoot') ? -90 : -drawH * 0.56;
+          ctx.arc(gx, gy, 4.5 + Math.sin(this.time * 18) * 1.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.shadowBlur = 0;
         }
@@ -2123,70 +2427,32 @@ class GameRenderer {
     ctx.ellipse(0, -1, 11, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const bob = Math.abs(Math.sin(s.animTime * 11)) * -3;
-    const shirt = s.role === 'book' ? '#2563eb' : (s.role === 'pencil' ? '#dc2626' : '#7c3aed');
-    const accent = s.role === 'book' ? '#38bdf8' : (s.role === 'pencil' ? '#facc15' : '#e879f9');
+    const bob = Math.abs(Math.sin(s.animTime * 11)) * -2.5;
+    const stSprites = this.studentSprites;
+    const prefix = s.role === 'book' ? 'leo' : (s.role === 'pencil' ? 'bia' : 'gabi');
+    const frameKey = Math.floor(s.animTime * 8) % 2 === 0 ? `${prefix}_1` : `${prefix}_2`;
+    const stImg = stSprites ? stSprites[frameKey] : null;
 
-    ctx.save();
-    ctx.scale(s.facing || 1, 1);
-    ctx.translate(0, bob);
-
-    // School backpack
-    ctx.fillStyle = accent;
-    ctx.fillRect(-12, -23, 7, 12);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-12, -23, 7, 12);
-
-    // Legs / Sneakers
-    const stride = Math.sin(s.animTime * 14) * 3;
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-5 + stride * 0.4, -10, 4, 8);
-    ctx.fillRect(1 - stride * 0.4, -10, 4, 8);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-6 + stride * 0.4, -3, 6, 3);
-    ctx.fillRect(1 - stride * 0.4, -3, 6, 3);
-
-    // Uniform torso
-    ctx.fillStyle = shirt;
-    ctx.fillRect(-6, -24, 13, 14);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-2, -24, 5, 4);
-
-    // Head + hair + eyes
-    ctx.fillStyle = '#f5c6a5';
-    ctx.beginPath();
-    ctx.arc(1, -30, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = s.role === 'pencil' ? '#451a03' : '#18181b';
-    ctx.beginPath();
-    ctx.arc(0, -32, 7.2, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = '#111';
-    ctx.fillRect(3, -31, 2, 2);
-
-    // Role accessory (book / giant pencil / glasses + glowing A)
-    if (s.role === 'book') {
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(7, -23, 8, 9);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.strokeRect(7, -23, 8, 9);
-    } else if (s.role === 'pencil') {
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(6, -22, 13, 4);
-      ctx.fillStyle = '#fb7185';
-      ctx.fillRect(4, -22, 3, 4);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(19, -21, 3, 2);
+    if (stImg && stImg.complete && stImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.scale(s.facing || 1, 1);
+      const targetH = 44;
+      const drawW = targetH * (stImg.naturalWidth / stImg.naturalHeight);
+      ctx.drawImage(stImg, -drawW / 2, -targetH + 2 + bob, drawW, targetH);
+      ctx.restore();
     } else {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(1, -32, 5, 3);
-      ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 8px monospace';
-      ctx.fillText('A', 9, -25);
+      const shirt = s.role === 'book' ? '#2563eb' : (s.role === 'pencil' ? '#dc2626' : '#7c3aed');
+      ctx.save();
+      ctx.scale(s.facing || 1, 1);
+      ctx.translate(0, bob);
+      ctx.fillStyle = shirt;
+      ctx.fillRect(-6, -24, 13, 14);
+      ctx.fillStyle = '#f5c6a5';
+      ctx.beginPath();
+      ctx.arc(1, -30, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
-    ctx.restore();
 
     // 5-Hit Pip Bar + Remaining Time Bar above student
     for (let h = 0; h < s.maxHits; h++) {
@@ -2813,6 +3079,99 @@ class GameRenderer {
 
 
   drawEnemy(ctx, camera, e) {
+    const s = this.enemySprites;
+    if (s && s.loaded) {
+      ctx.save();
+      const ex = e.x - camera.x + e.width / 2;
+      const ey = e.y - camera.y + e.height;
+      ctx.translate(ex, ey);
+
+      // Ground / hover shadow
+      if (e.type === 'drone') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0, 32, 16, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+        ctx.beginPath();
+        ctx.ellipse(0, -1, e.type === 'beast' ? 22 : 17, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Select sprite & scale by enemy class
+      let img = null;
+      let targetH = 62;
+      const isFiring = (e.attackFlashTimer && e.attackFlashTimer > 0) || (e.shootTimer !== undefined && e.shootTimer < 0.22);
+      const animStep = Math.floor((this.time * (e.type === 'beast' ? 11 : 8)) + (e.id || 0) * 10) % 2;
+
+      if (e.type === 'beast') {
+        img = (!e.onGround || isFiring || animStep === 1) ? s.beast_2 : s.beast_1;
+        targetH = 56;
+      } else if (e.type === 'drone') {
+        img = (isFiring || animStep === 1) ? s.drone_2 : s.drone_1;
+        targetH = 58;
+      } else if (e.type === 'shield') {
+        img = (isFiring || animStep === 1) ? s.shield_2 : s.shield_1;
+        targetH = 68;
+      } else if (e.type === 'rocket_trooper') {
+        img = isFiring ? s.rocket_2 : (animStep === 0 ? s.rocket_1 : s.rocket_2);
+        targetH = 64;
+      } else {
+        img = isFiring ? s.soldier_2 : (Math.abs(e.vx) > 0.2 && animStep === 1 ? s.soldier_2 : s.soldier_1);
+        targetH = 62;
+      }
+
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        if (e.flashTimer > 0) {
+          ctx.filter = 'brightness(2.5)';
+        }
+
+        const hoverY = e.type === 'drone' ? Math.sin(this.time * 9 + e.id) * 4 - 8 : (Math.abs(e.vx) > 0.3 ? Math.abs(Math.sin(this.time * 14 + e.id)) * -2.5 : 0);
+        ctx.scale(e.facing || -1, 1);
+        const drawW = targetH * (img.naturalWidth / img.naturalHeight);
+        ctx.drawImage(img, -drawW * 0.48, -targetH + 2 + hoverY, drawW, targetH);
+
+        // Red targeting laser telegraph for rocket_trooper right before firing!
+        if (e.type === 'rocket_trooper' && e.shootTimer > 0 && e.shootTimer < 0.45) {
+          ctx.filter = 'none';
+          ctx.strokeStyle = 'rgba(255, 36, 68, 0.72)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(drawW * 0.35, -targetH * 0.68);
+          ctx.lineTo(drawW * 0.35 + 160, -targetH * 0.68);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Crimson claw slash arc when beast pounces!
+        if (e.type === 'beast' && (!e.onGround || e.pounceTimer > 0)) {
+          ctx.filter = 'none';
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(16, -24, 22, -0.8, 0.7);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Crisp overhead mini HP bar when wounded
+      if (e.hp < e.maxHp && e.hp > 0) {
+        const bw = 30;
+        const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.fillRect(-bw / 2 - 1, -targetH - 9, bw + 2, 5);
+        ctx.fillStyle = pct > 0.45 ? '#ef4444' : '#fbbf24';
+        ctx.fillRect(-bw / 2, -targetH - 8, bw * pct, 3);
+      }
+
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.translate(e.x - camera.x + e.width / 2, e.y - camera.y + e.height / 2);
 
@@ -3271,39 +3630,62 @@ class GameRenderer {
     ctx.ellipse(0, -2, 62, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.4)';
+    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.2)';
 
-    const s = this.venomSprites;
-    let img = s ? s.idle : null;
-    if (s) {
-      if (boss.isDead) img = s.dead;
-      else if (boss.flashTimer > 0.05) img = s.hurt;
-      else if (boss.state === 'SLASH_DASH' || boss.state === 'TENDRIL_BARRAGE') img = s.slash;
-      else if (boss.state === 'LEAP') img = s.leap;
-      else if (boss.state === 'WALK') img = (Math.floor(boss.animTime * 6) % 2 === 0) ? s.walk : s.idle;
+    const s = this.cocoSprites;
+    let anim = 'idle';
+    let speed = 7;
+    if (boss.isDead) {
+      anim = 'death';
+      speed = 5;
+    } else if (boss.flashTimer > 0.06) {
+      anim = 'fall';
+      speed = 10;
+    } else if (boss.state === 'SLASH_DASH') {
+      anim = 'run';
+      speed = 14;
+    } else if (boss.state === 'TENDRIL_BARRAGE') {
+      anim = boss.phase >= 2 ? 'smash' : 'bite';
+      speed = 10;
+    } else if (boss.state === 'LEAP') {
+      anim = 'jump';
+      speed = 8;
+    } else if (boss.phase === 3) {
+      anim = 'rotten';
+      speed = 8;
+    } else if (boss.state === 'WALK') {
+      anim = 'walk';
+      speed = 10;
     }
 
-    // Phase aura
+    const total = (this.cocoCounts && this.cocoCounts[anim]) || 4;
+    let frameIdx = (Math.floor(boss.animTime * speed) % total) + 1;
+    if (boss.isDead) {
+      const elapsed = 2.0 - (boss.deathTimer || 0);
+      frameIdx = Math.min(total, Math.max(1, Math.floor(elapsed * 3.0) + 1));
+    }
+    const img = s ? s[`${anim}_${frameIdx}`] : null;
+
+    // Shredded coconut / rotten aura on Phase 2 & 3
     if (!boss.isDead && boss.phase >= 2) {
       ctx.save();
-      ctx.strokeStyle = boss.phase === 3 ? 'rgba(244, 63, 94, 0.65)' : 'rgba(168, 85, 247, 0.55)';
-      ctx.shadowColor = boss.phase === 3 ? '#f43f5e' : '#a855f7';
+      ctx.strokeStyle = boss.phase === 3 ? 'rgba(132, 204, 22, 0.72)' : 'rgba(245, 158, 11, 0.65)';
+      ctx.shadowColor = boss.phase === 3 ? '#84cc16' : '#f59e0b';
       ctx.shadowBlur = 18;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(0, -76, 68 + Math.sin(boss.animTime * 8) * 6, 78, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -72, 68 + Math.sin(boss.animTime * 8) * 6, 74, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
     ctx.save();
-    // Venom PNGs face LEFT by default -> flip when facing RIGHT (+1)
-    ctx.scale(boss.facing === 1 ? -1 : 1, 1);
-    const bob = boss.isDead ? 0 : Math.sin(boss.animTime * 5) * 4;
+    // Coco Ralado sprites face RIGHT by default -> flip when facing LEFT (-1)
+    ctx.scale(boss.facing === -1 ? -1 : 1, 1);
     if (img && img.complete && img.naturalWidth > 0) {
-      const targetH = boss.isDead ? 95 : 164;
+      const targetH = boss.isDead ? 105 : 156;
       const drawW = targetH * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, -drawW / 2, -targetH + bob, drawW, targetH);
+      ctx.drawImage(img, -drawW / 2, -targetH + 4, drawW, targetH);
     }
     ctx.restore();
     ctx.restore();
@@ -3315,20 +3697,49 @@ class GameRenderer {
     const posY = boss.y - camera.y + boss.height;
     ctx.translate(posX, posY);
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    // Human-scale ground shadow
+    const groundDist = Math.max(0, 460 - (boss.y + boss.height));
+    const shadowScale = Math.max(0.45, 1 - groundDist / 220);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
     ctx.beginPath();
-    ctx.ellipse(0, 6, 56, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2 + groundDist, 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle emerald sovereign aura so human-sized Doom stands out with boss presence
+    if (!boss.isDead) {
+      ctx.save();
+      const auraGrad = ctx.createRadialGradient(0, -38, 4, 0, -38, 44);
+      auraGrad.addColorStop(0, boss.phase >= 2 ? 'rgba(34, 255, 102, 0.34)' : 'rgba(16, 185, 129, 0.22)');
+      auraGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(0, -38, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jet-boot thrusters when hovering or diving
+      if (boss.state === 'HOVER' || boss.state === 'DIVE') {
+        const jetLen = 10 + Math.sin(this.time * 32) * 4;
+        ctx.fillStyle = '#22ff66';
+        ctx.shadowColor = '#22ff66';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(-10, -4); ctx.lineTo(-6, jetLen); ctx.lineTo(-2, -4);
+        ctx.moveTo(4, -4); ctx.lineTo(8, jetLen); ctx.lineTo(12, -4);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     if (boss.flashTimer > 0) ctx.filter = 'brightness(2.3)';
 
     const s = this.doomSprites;
     let img = s ? s.idle : null;
-    let targetH = 166;
+    // Human boss scale (~78px vs 70px heroes, armored & imposing without being a kaiju!)
+    let targetH = 78;
     if (s) {
       if (boss.isDead) {
         img = (boss.deathElapsed || 0) < 0.85 ? s.kneel : s.dead;
-        targetH = (boss.deathElapsed || 0) < 0.85 ? 132 : 76;
+        targetH = (boss.deathElapsed || 0) < 0.85 ? 62 : 38;
       } else if (boss.hurtTimer > 0) {
         img = s.hurt;
       } else if (boss.state === 'BEAM_CHARGE') {
@@ -3337,10 +3748,10 @@ class GameRenderer {
         img = (Math.floor(boss.animTime * 12) % 2 === 0) ? s.beam : s.beam_fire;
       } else if (boss.state === 'LIGHTNING') {
         img = (Math.floor(boss.animTime * 8) % 2 === 0) ? s.lightning1 : s.lightning2;
-        targetH = 182;
+        targetH = 85;
       } else if (boss.state === 'SHIELD') {
-        img = boss.stateTimer > 0.55 ? s.shield1 : s.shield;
-        targetH = 178;
+        img = boss.stateTimer > 0.4 ? s.shield1 : s.shield;
+        targetH = 84;
       } else if (boss.state === 'DIVE') {
         img = boss.stateTimer > 0.65 ? s.fly_dash : s.dive;
       } else if (boss.state === 'HOVER') {
@@ -3358,22 +3769,41 @@ class GameRenderer {
     ctx.scale(boss.facing === -1 ? -1 : 1, 1);
     if (img && img.complete && img.naturalWidth > 0) {
       const drawW = targetH * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, -drawW / 2, -targetH, drawW, targetH);
+      ctx.drawImage(img, -drawW / 2, -targetH + 2, drawW, targetH);
     }
     ctx.restore();
 
-    // Hexagonal green arcane force shield when active
+    // Hexagonal green arcane force shield scaled to human Doom
     if (!boss.isDead && boss.shieldTimer > 0) {
       ctx.save();
       ctx.strokeStyle = '#22ff66';
-      ctx.fillStyle = 'rgba(34, 255, 102, 0.14)';
+      ctx.fillStyle = 'rgba(34, 255, 102, 0.16)';
       ctx.shadowColor = '#22ff66';
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = 3.5;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(0, -82, 86, 0, Math.PI * 2);
+      for (let h = 0; h < 6; h++) {
+        const ha = (Math.PI / 3) * h + this.time * 1.8;
+        const hx = Math.cos(ha) * 46;
+        const hy = -38 + Math.sin(ha) * 46;
+        if (h === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Floating sovereign crown tag above human-sized Doom
+    if (!boss.isDead) {
+      ctx.save();
+      ctx.fillStyle = '#22ff66';
+      ctx.font = 'bold 7px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.shadowColor = '#000';
+      ctx.shadowBlur = 4;
+      ctx.fillText('👑 DR. DOOM', 0, -88);
       ctx.restore();
     }
 
@@ -4391,16 +4821,21 @@ class GameRenderer {
         ctx.shadowBlur = 0;
 
       } else if (p.type === 'venom_tendril') {
-        ctx.rotate(Math.atan2(p.vy, p.vx));
-        ctx.fillStyle = '#0f172a';
-        ctx.strokeStyle = '#a855f7';
+        ctx.rotate(this.time * 14);
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#fef3c7';
         ctx.lineWidth = 2;
-        ctx.shadowColor = '#a855f7';
+        ctx.shadowColor = '#f59e0b';
         ctx.shadowBlur = 10;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        // White shredded coconut flakes
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(-5, -4, 4, 2);
+        ctx.fillRect(2, 1, 5, 2);
+        ctx.fillRect(-3, 3, 4, 2);
         ctx.shadowBlur = 0;
 
       } else if (p.type === 'doom_plasma') {
@@ -4649,21 +5084,21 @@ class GameRenderer {
       ctx.save();
       ctx.translate(exp.x, exp.y);
 
-      const progress = exp.life / exp.maxLife;
-      const currentRadius = exp.radius * (1 - progress * 0.3);
+      const progress = Math.max(0.001, Math.min(1, exp.life / (exp.maxLife || 0.45)));
+      const currentRadius = Math.max(0.5, exp.radius * (1 - progress * 0.3));
 
 
       ctx.strokeStyle = `rgba(255, 200, 100, ${progress * 0.7})`;
-      ctx.lineWidth = 4 * progress;
+      ctx.lineWidth = Math.max(0.5, 4 * progress);
       ctx.beginPath();
-      ctx.arc(0, 0, currentRadius * 1.3 * (1 - progress), 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.1, currentRadius * 1.3 * (1 - progress)), 0, Math.PI * 2);
       ctx.stroke();
 
 
       exp.blobs.forEach(b => {
         const bx = b.x * (1 - progress);
         const by = b.y * (1 - progress);
-        const br = b.r * progress;
+        const br = Math.max(0.5, b.r * progress);
 
         const fireGrad = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, br);
         if (progress > 0.5) {

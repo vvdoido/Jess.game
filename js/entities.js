@@ -3,6 +3,15 @@
 
 
 
+function resolveGameInstance(...candidates) {
+  for (const c of candidates) {
+    if (c && typeof c === 'object' && typeof c.triggerScreenShake === 'function') {
+      return c;
+    }
+  }
+  return window.game || window.gameEngine || null;
+}
+
 class Player {
   constructor(x, y, characterId = 'claudio', playerIndex = 0) {
     this.x = x;
@@ -35,7 +44,7 @@ class Player {
     
     this.hp = 100;
     this.maxHp = 100;
-    this.lives = 4;
+    this.lives = 3;
     this.score = 0;
     this.grenades = 10;
     
@@ -61,10 +70,10 @@ class Player {
 
     if (this.characterId === 'claudio') {
 
-      this.speed = 5.4;
-      this.grenades = 15;
-      this.meleeDamage = 260;
-      this.meleeRange = 88;
+      this.speed = 5.6;
+      this.grenades = 12;
+      this.meleeDamage = 330;
+      this.meleeRange = 142;
       this.hasWarPaint = true;
       this.weapon = 'SWORD';
       this.ammo = Infinity;
@@ -248,6 +257,14 @@ class Player {
 
 
     this.x += this.vx;
+    const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+    if (this.x < 8) {
+      this.x = 8;
+      if (this.vx < 0) this.vx = 0;
+    } else if (this.x > maxMapW - this.width - 8) {
+      this.x = maxMapW - this.width - 8;
+      if (this.vx > 0) this.vx = 0;
+    }
     game.resolveHorizontalCollision(this);
 
     this.y += this.vy;
@@ -314,26 +331,50 @@ class Player {
   trySwordAttack(game) {
     if (this.meleeTimer > 0) return false;
 
-    this.meleeTimer = 0.22;
+    this.meleeTimer = 0.18;
     this.isAttacking = true;
-    this.meleeAttackTime = 0.24;
+    this.meleeAttackTime = 0.21;
     this.swordComboStep = ((this.swordComboStep || 0) + 1) % 2;
 
-    const dashDistance = 10;
+    const dashDistance = 8;
     this.x += this.facing * dashDistance;
+    const maxW = (game.map && game.map.width) ? game.map.width : 7200;
+    this.x = Math.max(8, Math.min(maxW - this.width - 8, this.x));
+    game.resolveHorizontalCollision(this);
     audio.playSwordSlash(this.swordComboStep);
 
-    const attackRange = this.meleeRange || 88;
+    const attackRange = this.meleeRange || 136;
     const pcx = this.x + this.width / 2;
     const pcy = this.y + this.height / 2;
     const hitTargets = [];
+
+    // Giant Wind-Katana slices incoming non-beam enemy projectiles in front of Claudio!
+    if (game.projectiles && game.projectiles.length > 0) {
+      let deflected = 0;
+      for (let pi = game.projectiles.length - 1; pi >= 0; pi--) {
+        const pr = game.projectiles[pi];
+        if (!pr || pr.isPlayer) continue;
+        const dxp = pr.x - pcx;
+        const dyp = pr.y - pcy;
+        if (Math.hypot(dxp, dyp) < attackRange * 0.92 && (dxp * this.facing > -16) && Math.abs(dyp) < 76) {
+          if (pr.type !== 'erasure_beam') {
+            game.spawnSpark(pr.x, pr.y);
+            game.projectiles.splice(pi, 1);
+            deflected++;
+          }
+        }
+      }
+      if (deflected > 0) {
+        game.addFloatingText(pcx + this.facing * 35, pcy - 32, '⚔️ CORTE DE VENTO!', '#7dd3fc', 10);
+      }
+    }
 
     game.enemies.forEach(e => {
       const ecx = e.x + e.width / 2;
       const ecy = e.y + e.height / 2;
       const dx = ecx - pcx;
       const dist = Math.hypot(dx, ecy - pcy);
-      if (dist < attackRange && (dx * this.facing > -18) && Math.abs(ecy - pcy) < 65) {
+      if (dist < attackRange && (dx * this.facing > -24) && Math.abs(ecy - pcy) < 84) {
         hitTargets.push(e);
       }
     });
@@ -343,7 +384,8 @@ class Player {
       const bcy = game.boss.y + game.boss.height / 2;
       const dx = bcx - pcx;
       const dist = Math.hypot(dx, bcy - pcy);
-      if (dist < attackRange + 95 && (dx * this.facing > -40)) {
+      const bossPad = Math.max(36, (game.boss.width || 60) * 0.55);
+      if (dist < attackRange + bossPad && (dx * this.facing > -42)) {
         hitTargets.push(game.boss);
       }
     }
@@ -369,11 +411,15 @@ class Player {
     if (hitTargets.length > 0) {
       this.swordStacks = (this.swordStacks || 0) + 1;
       this.swordStackTimer = 6.0;
-      const dmg = this.meleeDamage || 260;
+      const dmg = this.meleeDamage || 330;
 
       hitTargets.forEach(t => {
         if (t.takeDamage) {
-          t.takeDamage(dmg, Math.atan2(0, this.facing), game);
+          if (t.isBoss) {
+            t.takeDamage(dmg, game);
+          } else {
+            t.takeDamage(dmg, Math.atan2(0, this.facing), game);
+          }
         }
         if (t.vx !== undefined && !t.isBoss) {
           t.vx = this.facing * 8;
@@ -400,10 +446,10 @@ class Player {
         const tProj = new Projectile(
           pcx + this.facing * 24,
           pcy - 6,
-          this.facing * 13,
+          this.facing * 13.5,
           0,
           'tornado',
-          280,
+          360,
           true,
           38,
           1.6
@@ -486,7 +532,11 @@ class Player {
         const comboDamage = baseDamage * (1 + this.meleeComboStep * 0.35);
         
         if (enemy.takeDamage) {
-          enemy.takeDamage(comboDamage, Math.atan2(0, this.facing), game);
+          if (enemy.isBoss) {
+            enemy.takeDamage(comboDamage, game);
+          } else {
+            enemy.takeDamage(comboDamage, Math.atan2(0, this.facing), game);
+          }
         }
         
 
@@ -647,7 +697,7 @@ class Player {
       hitCount++;
       
 
-      const spinRange = 85;
+      const spinRange = 128;
       
       game.enemies.forEach(e => {
         const dist = Math.hypot((e.x + e.width / 2) - (this.x + this.width / 2), (e.y + e.height / 2) - (this.y + this.height / 2));
@@ -763,7 +813,7 @@ class Player {
     game.enemies.forEach(e => {
       const dist = Math.hypot((e.x + e.width / 2) - impactX, (e.y + e.height / 2) - impactY);
       if (dist < cleaveRadius) {
-        const damage = 650;
+        const damage = 780;
         if (game.addExecutionSplit) game.addExecutionSplit(e, this.facing);
         e.takeDamage(damage, Math.atan2(0, this.facing), game);
         hitCount++;
@@ -790,7 +840,7 @@ class Player {
     if (game.boss && !game.boss.isDead) {
       const bDist = Math.hypot((game.boss.x + game.boss.width / 2) - impactX, (game.boss.y + game.boss.height / 2) - impactY);
       if (bDist < cleaveRadius + 80) {
-        game.boss.takeDamage(500, game);
+        game.boss.takeDamage(640, game);
         hitCount++;
       }
     }
@@ -835,7 +885,7 @@ class Player {
       this.facing = dx >= 0 ? 1 : -1;
     }
 
-    const ult = new Projectile(sx, sy, dx * 34, dy * 34, 'sniper_headshot', 320, true, 10, 1.5);
+    const ult = new Projectile(sx, sy, dx * 34, dy * 34, 'sniper_headshot', 420, true, 10, 1.5);
     ult.pierceLeft = 4;
     ult.hitSet = new Set();
     game.projectiles.push(ult);
@@ -974,7 +1024,7 @@ class Player {
         this.headshotCount = (this.headshotCount || 0) + 1;
         if (this.headshotCount % 4 === 0) {
           audio.playSniperShot(true);
-          const hs = new Projectile(sx, sy, dx * 32, dy * 32, 'sniper_headshot', 200, true, 7, 1.4);
+          const hs = new Projectile(sx, sy, dx * 32, dy * 32, 'sniper_headshot', 270, true, 7, 1.4);
           hs.pierceLeft = 2;
           hs.hitSet = new Set();
           game.projectiles.push(hs);
@@ -982,7 +1032,7 @@ class Player {
           game.addFloatingText(sx, sy - 20, '🎯 HEADSHOT!', '#fbbf24', 13);
         } else {
           audio.playSniperShot(false);
-          game.projectiles.push(new Projectile(sx, sy, dx * 28, dy * 28, 'sniper_bullet', 95, true, 4.5, 1.5));
+          game.projectiles.push(new Projectile(sx, sy, dx * 28, dy * 28, 'sniper_bullet', 125, true, 4.5, 1.5));
           game.triggerScreenShake(2, 0.05);
         }
         break;
@@ -1068,7 +1118,7 @@ class Player {
       audio.playSniperShot(true);
       const gvx = this.facing * 12;
       const gvy = -5.5;
-      game.projectiles.push(new Projectile(this.x + this.width / 2, this.y + 12, gvx, gvy, 'hextech_trap', 210, true, 8, 1.9, false, true));
+      game.projectiles.push(new Projectile(this.x + this.width / 2, this.y + 12, gvx, gvy, 'hextech_trap', 270, true, 8, 1.9, false, true));
       game.addFloatingText(this.x, this.y - 18, '⚡ ARMADILHA HEXTECH!', '#00d9ff', 12);
       return;
     }
@@ -1159,8 +1209,9 @@ class Player {
     }
   }
 
-  takeDamage(amount, game) {
-    if (this.isInvulnerable || this.isDead) return;
+  takeDamage(amount, arg2, arg3) {
+    const game = resolveGameInstance(arg2, arg3);
+    if (!game || this.isInvulnerable || this.isDead) return;
 
     if (this.inSlug && this.slugRef) {
       this.slugRef.takeDamage(amount, game);
@@ -1174,7 +1225,7 @@ class Player {
 
     this.hp -= amount;
     this.isInvulnerable = true;
-    this.invulnerableTimer = 1.2;
+    this.invulnerableTimer = 0.95;
     audio.playHit();
     game.triggerScreenShake(4, 0.12);
     game.spawnBlood(this.x + this.width / 2, this.y + this.height / 2);
@@ -1363,14 +1414,14 @@ class StudentAlly {
         this.facing = ndx >= 0 ? 1 : -1;
 
         if (this.role === 'book') {
-          this.attackCooldown = 0.85;
-          game.projectiles.push(new Projectile(sx, sy, ndx * 13, ndy * 13, 'student_book', 52, true, 9, 1.8));
+          this.attackCooldown = 0.80;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 13.5, ndy * 13.5, 'student_book', 68, true, 9, 1.8));
         } else if (this.role === 'pencil') {
-          this.attackCooldown = 0.48;
-          game.projectiles.push(new Projectile(sx, sy, ndx * 18, ndy * 18, 'student_pencil', 42, true, 6, 1.5));
+          this.attackCooldown = 0.46;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 18, ndy * 18, 'student_pencil', 56, true, 6, 1.5));
         } else {
-          this.attackCooldown = 0.72;
-          const letterProj = new Projectile(sx, sy, ndx * 12, ndy * 12, 'student_letter', 48, true, 9, 2.1, true);
+          this.attackCooldown = 0.70;
+          const letterProj = new Projectile(sx, sy, ndx * 12.5, ndy * 12.5, 'student_letter', 64, true, 9, 2.1, true);
           const chars = ['A', 'B', 'C', 'E', 'O', '★'];
           letterProj.glyph = chars[Math.floor(Math.random() * chars.length)];
           game.projectiles.push(letterProj);
@@ -1396,46 +1447,71 @@ class Enemy {
     this.vy = 0;
     this.onGround = false;
     this.flashTimer = 0;
-    this.shootTimer = 0.8 + Math.random() * 1.5;
+    this.attackFlashTimer = 0;
+    this.pounceTimer = 0;
+    this.pounceCooldown = 0.6 + Math.random() * 0.8;
+    this.meleeHitCooldown = 0;
+    this.shootTimer = 0.55 + Math.random() * 1.0;
     this.animTime = Math.random() * 10;
 
+    const biomeMults = {
+      tokyo: 1.0,
+      brazil: 1.16,
+      europe: 1.32,
+      egypt: 1.48,
+      newyork: 1.68,
+      symbiote_city: 1.45,
+      latveria: 1.65,
+      ruined_library: 1.85
+    };
+    const mult = biomeMults[biome] || 1.2;
+    this.tierMult = mult;
 
     switch (type) {
-      case 'shield':
-        this.width = 34;
-        this.height = 46;
-        this.hp = biome === 'egypt' ? 120 : (biome === 'europe' ? 100 : 90);
+      case 'beast':
+        this.width = 38;
+        this.height = 42;
+        this.hp = Math.round(135 * mult);
         this.maxHp = this.hp;
-        this.speed = 1.6;
-        this.scoreValue = 300;
+        this.speed = 4.1 + (mult - 1) * 0.9;
+        this.scoreValue = 350;
+        break;
+
+      case 'shield':
+        this.width = 36;
+        this.height = 48;
+        this.hp = Math.round(230 * mult);
+        this.maxHp = this.hp;
+        this.speed = 2.1 + (mult - 1) * 0.4;
+        this.scoreValue = 400;
         break;
 
       case 'rocket_trooper':
-        this.width = 30;
+        this.width = 32;
         this.height = 46;
-        this.hp = biome === 'egypt' ? 60 : 45;
+        this.hp = Math.round(135 * mult);
         this.maxHp = this.hp;
-        this.speed = 1.8;
-        this.scoreValue = 250;
+        this.speed = 2.2 + (mult - 1) * 0.35;
+        this.scoreValue = 350;
         break;
 
       case 'drone':
-        this.width = 36;
-        this.height = 28;
-        this.hp = biome === 'egypt' ? 65 : 50;
+        this.width = 38;
+        this.height = 34;
+        this.hp = Math.round(120 * mult);
         this.maxHp = this.hp;
-        this.speed = 2.4;
-        this.scoreValue = 400;
+        this.speed = 3.1 + (mult - 1) * 0.55;
+        this.scoreValue = 450;
         this.baseY = y;
         break;
 
       default:
-        this.width = 28;
-        this.height = 44;
-        this.hp = biome === 'egypt' ? 45 : (biome === 'europe' ? 40 : 35);
+        this.width = 30;
+        this.height = 46;
+        this.hp = Math.round(95 * mult);
         this.maxHp = this.hp;
-        this.speed = 2.2;
-        this.scoreValue = 150;
+        this.speed = 2.75 + (mult - 1) * 0.45;
+        this.scoreValue = 220;
         break;
     }
   }
@@ -1443,50 +1519,119 @@ class Enemy {
   update(dt, player, game) {
     this.animTime += dt;
     if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.attackFlashTimer > 0) this.attackFlashTimer -= dt;
+    if (this.pounceTimer > 0) this.pounceTimer -= dt;
+    if (this.pounceCooldown > 0) this.pounceCooldown -= dt;
+    if (this.meleeHitCooldown > 0) this.meleeHitCooldown -= dt;
     this.shootTimer -= dt;
 
-    const distToPlayer = player.x - this.x;
+    const distToPlayer = (player.x + player.width / 2) - (this.x + this.width / 2);
+    const dyToPlayer = (player.y + player.height / 2) - (this.y + this.height / 2);
     const absDist = Math.abs(distToPlayer);
-
-
-    if (this.type !== 'drone') {
-      this.facing = distToPlayer > 0 ? 1 : -1;
-    }
+    this.facing = distToPlayer >= 0 ? 1 : -1;
 
     if (this.type === 'drone') {
+      const targetOffset = absDist > 120 ? Math.sign(distToPlayer) * this.speed : -Math.sign(distToPlayer) * this.speed * 0.4;
+      this.x += targetOffset;
+      this.y = this.baseY + Math.sin(game.time * 4.6 + this.id * 6) * 38 + Math.cos(game.time * 2.3 + this.id) * 14;
 
-      this.x += Math.sign(distToPlayer) * this.speed * 0.8;
-      this.y = this.baseY + Math.sin(game.time * 4 + this.id) * 35;
-
-      if (this.shootTimer <= 0 && absDist < 480) {
-        this.shootTimer = 2.0 + Math.random();
-        const angle = Math.atan2((player.y + 20) - this.y, (player.x + 15) - this.x);
-        game.projectiles.push(new Projectile(this.x + this.width / 2, this.y + this.height, Math.cos(angle) * 7.5, Math.sin(angle) * 7.5, 'bullet', 15, false, 4));
+      if (this.shootTimer <= 0 && absDist < 560) {
+        this.shootTimer = Math.max(1.05, 1.85 - (this.tierMult - 1) * 0.4) + Math.random() * 0.55;
+        this.attackFlashTimer = 0.25;
+        const sx = this.x + this.width / 2 + this.facing * 12;
+        const sy = this.y + this.height * 0.65;
+        const angle = Math.atan2((player.y + 20) - sy, (player.x + 15) - sx);
+        const bSpd = 9.2;
+        game.projectiles.push(new Projectile(sx, sy, Math.cos(angle) * bSpd, Math.sin(angle) * bSpd, 'bullet', 16, false, 4.2));
+        // Twin-stinger second shot!
+        game.projectiles.push(new Projectile(sx - this.facing * 6, sy + 5, Math.cos(angle + 0.09) * (bSpd * 0.92), Math.sin(angle + 0.09) * (bSpd * 0.92), 'bullet', 14, false, 4));
         audio.playShootPistol();
       }
       return;
     }
 
+    if (this.type === 'beast') {
+      // Relentless mutant beast pouncer!
+      if (this.pounceTimer <= 0) {
+        this.vx = this.facing * this.speed;
+      }
+      if (this.onGround && this.pounceCooldown <= 0 && absDist < 220 && absDist > 45) {
+        this.vy = dyToPlayer < -45 ? -11.6 : -9.4;
+        this.vx = this.facing * (this.speed * 1.95);
+        this.onGround = false;
+        this.pounceTimer = 0.5;
+        this.pounceCooldown = 1.35 + Math.random() * 0.5;
+        this.attackFlashTimer = 0.35;
+      }
 
-    if (absDist > 220) {
-      this.vx = this.facing * this.speed;
-    } else if (absDist < 80 && this.type !== 'shield') {
-      this.vx = -this.facing * this.speed * 0.7;
-    } else {
-      this.vx = 0;
+      this.vy += 0.52;
+      if (this.vy > 14) this.vy = 14;
+      this.x += this.vx;
+      game.resolveHorizontalCollision(this);
+      this.y += this.vy;
+      this.onGround = false;
+      game.resolveVerticalCollision(this);
+
+      // Savage claw strike on contact!
+      if (!player.isDead && this.meleeHitCooldown <= 0 && absDist < 34 && Math.abs(dyToPlayer) < 38) {
+        this.meleeHitCooldown = 0.72;
+        this.attackFlashTimer = 0.25;
+        player.takeDamage(20, game);
+      }
+      return;
     }
 
+    // Tactical positioning for humanoid troopers
+    if (this.type === 'shield') {
+      if (absDist > 55) {
+        // Shield rush when medium-close!
+        const rushMult = (absDist < 155 && this.pounceCooldown <= 0) ? 2.1 : 1.0;
+        if (rushMult > 1.5 && this.pounceTimer <= 0) {
+          this.pounceTimer = 0.45;
+          this.pounceCooldown = 2.4;
+        }
+        this.vx = this.facing * this.speed * (this.pounceTimer > 0 ? 2.1 : 1.0);
+      } else {
+        this.vx = 0;
+        if (!player.isDead && this.meleeHitCooldown <= 0 && Math.abs(dyToPlayer) < 40) {
+          this.meleeHitCooldown = 0.9;
+          player.takeDamage(18, game);
+        }
+      }
+    } else {
+      if (absDist > 230) {
+        this.vx = this.facing * this.speed;
+      } else if (absDist < 95) {
+        this.vx = -this.facing * this.speed * 0.8;
+      } else {
+        this.vx = Math.sin(this.animTime * 3 + this.id * 5) * (this.speed * 0.45);
+      }
+      // Tactical platform hop if player is above
+      if (this.onGround && dyToPlayer < -65 && absDist < 240 && Math.random() < 0.025) {
+        this.vy = -10.2;
+        this.onGround = false;
+      }
+    }
 
-    if (this.shootTimer <= 0 && absDist < 520) {
-      this.shootTimer = 1.6 + Math.random() * 1.2;
+    if (this.shootTimer <= 0 && absDist < 580) {
+      const baseCd = this.type === 'rocket_trooper' ? 1.55 : (this.type === 'shield' ? 1.35 : 1.15);
+      this.shootTimer = Math.max(0.75, baseCd - (this.tierMult - 1) * 0.28) + Math.random() * 0.65;
+      this.attackFlashTimer = 0.22;
       this.performAttack(player, game);
     }
-
 
     this.vy += 0.48;
     if (this.vy > 14) this.vy = 14;
 
     this.x += this.vx;
+    const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+    if (this.x < 8) {
+      this.x = 8;
+      if (this.vx < 0) this.vx = 0;
+    } else if (this.x > maxMapW - this.width - 8) {
+      this.x = maxMapW - this.width - 8;
+      if (this.vx > 0) this.vx = 0;
+    }
     game.resolveHorizontalCollision(this);
 
     this.y += this.vy;
@@ -1495,30 +1640,42 @@ class Enemy {
   }
 
   performAttack(player, game) {
-    const sx = this.x + (this.facing === 1 ? this.width + 4 : -4);
+    const sx = this.x + (this.facing === 1 ? this.width + 6 : -6);
     const sy = this.y + 18;
+    const rawAng = Math.atan2((player.y + player.height * 0.45) - sy, (player.x + player.width * 0.5) - sx);
 
     if (this.type === 'rocket_trooper') {
-      game.projectiles.push(new Projectile(sx, sy, this.facing * 7.5, 0, 'rocket', 25, false, 5, 3.0, true));
+      const rSpd = 8.8;
+      game.projectiles.push(new Projectile(sx, sy - 4, Math.cos(rawAng) * rSpd, Math.sin(rawAng) * rSpd * 0.65, 'rocket', 26, false, 5.5, 3.0, true));
       audio.playShootRocket();
     } else if (this.type === 'shield') {
-      game.projectiles.push(new Projectile(sx, sy, this.facing * 8.5, 0, 'bullet', 12, false, 3.5));
+      const bSpd = 9.8;
+      game.projectiles.push(new Projectile(sx, sy + 2, this.facing * bSpd, Math.sin(rawAng) * 2.2, 'bullet', 16, false, 4));
       audio.playShootPistol();
     } else {
-      if (Math.random() < 0.25) {
-        game.projectiles.push(new Projectile(sx, sy - 8, this.facing * 5, -6, 'grenade', 30, false, 5, 2.0, false, true));
+      if (Math.random() < 0.28 && Math.abs(player.x - this.x) < 360) {
+        game.projectiles.push(new Projectile(sx, sy - 8, this.facing * 6.2, -6.8, 'grenade', 32, false, 5.5, 2.0, false, true));
       } else {
-        game.projectiles.push(new Projectile(sx, sy, this.facing * 9, 0, 'bullet', 14, false, 3.5));
+        const bSpd = 10.4;
+        const vyAim = Math.max(-5.5, Math.min(5.5, Math.sin(rawAng) * bSpd));
+        game.projectiles.push(new Projectile(sx, sy, this.facing * bSpd, vyAim, 'bullet', 16, false, 3.8));
+        if (this.tierMult >= 1.25) {
+          // Elite 2-round burst in mid/late zones!
+          game.projectiles.push(new Projectile(sx - this.facing * 10, sy + 2, this.facing * (bSpd * 0.94), vyAim * 0.9, 'bullet', 14, false, 3.6));
+        }
         audio.playShootPistol();
       }
     }
   }
 
-  takeDamage(amount, bulletAngle, game) {
+  takeDamage(amount, bulletAngle, arg3) {
+    const game = resolveGameInstance(arg3, bulletAngle);
+    if (!game) return;
+    const angleNum = typeof bulletAngle === 'number' ? bulletAngle : 0;
     if (this.type === 'shield') {
-      const isFromFront = (this.facing === 1 && Math.cos(bulletAngle) < 0) || (this.facing === -1 && Math.cos(bulletAngle) > 0);
+      const isFromFront = (this.facing === 1 && Math.cos(angleNum) < 0) || (this.facing === -1 && Math.cos(angleNum) > 0);
       if (isFromFront) {
-        amount *= 0.15;
+        amount *= 0.18;
         game.spawnSpark(this.x + (this.facing === 1 ? this.width : 0), this.y + 20);
       }
     }
@@ -1539,8 +1696,12 @@ class Enemy {
     game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 28);
     audio.playExplosion(false);
 
-    if (Math.random() < 0.2) {
+    const roll = Math.random();
+    if (roll < 0.11) {
       game.pickups.push(new Pickup(this.x, this.y, 'FOOD'));
+    } else if (roll < 0.16) {
+      const crates = ['HMG', 'SHOTGUN', 'LASER', 'BOMB'];
+      game.pickups.push(new Pickup(this.x, this.y, crates[Math.floor(Math.random() * crates.length)]));
     }
   }
 }
@@ -3480,7 +3641,8 @@ class SlugVehicle {
 
 
       if (enterPressed) {
-        game.player.tryEnterSlug(game);
+        const driver = (game.players && game.players[this.driverPlayerIndex || 0]) || game.player;
+        if (driver) driver.tryEnterSlug(game);
       }
     } else {
       this.vx = 0;
@@ -3491,6 +3653,14 @@ class SlugVehicle {
     if (this.vy > 14) this.vy = 14;
 
     this.x += this.vx;
+    const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+    if (this.x < 8) {
+      this.x = 8;
+      if (this.vx < 0) this.vx = 0;
+    } else if (this.x > maxMapW - this.width - 8) {
+      this.x = maxMapW - this.width - 8;
+      if (this.vx > 0) this.vx = 0;
+    }
     game.resolveHorizontalCollision(this);
 
     this.y += this.vy;
@@ -3498,7 +3668,9 @@ class SlugVehicle {
     game.resolveVerticalCollision(this);
   }
 
-  takeDamage(amount, game) {
+  takeDamage(amount, arg2, arg3) {
+    const game = resolveGameInstance(arg2, arg3);
+    if (!game) return;
     this.hp -= amount;
     game.triggerScreenShake(5, 0.15);
     game.spawnSpark(this.x + Math.random() * this.width, this.y + Math.random() * this.height);
@@ -3508,12 +3680,15 @@ class SlugVehicle {
       game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 50);
       audio.playExplosion(true);
       if (this.isOccupied) {
-        game.player.inSlug = false;
-        game.player.slugRef = null;
-        game.player.isInvulnerable = true;
-        game.player.invulnerableTimer = 1.5;
-        game.player.y = this.y - 40;
-        game.player.vy = -8;
+        const driver = (game.players && game.players[this.driverPlayerIndex || 0]) || game.player;
+        if (driver) {
+          driver.inSlug = false;
+          driver.slugRef = null;
+          driver.isInvulnerable = true;
+          driver.invulnerableTimer = 1.5;
+          driver.y = this.y - 40;
+          driver.vy = -8;
+        }
       }
       this.hp = 0;
       this.destroyed = true;
@@ -3672,12 +3847,12 @@ class Pickup {
 }
 
 
-// ==================== MAP 2 BOSS 1: VENOM ====================
+// ==================== MAP 2 BOSS 1: MONSTRO DO COCO RALADO ====================
 class VenomBoss {
   constructor(x, y) {
     this.isBoss = true;
     this.isVenom = true;
-    this.type = 'VENOM';
+    this.type = 'COCO_RALADO';
     this.x = x;
     this.y = y;
     this.width = 128;
@@ -3685,12 +3860,12 @@ class VenomBoss {
     this.vx = 0;
     this.vy = 0;
     this.facing = -1;
-    this.hp = 2600;
-    this.maxHp = 2600;
+    this.hp = 8200;
+    this.maxHp = 8200;
     this.phase = 1;
-    this.phaseLabels = ['CAÇADOR SIMBIONTE', 'FÚRIA DE TENTÁCULOS', 'CARNIFICINA TOTAL'];
+    this.phaseLabels = ['COCO FRESCO FEROZ', 'CHUVA DE COCO RALADO', 'COCO PODRE DECOMPOSTO'];
     this.state = 'IDLE';
-    this.stateTimer = 1.1;
+    this.stateTimer = 0.9;
     this.animTime = 0;
     this.flashTimer = 0;
     this.onGround = false;
@@ -3698,21 +3873,35 @@ class VenomBoss {
     this.deathTimer = 0;
   }
 
-  takeDamage(amount, game) {
+  takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
-    this.hp -= amount;
+    const game = resolveGameInstance(arg2, arg3);
+    if (!game) return;
+    const effective = amount >= 280 ? Math.round(amount * 0.52) : Math.round(amount * 0.86);
+    this.hp -= effective;
     this.flashTimer = 0.12;
     audio.playHit();
     if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
       this.phase = 2;
       audio.playVenomRoar();
       game.triggerScreenShake(12, 0.35);
-      game.addFloatingText(this.x, this.y - 30, '🕷️ VENOM: FÚRIA DE TENTÁCULOS! 🕷️', '#c084fc', 15);
+      game.addFloatingText(this.x, this.y - 30, '🥥 COCO RALADO: MORDIDA SELVAGEM! 🥥', '#fbbf24', 15);
+      if (game.enemies) {
+        const b1 = new Enemy(this.x - 140, this.y + 40, 'beast', 'symbiote_city');
+        b1.isSummon = true;
+        game.enemies.push(b1);
+      }
     } else if (this.hp <= this.maxHp * 0.3 && this.phase === 2) {
       this.phase = 3;
       audio.playVenomRoar();
       game.triggerScreenShake(16, 0.45);
-      game.addFloatingText(this.x, this.y - 30, '🔥 VENOM: CARNIFICINA TOTAL! 🔥', '#f43f5e', 16);
+      game.addFloatingText(this.x, this.y - 30, '☣️ COCO PODRE ENFERRUJADO! ☣️', '#84cc16', 16);
+      if (game.enemies) {
+        const b1 = new Enemy(this.x - 160, this.y + 40, 'beast', 'symbiote_city');
+        const b2 = new Enemy(this.x + 140, this.y + 40, 'beast', 'symbiote_city');
+        b1.isSummon = true; b2.isSummon = true;
+        game.enemies.push(b1, b2);
+      }
     }
     if (this.hp <= 0) {
       this.hp = 0;
@@ -3724,7 +3913,7 @@ class VenomBoss {
       game.triggerScreenShake(18, 0.6);
       game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 90);
       game.players.forEach(p => { p.score += 5000; });
-      game.addFloatingText(this.x, this.y - 40, '💀 VENOM DERROTADO! +5000 💀', '#38bdf8', 17);
+      game.addFloatingText(this.x, this.y - 40, '🥥 COCO RALADO DERROTADO! +5000 🥥', '#fde047', 17);
       if (game.completeVenomBattle) game.completeVenomBattle(this);
     }
   }
@@ -3831,7 +4020,7 @@ class VenomBoss {
 }
 
 
-// ==================== MAP 2 BOSS 2: DOCTOR DOOM ====================
+// ==================== MAP 2 BOSS 2: DOCTOR DOOM (HUMAN SCALE) ====================
 class DoctorDoomBoss {
   constructor(x, y) {
     this.isBoss = true;
@@ -3839,50 +4028,71 @@ class DoctorDoomBoss {
     this.type = 'DOOM';
     this.x = x;
     this.y = y;
-    this.width = 122;
-    this.height = 154;
+    // Human-sized armored sovereign (slightly taller/armored compared to 30x46 heroes)
+    this.width = 42;
+    this.height = 60;
     this.vx = 0;
     this.vy = 0;
     this.facing = -1;
-    this.hp = 3300;
-    this.maxHp = 3300;
+    this.hp = 9200;
+    this.maxHp = 9200;
     this.phase = 1;
     this.phaseLabels = ['SOBERANO DE LATVÉRIA', 'FÚRIA ARCANA', 'PODER ABSOLUTO DE DOOM'];
     this.state = 'WALK';
-    this.stateTimer = 1.2;
+    this.stateTimer = 0.95;
     this.shieldTimer = 0;
     this.hurtTimer = 0;
     this.deathElapsed = 0;
     this.beamFired = false;
     this.animTime = 0;
     this.flashTimer = 0;
+    this.summonCooldown = 4.0;
     this.baseY = y;
     this.isDead = false;
   }
 
-  takeDamage(amount, game) {
+  takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
-    const actual = this.shieldTimer > 0 ? amount * 0.45 : amount;
+    const game = resolveGameInstance(arg2, arg3);
+    if (!game) return;
+    // Titanium Latverian armor mitigates single massive burst hits
+    const mitigated = amount >= 280 ? Math.round(amount * 0.55) : Math.round(amount * 0.88);
+    const actual = this.shieldTimer > 0 ? Math.round(mitigated * 0.35) : mitigated;
     this.hp -= actual;
     this.flashTimer = 0.1;
     if (amount >= 140 && this.shieldTimer <= 0 && this.state !== 'DIVE') {
-      this.hurtTimer = 0.22;
+      this.hurtTimer = 0.18;
     }
     audio.playHit();
     if (this.shieldTimer > 0) {
-      game.addFloatingText(this.x + 40, this.y - 10, '🛡️ ESCUDO ARCANA!', '#34d399', 10);
+      game.addFloatingText(this.x + 10, this.y - 12, '🛡️ ESCUDO ARCANA!', '#34d399', 10);
     }
     if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
       this.phase = 2;
+      this.shieldTimer = 2.0;
       audio.playDoomBlast();
       game.triggerScreenShake(14, 0.4);
-      game.addFloatingText(this.x, this.y - 34, '⚡ DOOM: FÚRIA ARCANA DE LATVÉRIA! ⚡', '#34d399', 16);
-    } else if (this.hp <= this.maxHp * 0.3 && this.phase === 2) {
+      game.addFloatingText(this.x - 20, this.y - 28, '⚡ DOOM: FÚRIA ARCANA DE LATVÉRIA! ⚡', '#34d399', 15);
+      // Summon Doombot backup
+      if (game.enemies) {
+        const d1 = new Enemy(this.x - 120, this.y - 80, 'drone', 'latveria');
+        const s1 = new Enemy(this.x + 90, this.y, 'shield', 'latveria');
+        d1.isSummon = true; s1.isSummon = true;
+        game.enemies.push(d1, s1);
+      }
+    } else if (this.hp <= this.maxHp * 0.32 && this.phase === 2) {
       this.phase = 3;
       this.shieldTimer = 3.0;
       audio.playDoomBlast();
       game.triggerScreenShake(18, 0.5);
-      game.addFloatingText(this.x, this.y - 34, '👑 AJOELHEM-SE PERANTE DOOM! 👑', '#22ff66', 17);
+      game.addFloatingText(this.x - 20, this.y - 28, '👑 AJOELHEM-SE PERANTE DOOM! 👑', '#22ff66', 16);
+      if (game.enemies) {
+        const d1 = new Enemy(this.x - 150, this.y - 90, 'drone', 'latveria');
+        const d2 = new Enemy(this.x + 120, this.y - 90, 'drone', 'latveria');
+        const b1 = new Enemy(this.x - 90, this.y, 'beast', 'latveria');
+        d1.isSummon = true; d2.isSummon = true; b1.isSummon = true;
+        game.enemies.push(d1, d2, b1);
+      }
     }
     if (this.hp <= 0) {
       this.hp = 0;
@@ -3891,9 +4101,9 @@ class DoctorDoomBoss {
       audio.playExplosion(true);
       audio.playDoomBlast();
       game.triggerScreenShake(20, 0.7);
-      game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 100);
-      game.players.forEach(p => { p.score += 7500; });
-      game.addFloatingText(this.x, this.y - 40, '⚡ DOCTOR DOOM DERROTADO! +7500 ⚡', '#34d399', 17);
+      game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 75);
+      game.players.forEach(p => { p.score += 12500; });
+      game.addFloatingText(this.x - 20, this.y - 34, '⚡ DOCTOR DOOM DERROTADO! +12500 ⚡', '#34d399', 17);
       if (game.completeDoomBattle) game.completeDoomBattle(this);
     }
   }
@@ -3903,6 +4113,7 @@ class DoctorDoomBoss {
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.shieldTimer > 0) this.shieldTimer -= dt;
     if (this.hurtTimer > 0) this.hurtTimer -= dt;
+    if (this.summonCooldown > 0) this.summonCooldown -= dt;
     if (this.isDead) {
       this.deathElapsed += dt;
       const groundY = game.canvas.height - 80;
@@ -3913,6 +4124,7 @@ class DoctorDoomBoss {
     }
 
     const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
     const bcx = this.x + this.width / 2;
     const bcy = this.y + this.height / 2;
     const groundY = game.canvas.height - 80;
@@ -3921,88 +4133,99 @@ class DoctorDoomBoss {
     this.stateTimer -= dt;
 
     if (this.state === 'WALK' || this.state === 'HOVER' || this.state === 'IDLE') {
-      const targetX = pcx + (pcx < 4450 ? 270 : -270);
+      const preferredDist = this.state === 'HOVER' ? 230 : 195;
+      const targetX = pcx + (pcx < 4320 ? preferredDist : -preferredDist);
       const dx = targetX - bcx;
-      this.vx = Math.sign(dx) * Math.min(3.5, Math.abs(dx) * 0.045);
+      const maxSpd = 4.2 + this.phase * 0.65;
+      this.vx = Math.sign(dx) * Math.min(maxSpd, Math.abs(dx) * 0.065);
       this.x += this.vx;
 
       if (this.state === 'HOVER') {
-        const hoverY = this.baseY - 35 + Math.sin(this.animTime * 3.4) * 20;
-        this.y += (hoverY - this.y) * Math.min(1, dt * 5);
+        const hoverY = (groundY - this.height - 72) + Math.sin(this.animTime * 4.2) * 22;
+        this.y += (hoverY - this.y) * Math.min(1, dt * 6);
       } else {
         const standY = groundY - this.height;
-        this.y += (standY - this.y) * Math.min(1, dt * 6);
+        this.y += (standY - this.y) * Math.min(1, dt * 8);
         this.state = Math.abs(this.vx) > 0.6 ? 'WALK' : 'IDLE';
       }
 
       if (this.stateTimer <= 0) {
         const r = Math.random();
-        if (r < 0.30) {
-          // Charge plasma orb -> fire beam!
+        if (r < 0.32) {
+          // Charge plasma orb -> fire rapid mystic-tech salvo!
           this.state = 'BEAM_CHARGE';
-          this.stateTimer = 0.42;
+          this.stateTimer = Math.max(0.28, 0.42 - this.phase * 0.04);
           this.beamFired = false;
           this.vx = 0;
           audio.playLaserCharge();
-        } else if (r < 0.56) {
-          // Arcane Lightning Storm!
+        } else if (r < 0.58) {
+          // Targeted Arcane Lightning Storm!
           this.state = 'LIGHTNING';
-          this.stateTimer = 1.05;
+          this.stateTimer = 0.85;
           this.vx = 0;
           audio.playDoomBlast();
-          for (let i = 0; i < 2 + this.phase; i++) {
-            const lx = 3950 + Math.random() * 750;
+          const boltCount = 3 + this.phase;
+          for (let i = 0; i < boltCount; i++) {
+            const lx = i === 0 ? pcx + (Math.random() - 0.5) * 50 : 3920 + Math.random() * 760;
             game.addLightningBolt(lx, 0, lx, groundY);
             game.spawnExplosion(lx, groundY, 34);
             game.players.forEach(p => {
-              if (!p.isDead && Math.abs((p.x + p.width / 2) - lx) < 42) p.takeDamage(18, game);
+              if (!p.isDead && Math.abs((p.x + p.width / 2) - lx) < 38) p.takeDamage(20, game);
             });
           }
-        } else if (r < 0.78) {
-          // Emerald Arcane Shield Barrier!
+        } else if (r < 0.76) {
+          // Emerald Arcane Shield + Teleport Reposition!
           this.state = 'SHIELD';
-          this.shieldTimer = 2.8;
-          this.stateTimer = 0.95;
+          this.shieldTimer = 2.6;
+          this.stateTimer = 0.72;
           this.vx = 0;
+          if (this.phase >= 2 && Math.abs(pcx - bcx) < 130) {
+            game.spawnSpark(bcx, bcy);
+            this.x = pcx < 4300 ? Math.min(4640, pcx + 260) : Math.max(3920, pcx - 260);
+          }
           audio.playDoomBlast();
         } else {
-          // Jet-boot Hover -> Foot Dive!
+          // Iconic Marvel vs Capcom "FOOT DIVE!" from jet-boot leap!
           this.state = 'DIVE';
-          this.y = Math.min(this.y, this.baseY - 75);
+          this.y = Math.min(this.y, groundY - this.height - 115);
           this.stateTimer = 0.95;
-          this.vx = this.facing * 10.5;
-          this.vy = 9.5;
+          const diveAng = Math.atan2((groundY - 20) - this.y, pcx - bcx);
+          const diveSpd = 12.0 + this.phase * 1.2;
+          this.vx = Math.cos(diveAng) * diveSpd;
+          this.vy = Math.max(8.5, Math.sin(diveAng) * diveSpd);
+          game.addFloatingText(this.x, this.y - 16, '⚡ FOOT DIVE! ⚡', '#22ff66', 12);
           audio.playDoomBlast();
         }
       }
     } else if (this.state === 'BEAM_CHARGE') {
       if (this.stateTimer <= 0) {
         this.state = 'BEAM';
-        this.stateTimer = 0.72;
+        this.stateTimer = 0.58;
         audio.playDoomBlast();
         const shots = this.phase + 2;
         for (let i = 0; i < shots; i++) {
-          const ang = Math.atan2((player.y + player.height / 2) - bcy, pcx - bcx) + (i - (shots - 1) / 2) * 0.14;
-          game.projectiles.push(new Projectile(bcx + this.facing * 52, bcy - 12, Math.cos(ang) * 11, Math.sin(ang) * 11, 'doom_plasma', 20, false, 9, 2.4));
+          const ang = Math.atan2(pcy - bcy, pcx - bcx) + (i - (shots - 1) / 2) * 0.13;
+          const spd = 11.5 + this.phase * 0.8;
+          game.projectiles.push(new Projectile(bcx + this.facing * 24, bcy - 6, Math.cos(ang) * spd, Math.sin(ang) * spd, 'doom_plasma', 22, false, 8, 2.4));
         }
       }
     } else if (this.state === 'BEAM' || this.state === 'LIGHTNING' || this.state === 'SHIELD') {
       if (this.stateTimer <= 0) {
-        this.state = Math.random() < 0.5 ? 'HOVER' : 'WALK';
-        this.stateTimer = Math.max(0.7, 1.35 - this.phase * 0.2);
+        this.state = Math.random() < 0.55 ? 'HOVER' : 'WALK';
+        this.stateTimer = Math.max(0.52, 1.15 - this.phase * 0.18);
       }
     } else if (this.state === 'DIVE') {
       this.x += this.vx;
       this.y += this.vy;
       if (this.y + this.height >= groundY) {
         this.y = groundY - this.height;
-        game.triggerScreenShake(15, 0.35);
+        game.triggerScreenShake(14, 0.32);
         audio.playExplosion(true);
-        game.spawnExplosion(bcx, groundY, 68);
-        game.projectiles.push(new Projectile(bcx - 24, groundY - 22, -9.5, 0, 'doom_plasma', 20, false, 10, 1.6));
-        game.projectiles.push(new Projectile(bcx + 24, groundY - 22, 9.5, 0, 'doom_plasma', 20, false, 10, 1.6));
-        this.state = 'WALK';
-        this.stateTimer = 0.9;
+        game.spawnExplosion(bcx, groundY, 54);
+        game.projectiles.push(new Projectile(bcx - 18, groundY - 18, -10.5, 0, 'doom_plasma', 22, false, 9, 1.6));
+        game.projectiles.push(new Projectile(bcx + 18, groundY - 18, 10.5, 0, 'doom_plasma', 22, false, 9, 1.6));
+        this.state = Math.random() < 0.5 ? 'HOVER' : 'WALK';
+        this.stateTimer = 0.68;
         this.vx = 0;
         this.vy = 0;
       }
@@ -4011,13 +4234,13 @@ class DoctorDoomBoss {
     this.x = Math.max(3880, Math.min(4680, this.x));
 
     game.players.forEach(p => {
-      if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 66) {
-        p.takeDamage(18, game);
+      if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 38) {
+        p.takeDamage(20, game);
       }
     });
     if (game.students) {
       game.students.forEach(st => {
-        if (!st.isDead && Math.hypot((st.x + st.width / 2) - bcx, (st.y + st.height / 2) - bcy) < 64) {
+        if (!st.isDead && Math.hypot((st.x + st.width / 2) - bcx, (st.y + st.height / 2) - bcy) < 36) {
           st.takeHit(game);
         }
       });
@@ -4039,12 +4262,12 @@ class AnalfabetusBoss {
     this.vx = 0;
     this.vy = 0;
     this.facing = -1;
-    this.hp = 4200;
-    this.maxHp = 4200;
+    this.hp = 13200;
+    this.maxHp = 13200;
     this.phase = 1;
     this.phaseLabels = ['BORRÃO DE TINTA', 'CHUVA DE RASURAS', 'APAGÃO DO CONHECIMENTO'];
     this.state = 'IDLE';
-    this.stateTimer = 1.2;
+    this.stateTimer = 0.95;
     this.animTime = 0;
     this.flashTimer = 0;
     this.hurtTimer = 0;
@@ -4052,9 +4275,13 @@ class AnalfabetusBoss {
     this.isDead = false;
   }
 
-  takeDamage(amount, game, fromStudent = false) {
+  takeDamage(amount, arg2, arg3, arg4) {
     if (this.isDead) return;
-    const finalDmg = fromStudent ? Math.round(amount * 2.5) : amount;
+    const game = resolveGameInstance(arg2, arg3);
+    if (!game) return;
+    const fromStudent = (arg3 === true || arg4 === true);
+    const baseMitigated = (!fromStudent && amount >= 280) ? Math.round(amount * 0.52) : Math.round(amount * 0.85);
+    const finalDmg = fromStudent ? Math.round(amount * 2.6) : baseMitigated;
     this.hp -= finalDmg;
     this.flashTimer = 0.12;
     if (fromStudent) {
@@ -4068,11 +4295,24 @@ class AnalfabetusBoss {
       audio.playAnalfabetusGlitch();
       game.triggerScreenShake(15, 0.45);
       game.addFloatingText(this.x, this.y - 36, '✒️ ANALFABETUS: CHUVA DE RASURAS! ✒️', '#f43f5e', 16);
+      if (game.enemies) {
+        const m1 = new Enemy(this.x - 180, this.y + 80, 'beast', 'ruined_library');
+        const m2 = new Enemy(this.x + 90, 120, 'drone', 'ruined_library');
+        m1.isSummon = true; m2.isSummon = true;
+        game.enemies.push(m1, m2);
+      }
     } else if (this.hp <= this.maxHp * 0.32 && this.phase === 2) {
       this.phase = 3;
       audio.playAnalfabetusGlitch();
       game.triggerScreenShake(20, 0.6);
       game.addFloatingText(this.x, this.y - 36, '❌ APAGÃO DO CONHECIMENTO! USE OS ESTUDANTES! ❌', '#ff2a55', 16);
+      if (game.enemies) {
+        const m1 = new Enemy(this.x - 200, this.y + 80, 'beast', 'ruined_library');
+        const m2 = new Enemy(this.x + 120, this.y + 80, 'beast', 'ruined_library');
+        const m3 = new Enemy(this.x - 60, 110, 'drone', 'ruined_library');
+        m1.isSummon = true; m2.isSummon = true; m3.isSummon = true;
+        game.enemies.push(m1, m2, m3);
+      }
     }
 
     if (this.hp <= 0) {
