@@ -21,7 +21,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2.3.0">
 </head>
 <body>
 
@@ -45,7 +45,7 @@
         <div class="hud-group hud-p1-group">
           <div class="hud-player-badge">
             <div id="hud-char-avatar" class="hud-char-avatar">
-              <img id="hud-char-img" src="assets/claudio_card_v2.png" alt="Player 1">
+              <img id="hud-char-img" src="assets/claudio_card_v2_sm.png" decoding="async" alt="Player 1">
             </div>
             <div class="hud-player-text">
               <div class="hud-player-header">
@@ -183,17 +183,17 @@
           <div class="char-card active" data-char="claudio" data-player="1">
             <div class="char-badge-special">⚔️ ESPADACHIM LV. 13</div>
             <div class="char-avatar-box">
-              <img src="assets/claudio_card_v2.png" alt="Claudio" class="char-photo-img">
+              <img src="assets/claudio_card_v2_sm.png" decoding="async" alt="Claudio" class="char-photo-img">
             </div>
             <div class="char-info">
               <div class="char-name-row">
                 <span class="char-name">CLAUDIO</span>
                 <span class="char-role">BLADE MASTER</span>
               </div>
-              <p class="char-perk">⚔️ <strong>Odachi do Vento (Yasuo):</strong> Espada gigante que corta tiros inimigos + 3 acertos soltam Furacão perfurante.</p>
+              <p class="char-perk">⚔️ <strong>Odachi do Vento:</strong> Corta tiros + 3 hits soltam Furacão + <strong>R / 4</strong> invoca Espírito Gêmeo que duplica seus golpes!</p>
               <div class="char-stats">
                 <div class="stat-bar-group"><span>ATK</span><div class="stat-bar"><div style="width: 100%;"></div></div></div>
-                <div class="stat-bar-group"><span>DEF</span><div class="stat-bar"><div style="width: 80%;"></div></div></div>
+                <div class="stat-bar-group"><span>DEF</span><div class="stat-bar"><div style="width: 82%;"></div></div></div>
                 <div class="stat-bar-group"><span>SPD</span><div class="stat-bar"><div style="width: 98%;"></div></div></div>
               </div>
             </div>
@@ -203,7 +203,7 @@
           <div class="char-card" data-char="jessica" data-player="1">
             <div class="char-badge-special" style="background: linear-gradient(135deg, #00d9ff, #c084fc); color: #000;">🎯 ATIRADORA LV. 13</div>
             <div class="char-avatar-box">
-              <img src="assets/jessica_card_v2.png" alt="Jessica" class="char-photo-img">
+              <img src="assets/jessica_card_v2_sm.png" decoding="async" alt="Jessica" class="char-photo-img">
             </div>
             <div class="char-info">
               <div class="char-name-row">
@@ -213,7 +213,7 @@
               <p class="char-perk">🎯 <strong>Rifle estilo Caitlyn:</strong> Headshot a cada 4 tiros + <strong>L / 4</strong> invoca 3 Estudantes (dano bônus no Boss Final!).</p>
               <div class="char-stats">
                 <div class="stat-bar-group"><span>ATK</span><div class="stat-bar"><div style="width: 95%;"></div></div></div>
-                <div class="stat-bar-group"><span>DEF</span><div class="stat-bar"><div style="width: 75%;"></div></div></div>
+                <div class="stat-bar-group"><span>DEF</span><div class="stat-bar"><div style="width: 78%;"></div></div></div>
                 <div class="stat-bar-group"><span>SPD</span><div class="stat-bar"><div style="width: 100%;"></div></div></div>
               </div>
             </div>
@@ -233,14 +233,14 @@
           <div class="char-card" data-char="claudio" data-player="2">
             <div class="char-badge-special">⚔️ ESPADACHIM LV. 13</div>
             <div class="char-avatar-box">
-              <img src="assets/claudio_card_v2.png" alt="Claudio" class="char-photo-img">
+              <img src="assets/claudio_card_v2_sm.png" decoding="async" alt="Claudio" class="char-photo-img">
             </div>
             <div class="char-info">
               <div class="char-name-row">
                 <span class="char-name">CLAUDIO</span>
                 <span class="char-role">BLADE MASTER</span>
               </div>
-              <p class="char-perk">⚔️ <strong>Katana do Vento:</strong> 3 acertos soltam Furacão estilo Yasuo.</p>
+              <p class="char-perk">⚔️ <strong>Katana do Vento:</strong> Furacão no 3º acerto + <strong>Tecla 4</strong> invoca Espírito Gêmeo!</p>
             </div>
           </div>
 
@@ -248,7 +248,7 @@
           <div class="char-card active" data-char="jessica" data-player="2">
             <div class="char-badge-special" style="background: linear-gradient(135deg, #00d9ff, #c084fc); color: #000;">🎯 ATIRADORA LV. 13</div>
             <div class="char-avatar-box">
-              <img src="assets/jessica_card_v2.png" alt="Jessica" class="char-photo-img">
+              <img src="assets/jessica_card_v2_sm.png" decoding="async" alt="Jessica" class="char-photo-img">
             </div>
             <div class="char-info">
               <div class="char-name-row">
@@ -265,56 +265,78 @@
       <div class="menu-card">
         <h3 style="color: #ffcc00; font-size: 10px; margin-bottom: 6px;">🎮 CONTROLES TÁTICOS (100% NO MESMO TECLADO)</h3>
         <div class="controls-grid">
-          <div><strong style="color: #00d9ff;">1P (WASD):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada (3 hits=Furacão) / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes (Jessica) | <span class="key-badge">R</span> Especial | <span class="key-badge">E</span> Slug</div>
-          <div><strong style="color: #ffaa00;">2P (Setas + 1234):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">1</span> Pular | <span class="key-badge">2</span> Espada/Rifle | <span class="key-badge">3</span> Bomba/Armadilha | <span class="key-badge">4</span> 3 Estudantes (Jessica) / Especial | <span class="key-badge">0</span> Slug</div>
+          <div><strong style="color: #00d9ff;">1P (WASD):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada (3 hits=Furacão) / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes (Jessica) | <span class="key-badge">R</span> Espírito Gêmeo / Ult | <span class="key-badge">E</span> Slug</div>
+          <div><strong style="color: #ffaa00;">2P (Setas + 1234):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">1</span> Pular | <span class="key-badge">2</span> Espada/Rifle | <span class="key-badge">3</span> Spin/Armadilha | <span class="key-badge">4</span> Espírito Gêmeo / Estudantes | <span class="key-badge">0</span> Slug</div>
         </div>
       </div>
 
-      <button id="btn-start-game" class="btn-arcade">🗺️ ESCOLHER MAPA ➔</button>
+      <button id="btn-start-game" class="btn-arcade">SELECIONAR FASE ▸</button>
     </div>
 
 
     <div id="map-select-screen" class="overlay-screen" style="display: none;">
-      <h1 class="game-title-logo map-screen-title">ESCOLHA O MAPA</h1>
-      <p class="subtitle">SELECIONE SUA ZONA DE COMBATE (PC &amp; CELULAR)</p>
+      <div class="arcade-stage-header">
+        <span class="arcade-stage-kicker">SELECT MISSION // STAGE MONITOR</span>
+        <h1 class="game-title-logo map-screen-title">SELEÇÃO DE MAPA</h1>
+      </div>
 
       <div class="map-cards-grid">
         <div class="map-card active" data-map="1">
-          <div class="map-preview-banner map-preview-1">
-            <span class="map-badge-tag">5 SETORES · CLÁSSICO 3D</span>
-            <div class="map-preview-emoji">🌆 🌴 🏰 🏜️ 🗽</div>
+          <div class="map-monitor-frame">
+            <canvas id="map-preview-canvas-1" class="map-live-canvas" width="384" height="216"></canvas>
+            <span class="map-stage-tag">STAGE 01</span>
+            <span class="map-active-indicator">▸ SELECIONADO</span>
           </div>
-          <div class="map-card-body">
-            <h3 class="map-card-title">MAPA 1: FRONT NEON</h3>
-            <p class="map-card-desc">Atravesse Tóquio, Amazônia, França, Egito e Nova York em perspectiva 3D.</p>
-            <div class="map-boss-tags">
-              <span>🤖 MechaGodzilla</span>
-              <span>🐉 King Ghidorah</span>
-              <span>🦍 King Kong</span>
+          <div class="map-spec-sheet">
+            <div class="map-spec-header">
+              <h3 class="map-card-title">FRONT NEON</h3>
+              <span class="map-zone-count">05 SETORES</span>
+            </div>
+            <div class="map-spec-row">
+              <span class="map-spec-label">ROTA</span>
+              <span class="map-spec-val">TÓQUIO · AMAZÔNIA · PARIS · EGITO · NY</span>
+            </div>
+            <div class="map-spec-row map-spec-bosses">
+              <span class="map-spec-label">CHEFES</span>
+              <div class="map-boss-strip">
+                <div class="boss-chip"><img src="assets/mecha_idle.png" alt=""><span>MECHA-G</span></div>
+                <div class="boss-chip"><img src="assets/ghidorah/roaring_stand.png" alt=""><span>GHIDORAH</span></div>
+                <div class="boss-chip"><img src="assets/kong/portrait.png" alt=""><span>KONG</span></div>
+              </div>
             </div>
           </div>
         </div>
 
         <div class="map-card" data-map="2">
-          <div class="map-preview-banner map-preview-2">
-            <span class="map-badge-tag map-badge-chaos">3 SETORES · NOVO DESAFIO</span>
-            <div class="map-preview-emoji">🥥 ⚡ 📚</div>
+          <div class="map-monitor-frame">
+            <canvas id="map-preview-canvas-2" class="map-live-canvas" width="384" height="216"></canvas>
+            <span class="map-stage-tag">STAGE 02</span>
+            <span class="map-active-indicator">▸ SELECIONADO</span>
           </div>
-          <div class="map-card-body">
-            <h3 class="map-card-title">MAPA 2: DOMÍNIO DO CAOS</h3>
-            <p class="map-card-desc">Enfrente o Beco Oscorp, a Cidadela de Latvéria e a Biblioteca Profanada.</p>
-            <div class="map-boss-tags">
-              <span>🥥 Coco Ralado</span>
-              <span>⚡ Dr. Doom</span>
-              <span>❌ Analfabetus</span>
+          <div class="map-spec-sheet">
+            <div class="map-spec-header">
+              <h3 class="map-card-title">DOMÍNIO DO CAOS</h3>
+              <span class="map-zone-count">03 SETORES</span>
+            </div>
+            <div class="map-spec-row">
+              <span class="map-spec-label">ROTA</span>
+              <span class="map-spec-val">PRAIA TROPICAL · FUTURO VERDE · BIBLIOTECA</span>
+            </div>
+            <div class="map-spec-row map-spec-bosses">
+              <span class="map-spec-label">CHEFES</span>
+              <div class="map-boss-strip">
+                <div class="boss-chip"><img src="assets/coco/idle_1.png" alt=""><span>COCO RALADO</span></div>
+                <div class="boss-chip"><img src="assets/doom/idle.png" alt=""><span>DR. DOOM</span></div>
+                <div class="boss-chip"><img src="assets/analfabetus/idle.png" alt=""><span>ANALFABETUS</span></div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
       <div class="map-actions-row">
-        <button id="btn-back-to-chars" class="btn-arcade btn-secondary-arcade">⬅ VOLTAR</button>
-        <button id="btn-launch-mission" class="btn-arcade">▶ INICIAR MISSÃO</button>
+        <button id="btn-back-to-chars" class="btn-arcade btn-secondary-arcade">◂ VOLTAR</button>
+        <button id="btn-launch-mission" class="btn-arcade">INICIAR MISSÃO ▸</button>
       </div>
     </div>
 
@@ -416,15 +438,15 @@
   </div>
 
   
-  <script src="js/audio.js?v=2.2.0"></script>
-  <script src="js/renderer.js?v=2.2.0"></script>
-  <script src="js/entities.js?v=2.2.0"></script>
-  <script src="js/map.js?v=2.2.0"></script>
-  <script src="js/game.js?v=2.2.0"></script>
+  <script src="js/audio.js?v=2.3.3"></script>
+  <script src="js/renderer.js?v=2.3.3"></script>
+  <script src="js/entities.js?v=2.3.3"></script>
+  <script src="js/map.js?v=2.3.3"></script>
+  <script src="js/game.js?v=2.3.3"></script>
 
   
   <script>
-    const CURRENT_VERSION = '2.2.0';
+    const CURRENT_VERSION = '2.3.3';
     
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {

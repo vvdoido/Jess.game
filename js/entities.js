@@ -80,6 +80,10 @@ class Player {
       this.swordStacks = 0;
       this.swordStackTimer = 0;
       this.swordComboStep = 0;
+      this.cloneCooldown = 0;
+      this.damageResistance = 0.78;
+      this.maxHp = 125;
+      this.hp = 125;
     } else if (this.characterId === 'jessica') {
 
       this.speed = 5.3;
@@ -92,7 +96,7 @@ class Player {
       this.bowCombo = 0;
       this.headshotCount = 0;
       this.studentCooldown = 0;
-      this.damageResistance = 0.75;
+      this.damageResistance = 0.82;
       this.maxHp = 120;
       this.hp = 120;
     } else if (this.characterId === 'marco') {
@@ -152,6 +156,7 @@ class Player {
     if (this.shootFlashTimer > 0) this.shootFlashTimer -= dt;
     if (this.meleeTimer > 0) this.meleeTimer -= dt;
     if (this.studentCooldown > 0) this.studentCooldown = Math.max(0, this.studentCooldown - dt);
+    if (this.cloneCooldown > 0) this.cloneCooldown = Math.max(0, this.cloneCooldown - dt);
     if (this.swordStackTimer > 0) {
       this.swordStackTimer -= dt;
       if (this.swordStackTimer <= 0) {
@@ -168,6 +173,48 @@ class Player {
 
     if (this.isSpinning) {
       this.spinAngle += dt * 18;
+      this.spinTickTimer = (this.spinTickTimer || 0) - dt;
+      if (this.spinTickTimer <= 0) {
+        this.spinTickTimer = 0.09;
+        const spinDamage = (this.meleeDamage || 180) * 1.5;
+        const spinRange = 128;
+        const pcx = this.x + this.width / 2;
+        const pcy = this.y + this.height / 2;
+
+        game.enemies.forEach(e => {
+          const dist = Math.hypot((e.x + e.width / 2) - pcx, (e.y + e.height / 2) - pcy);
+          if (dist < spinRange) {
+            if (e.takeDamage) {
+              e.takeDamage(spinDamage / 4, Math.atan2(e.y - this.y, e.x - this.x), game);
+            }
+            if (e.vx !== undefined) {
+              const angle = Math.atan2(e.y - this.y, e.x - this.x);
+              e.vx = Math.cos(angle) * 12;
+              e.vy = Math.sin(angle) * 12 - 4;
+            }
+          }
+        });
+
+        if (game.boss && !game.boss.isDead) {
+          const bDist = Math.hypot((game.boss.x + game.boss.width / 2) - pcx, (game.boss.y + game.boss.height / 2) - pcy);
+          if (bDist < spinRange + 100) {
+            game.boss.takeDamage(spinDamage / 4, game);
+          }
+        }
+
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+          const radius = 48 + Math.sin(this.spinAngle * 3) * 8;
+          game.particles.push({
+            type: 'spark',
+            x: pcx + Math.cos(a + this.spinAngle) * radius,
+            y: pcy + Math.sin(a + this.spinAngle) * radius,
+            vx: Math.cos(a + this.spinAngle) * 10,
+            vy: Math.sin(a + this.spinAngle) * 10,
+            life: 0.32,
+            maxLife: 0.32
+          });
+        }
+      }
       if (this.spinAngle >= Math.PI * 2) {
         this.isSpinning = false;
         this.spinAngle = 0;
@@ -273,8 +320,9 @@ class Player {
 
 
     if (this.isExecuting) {
-      game.spawnBlood(this.x + this.width / 2, this.y + this.height / 2);
-      game.spawnSpark(this.x + this.width / 2, this.y + this.height / 2);
+      if (Math.random() < 0.35) {
+        game.spawnSpark(this.x + this.width / 2, this.y + this.height / 2);
+      }
       if (this.onGround && this.vy >= 0) {
         this.finishExecutionImpact(game);
       }
@@ -314,7 +362,9 @@ class Player {
 
     if (executionPressed) {
       if (!this.inSlug) {
-        if (this.weapon === 'AXE' || this.weapon === 'SWORD' || this.characterId === 'claudio') {
+        if (this.characterId === 'claudio' || this.weapon === 'SWORD') {
+          this.tryWindTwinSpirit(game);
+        } else if (this.weapon === 'AXE') {
           this.tryAxeExecutionJump(game);
         } else if (this.characterId === 'jessica' && this.playerIndex === 1) {
           this.trySummonStudents(game);
@@ -342,6 +392,12 @@ class Player {
     this.x = Math.max(8, Math.min(maxW - this.width - 8, this.x));
     game.resolveHorizontalCollision(this);
     audio.playSwordSlash(this.swordComboStep);
+
+    // Replicate Claudio's sword slash on his active Wind Twin Spirit!
+    const activeClone = game.windClones && game.windClones.find(c => !c.isDead && c.ownerIndex === this.playerIndex);
+    if (activeClone) {
+      activeClone.mirrorSlash(game, this.swordComboStep);
+    }
 
     const attackRange = this.meleeRange || 136;
     const pcx = this.x + this.width / 2;
@@ -456,9 +512,12 @@ class Player {
         );
         tProj.hitSet = new Set();
         game.projectiles.push(tProj);
+        if (activeClone) {
+          activeClone.mirrorTornado(game);
+        }
         audio.playTornado();
         game.triggerScreenShake(11, 0.3);
-        game.addFloatingText(this.x, this.y - 36, '🌪️ HASAGI! FURACÃO! 🌪️', '#38bdf8', 15);
+        game.addFloatingText(this.x, this.y - 36, activeClone ? '🌪️ DUPLO FURACÃO GÊMEO! 🌪️' : '🌪️ HASAGI! FURACÃO! 🌪️', '#38bdf8', 15);
       } else {
         const stackBadge = this.swordStacks === 2 ? '⚡ AÇO 2/3 (PRÓXIMO: FURACÃO!)' : `⚔️ ESPADADA ${this.swordStacks}/3`;
         game.addFloatingText(this.x, this.y - 26, stackBadge, this.swordStacks === 2 ? '#38bdf8' : '#e0f2fe', 12);
@@ -683,76 +742,43 @@ class Player {
     const label = this.weapon === 'SWORD' ? '🌪️ TEMPESTADE DE LÂMINAS 360° 🌪️' : '⚔️ SPIN DEVASTADOR 360° ⚔️';
     const col = this.weapon === 'SWORD' ? '#38bdf8' : '#ff3300';
     game.addFloatingText(this.x, this.y - 35, label, col, 15);
-    
+    this.spinTickTimer = 0;
 
-    let hitCount = 0;
-    const spinDamage = (this.meleeDamage || 180) * 1.5;
-    
-    const spinInterval = setInterval(() => {
-      if (!this.isSpinning) {
-        clearInterval(spinInterval);
-        return;
-      }
-      
-      hitCount++;
-      
+    const activeClone = game.windClones && game.windClones.find(c => !c.isDead && c.ownerIndex === this.playerIndex);
+    if (activeClone) {
+      activeClone.mirrorSpin(game);
+    }
+    return true;
+  }
 
-      const spinRange = 128;
-      
-      game.enemies.forEach(e => {
-        const dist = Math.hypot((e.x + e.width / 2) - (this.x + this.width / 2), (e.y + e.height / 2) - (this.y + this.height / 2));
-        if (dist < spinRange) {
-          if (e.takeDamage) {
-            e.takeDamage(spinDamage / 4, Math.atan2(e.y - this.y, e.x - this.x), game);
-          }
-          
+  tryWindTwinSpirit(game) {
+    if (!game.windClones) game.windClones = [];
+    const existing = game.windClones.find(c => !c.isDead && c.ownerIndex === this.playerIndex);
 
-          if (e.vx !== undefined) {
-            const angle = Math.atan2(e.y - this.y, e.x - this.x);
-            e.vx = Math.cos(angle) * 12;
-            e.vy = Math.sin(angle) * 12 - 4;
-          }
-        }
-      });
-      
+    // Second press of R while Spirit Twin is active: Zed/Yone Shadow-Swap + Spiritual Cross-Slash Detonation!
+    if (existing) {
+      existing.detonateSpiritSnap(game, true);
+      return true;
+    }
 
-      if (game.boss && !game.boss.isDead) {
-        const bDist = Math.hypot((game.boss.x + game.boss.width / 2) - (this.x + this.width / 2), (game.boss.y + game.boss.height / 2) - (this.y + this.height / 2));
-        if (bDist < spinRange + 100) {
-          game.boss.takeDamage(spinDamage / 4, game);
-        }
-      }
-      
+    if (this.cloneCooldown > 0) {
+      game.addFloatingText(this.x, this.y - 24, `⏳ ESPÍRITO ${Math.ceil(this.cloneCooldown)}s`, '#94a3b8', 11);
+      return false;
+    }
 
-      for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
-        const radius = 50 + Math.sin(this.spinAngle * 3) * 10;
-        game.particles.push({
-          type: 'spark',
-          x: this.x + this.width / 2 + Math.cos(a + this.spinAngle) * radius,
-          y: this.y + this.height / 2 + Math.sin(a + this.spinAngle) * radius,
-          vx: Math.cos(a + this.spinAngle) * 12,
-          vy: Math.sin(a + this.spinAngle) * 12,
-          life: 0.5,
-          maxLife: 0.5
-        });
-      }
-      
+    const spawnX = Math.max(16, Math.min(((game.map && game.map.width) || 7200) - 46, this.x + this.facing * 64));
+    const clone = new WindCloneAlly(spawnX, this.y - 6, this.playerIndex, this);
+    game.windClones.push(clone);
 
-      for (let i = 0; i < 3; i++) {
-        const angle = this.spinAngle + (Math.random() - 0.5) * 0.3;
-        game.particles.push({
-          type: 'spark',
-          x: this.x + this.width / 2 + Math.cos(angle) * 45,
-          y: this.y + this.height / 2 + Math.sin(angle) * 45,
-          vx: 0,
-          vy: 0,
-          life: 0.3,
-          maxLife: 0.3
-        });
-      }
-      
-    }, 80);
-    
+    this.isInvulnerable = true;
+    this.invulnerableTimer = Math.max(this.invulnerableTimer, 0.45);
+    if (audio.playWindSpiritUnleash) audio.playWindSpiritUnleash();
+    else audio.playTornado();
+    game.triggerScreenShake(7, 0.2);
+    game.addFloatingText(this.x, this.y - 36, '👻 ESPÍRITO GÊMEO! (R = TROCA MORTAL)', '#38bdf8', 14);
+
+    // Immediate unleash slash from the newly manifested twin
+    clone.mirrorSlash(game, 0);
     return true;
   }
 
@@ -885,9 +911,11 @@ class Player {
       this.facing = dx >= 0 ? 1 : -1;
     }
 
-    const ult = new Projectile(sx, sy, dx * 34, dy * 34, 'sniper_headshot', 420, true, 10, 1.5);
+    const ult = new Projectile(sx, sy, dx * 34, dy * 34, 'sniper_headshot', 540, true, 10, 1.5);
     ult.pierceLeft = 4;
     ult.hitSet = new Set();
+    ult.fromJessica = true;
+    ult.bossKnockback = 42;
     game.projectiles.push(ult);
 
     audio.playSniperShot(true);
@@ -1018,21 +1046,29 @@ class Player {
 
   spawnWeaponProjectiles(game, sx, sy, dx, dy) {
     const speed = 14;
+    const isJess = this.characterId === 'jessica';
+    const dmgMult = isJess ? 1.25 : 1.0;
+    const prevLen = game.projectiles.length;
 
     switch (this.weapon) {
       case 'SNIPER':
         this.headshotCount = (this.headshotCount || 0) + 1;
         if (this.headshotCount % 4 === 0) {
           audio.playSniperShot(true);
-          const hs = new Projectile(sx, sy, dx * 32, dy * 32, 'sniper_headshot', 270, true, 7, 1.4);
+          const hs = new Projectile(sx, sy, dx * 32, dy * 32, 'sniper_headshot', 360, true, 7, 1.4);
           hs.pierceLeft = 2;
           hs.hitSet = new Set();
+          hs.fromJessica = true;
+          hs.bossKnockback = 28;
           game.projectiles.push(hs);
           game.triggerScreenShake(5, 0.12);
           game.addFloatingText(sx, sy - 20, '🎯 HEADSHOT!', '#fbbf24', 13);
         } else {
           audio.playSniperShot(false);
-          game.projectiles.push(new Projectile(sx, sy, dx * 28, dy * 28, 'sniper_bullet', 125, true, 4.5, 1.5));
+          const sb = new Projectile(sx, sy, dx * 28, dy * 28, 'sniper_bullet', 170, true, 4.5, 1.5);
+          sb.fromJessica = true;
+          sb.bossKnockback = 15;
+          game.projectiles.push(sb);
           game.triggerScreenShake(2, 0.05);
         }
         break;
@@ -1108,6 +1144,18 @@ class Player {
         game.triggerScreenShake(1, 0.04);
         break;
     }
+
+    // Apply Jessica's Hextech firepower bonus & boss knockback to any picked-up weapon too
+    if (isJess && this.weapon !== 'SNIPER') {
+      for (let i = prevLen; i < game.projectiles.length; i++) {
+        const pr = game.projectiles[i];
+        if (pr) {
+          pr.damage = Math.round(pr.damage * dmgMult);
+          pr.fromJessica = true;
+          pr.bossKnockback = (this.weapon === 'SHOTGUN' || this.weapon === 'ROCKET') ? 16 : 8;
+        }
+      }
+    }
   }
 
   throwGrenade(game) {
@@ -1118,7 +1166,10 @@ class Player {
       audio.playSniperShot(true);
       const gvx = this.facing * 12;
       const gvy = -5.5;
-      game.projectiles.push(new Projectile(this.x + this.width / 2, this.y + 12, gvx, gvy, 'hextech_trap', 270, true, 8, 1.9, false, true));
+      const trap = new Projectile(this.x + this.width / 2, this.y + 12, gvx, gvy, 'hextech_trap', 340, true, 8, 1.9, false, true);
+      trap.fromJessica = true;
+      trap.bossKnockback = 24;
+      game.projectiles.push(trap);
       game.addFloatingText(this.x, this.y - 18, '⚡ ARMADILHA HEXTECH!', '#00d9ff', 12);
       return;
     }
@@ -1222,10 +1273,13 @@ class Player {
     if (this.damageResistance) {
       amount *= this.damageResistance;
     }
+    if (this.isSpinning || this.isExecuting) {
+      amount *= 0.8;
+    }
 
     this.hp -= amount;
     this.isInvulnerable = true;
-    this.invulnerableTimer = 0.95;
+    this.invulnerableTimer = 0.90;
     audio.playHit();
     game.triggerScreenShake(4, 0.12);
     game.spawnBlood(this.x + this.width / 2, this.y + this.height / 2);
@@ -1250,7 +1304,7 @@ class Player {
 
   respawn(game) {
     this.isDead = false;
-    this.hp = 100;
+    this.hp = this.maxHp || 100;
     
     if (this.characterId === 'claudio') {
       this.weapon = 'SWORD';
@@ -1314,6 +1368,351 @@ class Player {
   }
 }
 
+
+class WindCloneAlly {
+  constructor(x, y, ownerIndex = 0, ownerRef = null) {
+    this.x = x;
+    this.y = y;
+    this.width = 30;
+    this.height = 46;
+    this.vx = (ownerRef ? ownerRef.facing : 1) * 7.5;
+    this.vy = -2.5;
+    this.onGround = false;
+    this.facing = ownerRef ? ownerRef.facing : 1;
+    this.ownerIndex = ownerIndex;
+    this.ownerRef = ownerRef;
+    this.life = 10.0;
+    this.maxLife = 10.0;
+    this.hitsLeft = 6;
+    this.maxHits = 6;
+    this.invulnTimer = 0.5;
+    this.autoSlashTimer = 0.35;
+    this.isAttacking = false;
+    this.attackAnimTimer = 0;
+    this.swordComboStep = 0;
+    this.isSpinning = false;
+    this.spinAngle = 0;
+    this.spinTickTimer = 0;
+    this.animTime = 0;
+    this.afterimages = [];
+    this.afterimageTimer = 0;
+    this.snapSlashLine = null;
+    this.isDead = false;
+  }
+
+  takeHit(game) {
+    if (this.isDead || this.invulnTimer > 0) return;
+    this.hitsLeft--;
+    this.invulnTimer = 0.45;
+    game.spawnSpark(this.x + this.width / 2, this.y + this.height / 2);
+    if (this.hitsLeft <= 0) {
+      this.detonateSpiritSnap(game, false);
+    }
+  }
+
+  mirrorSlash(game, comboStep = 0) {
+    if (this.isDead) return;
+    this.isAttacking = true;
+    this.attackAnimTimer = 0.22;
+    this.swordComboStep = comboStep % 2;
+
+    const target = game.getClosestEnemy(this.x + this.width / 2, this.y + this.height / 2);
+    if (target) {
+      this.facing = (target.x + target.width / 2) >= (this.x + this.width / 2) ? 1 : -1;
+    }
+
+    // Spectral lunge step toward target
+    const maxW = (game.map && game.map.width) ? game.map.width : 7200;
+    this.x = Math.max(10, Math.min(maxW - this.width - 10, this.x + this.facing * 14));
+    game.resolveHorizontalCollision(this);
+
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const range = 138;
+
+    // Slice enemy bullets near the Spirit Twin too!
+    if (game.projectiles && game.projectiles.length > 0) {
+      for (let pi = game.projectiles.length - 1; pi >= 0; pi--) {
+        const pr = game.projectiles[pi];
+        if (!pr || pr.isPlayer || pr.type === 'erasure_beam') continue;
+        if (Math.hypot(pr.x - cx, pr.y - cy) < range * 0.88 && Math.abs(pr.y - cy) < 74) {
+          game.spawnSpark(pr.x, pr.y);
+          game.projectiles.splice(pi, 1);
+        }
+      }
+    }
+
+    const slashDmg = 240;
+    game.enemies.forEach(e => {
+      const ecx = e.x + e.width / 2;
+      const ecy = e.y + e.height / 2;
+      const dx = ecx - cx;
+      if (Math.hypot(dx, ecy - cy) < range && (dx * this.facing > -28) && Math.abs(ecy - cy) < 86) {
+        if (e.takeDamage) e.takeDamage(slashDmg, Math.atan2(0, this.facing), game);
+        if (e.vx !== undefined && !e.isBoss) {
+          e.vx = this.facing * 6;
+          e.vy = -2.5;
+        }
+        game.spawnSpark(ecx, ecy);
+      }
+    });
+
+    if (game.boss && !game.boss.isDead) {
+      const bcx = game.boss.x + game.boss.width / 2;
+      const bcy = game.boss.y + game.boss.height / 2;
+      const bossPad = Math.max(36, (game.boss.width || 60) * 0.55);
+      if (Math.hypot(bcx - cx, bcy - cy) < range + bossPad) {
+        game.boss.takeDamage(slashDmg, game);
+        game.spawnSpark(bcx, bcy);
+      }
+    }
+  }
+
+  mirrorTornado(game) {
+    if (this.isDead) return;
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const target = game.getClosestEnemy(cx, cy);
+    if (target) {
+      this.facing = (target.x + target.width / 2) >= cx ? 1 : -1;
+    }
+
+    const specTornado = new Projectile(
+      cx + this.facing * 22,
+      cy - 6,
+      this.facing * 14.2,
+      0,
+      'spectral_tornado',
+      290,
+      true,
+      36,
+      1.55
+    );
+    specTornado.hitSet = new Set();
+    game.projectiles.push(specTornado);
+  }
+
+  mirrorSpin(game) {
+    if (this.isDead) return;
+    this.isSpinning = true;
+    this.spinAngle = 0;
+    this.spinTickTimer = 0;
+  }
+
+  detonateSpiritSnap(game, swapPositions = false) {
+    if (this.isDead) return;
+    this.isDead = true;
+
+    const owner = (game.players && game.players[this.ownerIndex]) || this.ownerRef || game.player;
+    const x1 = this.x + this.width / 2;
+    const y1 = this.y + this.height / 2;
+    let x2 = x1;
+    let y2 = y1;
+
+    if (owner && !owner.isDead) {
+      x2 = owner.x + owner.width / 2;
+      y2 = owner.y + owner.height / 2;
+      owner.cloneCooldown = 6.5;
+
+      if (swapPositions && !owner.inSlug) {
+        const oldX = owner.x;
+        const oldY = owner.y;
+        owner.x = this.x;
+        owner.y = this.y;
+        owner.vy = -3.5;
+        owner.facing = this.facing;
+        owner.isInvulnerable = true;
+        owner.invulnerableTimer = Math.max(owner.invulnerableTimer, 0.7);
+        x2 = oldX + owner.width / 2;
+        y2 = oldY + owner.height / 2;
+      }
+    }
+
+    // Damage every enemy & boss along the spiritual return line (Yone E Soul Unbound snap!)
+    const segDx = x2 - x1;
+    const segDy = y2 - y1;
+    const segLenSq = segDx * segDx + segDy * segDy;
+    const distToSegment = (px, py) => {
+      if (segLenSq < 1) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * segDx + (py - y1) * segDy) / segLenSq));
+      return Math.hypot(px - (x1 + t * segDx), py - (y1 + t * segDy));
+    };
+
+    const snapDmg = swapPositions ? 410 : 330;
+    let hitAny = 0;
+    game.enemies.forEach(e => {
+      const ecx = e.x + e.width / 2;
+      const ecy = e.y + e.height / 2;
+      if (distToSegment(ecx, ecy) < 92) {
+        if (e.takeDamage) e.takeDamage(snapDmg, 0, game);
+        e.vy = -7;
+        game.spawnSpark(ecx, ecy);
+        hitAny++;
+      }
+    });
+
+    if (game.boss && !game.boss.isDead) {
+      const bcx = game.boss.x + game.boss.width / 2;
+      const bcy = game.boss.y + game.boss.height / 2;
+      const pad = Math.max(55, (game.boss.width || 80) * 0.6);
+      if (distToSegment(bcx, bcy) < 96 + pad) {
+        game.boss.takeDamage(snapDmg, game);
+        game.spawnSpark(bcx, bcy);
+        hitAny++;
+      }
+    }
+
+    // Visual slash flash trail recorded onto game.spiritSlashFlashes for crisp rendering
+    if (!game.spiritSlashFlashes) game.spiritSlashFlashes = [];
+    game.spiritSlashFlashes.push({ x1, y1, x2, y2, life: 0.34, maxLife: 0.34 });
+
+    for (let i = 0; i < 12; i++) {
+      const frac = i / 11;
+      game.particles.push({
+        type: 'spark',
+        x: x1 + segDx * frac,
+        y: y1 + segDy * frac,
+        vx: (Math.random() - 0.5) * 8,
+        vy: -2 - Math.random() * 5,
+        life: 0.32,
+        maxLife: 0.32
+      });
+    }
+
+    if (audio.playWindSpiritSnap) audio.playWindSpiritSnap();
+    else audio.playSwordSlash(1);
+    game.triggerScreenShake(swapPositions ? 11 : 7, 0.24);
+    const snapLabel = swapPositions
+      ? (hitAny > 0 ? '⚡ TROCA SOMBRIA: MARCA DETONADA! ⚡' : '👻 TROCA DAS SOMBRAS!')
+      : '⚔️ CORTE DE RETORNO ESPIRITUAL!';
+    game.addFloatingText((x1 + x2) * 0.5, Math.min(y1, y2) - 34, snapLabel, '#f43f5e', 14);
+  }
+
+  update(dt, game) {
+    if (this.isDead) return false;
+    this.animTime += dt;
+    this.life -= dt;
+    if (this.life <= 0) {
+      this.detonateSpiritSnap(game, false);
+      return false;
+    }
+
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.autoSlashTimer > 0) this.autoSlashTimer -= dt;
+    if (this.attackAnimTimer > 0) {
+      this.attackAnimTimer -= dt;
+      if (this.attackAnimTimer <= 0) this.isAttacking = false;
+    }
+
+    // Spin replication tick
+    if (this.isSpinning) {
+      this.spinAngle += dt * 18;
+      this.spinTickTimer -= dt;
+      if (this.spinTickTimer <= 0) {
+        this.spinTickTimer = 0.10;
+        const cx = this.x + this.width / 2;
+        const cy = this.y + this.height / 2;
+        game.enemies.forEach(e => {
+          if (Math.hypot((e.x + e.width / 2) - cx, (e.y + e.height / 2) - cy) < 122) {
+            if (e.takeDamage) e.takeDamage(95, 0, game);
+          }
+        });
+        if (game.boss && !game.boss.isDead) {
+          if (Math.hypot((game.boss.x + game.boss.width / 2) - cx, (game.boss.y + game.boss.height / 2) - cy) < 195) {
+            game.boss.takeDamage(95, game);
+          }
+        }
+      }
+      if (this.spinAngle >= Math.PI * 2) {
+        this.isSpinning = false;
+        this.spinAngle = 0;
+      }
+    }
+
+    // Record lightweight 3-ghost afterimage trail
+    this.afterimageTimer -= dt;
+    if (this.afterimageTimer <= 0 && (Math.abs(this.vx) > 2.2 || this.isAttacking || this.isSpinning)) {
+      this.afterimageTimer = 0.065;
+      this.afterimages.push({ x: this.x, y: this.y, facing: this.facing, life: 0.18 });
+      if (this.afterimages.length > 3) this.afterimages.shift();
+    }
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].life -= dt;
+      if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+    }
+
+    const owner = (game.players && game.players[this.ownerIndex]) || this.ownerRef || game.player;
+    const target = game.getClosestEnemy(this.x + this.width / 2, this.y + this.height / 2);
+
+    if (target) {
+      // Aggressive assassin pursuit: flank enemy/boss & jump onto high ledges
+      const tcx = target.x + target.width / 2;
+      const tcy = target.y + target.height / 2;
+      const cx = this.x + this.width / 2;
+      const cy = this.y + this.height / 2;
+      const dx = tcx - cx;
+      const dy = tcy - cy;
+
+      if (Math.abs(dx) > 52) {
+        this.vx = Math.sign(dx) * 6.6;
+        this.facing = Math.sign(dx) || this.facing;
+      } else {
+        this.vx *= 0.65;
+        this.facing = dx >= 0 ? 1 : -1;
+      }
+
+      if (this.onGround && dy < -48 && Math.abs(dx) < 220) {
+        this.vy = -10.8;
+        this.onGround = false;
+      }
+
+      // Autonomous spectral combo strike when close to an enemy/boss
+      if (this.autoSlashTimer <= 0 && Math.abs(dx) < 118 && Math.abs(dy) < 84) {
+        this.autoSlashTimer = 0.48;
+        this.mirrorSlash(game, (this.swordComboStep + 1) % 2);
+      }
+    } else if (owner && !owner.isDead) {
+      // Escort Claudio slightly ahead in vanguard formation when room is clear
+      const guardX = owner.x + (owner.facing || 1) * 58;
+      const dx = guardX - this.x;
+      if (Math.abs(dx) > 16) {
+        this.vx = Math.sign(dx) * Math.min(5.8, Math.abs(dx) * 0.16);
+        this.facing = Math.sign(dx) || owner.facing;
+      } else {
+        this.vx *= 0.7;
+        this.facing = owner.facing || this.facing;
+      }
+      if (this.onGround && owner.y < this.y - 45) {
+        this.vy = -10.4;
+        this.onGround = false;
+      }
+    }
+
+    // Keep tether within screen reach of Claudio
+    if (owner && !owner.isDead && Math.hypot(owner.x - this.x, owner.y - this.y) > 560) {
+      this.x = owner.x + (owner.facing || 1) * 54;
+      this.y = owner.y - 12;
+      this.vy = 0;
+    }
+
+    this.vy += 0.48;
+    if (this.vy > 13) this.vy = 13;
+    this.x += this.vx;
+    const maxW = (game.map && game.map.width) ? game.map.width : 7200;
+    this.x = Math.max(8, Math.min(maxW - this.width - 8, this.x));
+    game.resolveHorizontalCollision(this);
+    this.y += this.vy;
+    this.onGround = false;
+    game.resolveVerticalCollision(this);
+
+    if (this.y > game.canvas.height + 60 && owner) {
+      this.x = owner.x + (owner.facing || 1) * 40;
+      this.y = owner.y - 20;
+      this.vy = 0;
+    }
+    return true;
+  }
+}
 
 class StudentAlly {
   constructor(x, y, role = 'book', ownerIndex = 0, ownerRef = null) {
@@ -1414,14 +1813,14 @@ class StudentAlly {
         this.facing = ndx >= 0 ? 1 : -1;
 
         if (this.role === 'book') {
-          this.attackCooldown = 0.80;
-          game.projectiles.push(new Projectile(sx, sy, ndx * 13.5, ndy * 13.5, 'student_book', 68, true, 9, 1.8));
+          this.attackCooldown = 0.78;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 13.5, ndy * 13.5, 'student_book', 86, true, 9, 1.8));
         } else if (this.role === 'pencil') {
-          this.attackCooldown = 0.46;
-          game.projectiles.push(new Projectile(sx, sy, ndx * 18, ndy * 18, 'student_pencil', 56, true, 6, 1.5));
+          this.attackCooldown = 0.44;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 18, ndy * 18, 'student_pencil', 72, true, 6, 1.5));
         } else {
-          this.attackCooldown = 0.70;
-          const letterProj = new Projectile(sx, sy, ndx * 12.5, ndy * 12.5, 'student_letter', 64, true, 9, 2.1, true);
+          this.attackCooldown = 0.68;
+          const letterProj = new Projectile(sx, sy, ndx * 12.5, ndy * 12.5, 'student_letter', 80, true, 9, 2.1, true);
           const chars = ['A', 'B', 'C', 'E', 'O', '★'];
           letterProj.glyph = chars[Math.floor(Math.random() * chars.length)];
           game.projectiles.push(letterProj);
@@ -3877,7 +4276,7 @@ class VenomBoss {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
-    const effective = amount >= 280 ? Math.round(amount * 0.52) : Math.round(amount * 0.86);
+    const effective = amount >= 390 ? Math.round(amount * 0.62) : Math.round(amount * 0.88);
     this.hp -= effective;
     this.flashTimer = 0.12;
     audio.playHit();
@@ -4056,7 +4455,7 @@ class DoctorDoomBoss {
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
     // Titanium Latverian armor mitigates single massive burst hits
-    const mitigated = amount >= 280 ? Math.round(amount * 0.55) : Math.round(amount * 0.88);
+    const mitigated = amount >= 390 ? Math.round(amount * 0.64) : Math.round(amount * 0.90);
     const actual = this.shieldTimer > 0 ? Math.round(mitigated * 0.35) : mitigated;
     this.hp -= actual;
     this.flashTimer = 0.1;
@@ -4280,7 +4679,7 @@ class AnalfabetusBoss {
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
     const fromStudent = (arg3 === true || arg4 === true);
-    const baseMitigated = (!fromStudent && amount >= 280) ? Math.round(amount * 0.52) : Math.round(amount * 0.85);
+    const baseMitigated = (!fromStudent && amount >= 390) ? Math.round(amount * 0.60) : Math.round(amount * 0.88);
     const finalDmg = fromStudent ? Math.round(amount * 2.6) : baseMitigated;
     this.hp -= finalDmg;
     this.flashTimer = 0.12;

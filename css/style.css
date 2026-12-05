@@ -750,7 +750,8 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  will-change: transform;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
 }
 
@@ -1594,150 +1595,258 @@ body {
   }
 }
 
-/* ==================== DEDICATED MAP SELECTION SCREEN (PC & MOBILE) ==================== */
+/* ==================== MINIMALIST CLASSIC ARCADE STAGE SELECT ==================== */
 #map-select-screen {
-  padding: clamp(10px, 2.2vh, 22px) clamp(12px, 2.5vw, 28px);
+  background: radial-gradient(circle at 50% 35%, #16181f 0%, #090a0e 100%);
+  backdrop-filter: none;
+  padding: clamp(10px, 2vh, 22px) clamp(14px, 2.5vw, 32px);
   justify-content: center;
-  gap: clamp(8px, 1.4vh, 16px);
+  gap: clamp(10px, 1.8vh, 18px);
+}
+
+.arcade-stage-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.arcade-stage-kicker {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(6px, 1vh, 8px);
+  letter-spacing: 2.5px;
+  color: #94a3b8;
 }
 
 #map-select-screen .map-screen-title {
-  font-size: clamp(18px, 3.6vh, 34px);
-  margin-bottom: 2px;
+  font-size: clamp(18px, 3.2vh, 28px);
+  margin-bottom: 0;
+  letter-spacing: 3px;
+  background: none;
+  -webkit-text-fill-color: #f8fafc;
+  color: #f8fafc;
+  text-shadow: 3px 3px 0 #000, 0 0 12px rgba(245, 183, 39, 0.35);
+  filter: none;
+  animation: none;
 }
 
 .map-cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(240px, 370px));
-  gap: clamp(10px, 2vw, 22px);
-  width: min(780px, 96%);
+  grid-template-columns: repeat(2, minmax(260px, 420px));
+  gap: clamp(12px, 2.2vw, 24px);
+  width: min(880px, 98%);
   justify-content: center;
 }
 
 .map-card {
-  background: rgba(12, 18, 34, 0.92);
-  border: 2px solid rgba(0, 217, 255, 0.35);
-  border-radius: 10px;
+  background: #0d0f14;
+  border: 3px solid #2b313d;
+  border-radius: 2px;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease;
   display: flex;
   flex-direction: column;
   text-align: left;
   position: relative;
+  box-shadow: 0 8px 0 #050608;
 }
 
 .map-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(0, 217, 255, 0.75);
+  border-color: #64748b;
+  transform: translateY(-2px);
 }
 
 .map-card.active {
-  border-color: #ffcc00;
-  box-shadow: 0 0 24px rgba(255, 204, 0, 0.5), inset 0 0 18px rgba(255, 204, 0, 0.12);
+  border-color: #f5b727;
+  box-shadow: 0 8px 0 #050608, 0 0 0 2px #5c3d04;
 }
 
-.map-card.active::after {
-  content: '✓ SELECIONADO';
+.map-monitor-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #050608;
+  border-bottom: 3px solid #222733;
+  overflow: hidden;
+}
+
+.map-card.active .map-monitor-frame {
+  border-bottom-color: #f5b727;
+}
+
+.map-live-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: saturate(0.88) brightness(0.82);
+  transition: filter 0.16s ease;
+}
+
+.map-card:hover .map-live-canvas,
+.map-card.active .map-live-canvas {
+  filter: saturate(1.05) brightness(1);
+}
+
+.map-stage-tag {
   position: absolute;
   top: 8px;
+  left: 8px;
+  background: rgba(9, 10, 14, 0.9);
+  border: 2px solid #475569;
+  color: #e2e8f0;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  letter-spacing: 1px;
+  padding: 4px 6px;
+}
+
+.map-card.active .map-stage-tag {
+  border-color: #f5b727;
+  color: #f5b727;
+}
+
+.map-active-indicator {
+  position: absolute;
+  bottom: 8px;
   right: 8px;
-  background: #ffcc00;
-  color: #090d16;
+  background: #f5b727;
+  color: #090a0e;
+  font-family: 'Press Start 2P', monospace;
   font-size: 7px;
   font-weight: bold;
-  padding: 3px 6px;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  letter-spacing: 0.5px;
+  padding: 4px 7px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
 }
 
-.map-preview-banner {
-  padding: clamp(10px, 2vh, 18px) 12px;
+.map-card.active .map-active-indicator {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.map-spec-sheet {
+  padding: clamp(8px, 1.4vh, 13px) 12px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 7px;
+  background: #0d0f14;
 }
 
-.map-preview-1 {
-  background: linear-gradient(135deg, #0b1026 0%, #1d2b53 50%, #ff2a75 100%);
-}
-
-.map-preview-2 {
-  background: linear-gradient(135deg, #160824 0%, #451a03 52%, #065f46 100%);
-}
-
-.map-badge-tag {
-  background: rgba(0, 217, 255, 0.2);
-  border: 1px solid #00d9ff;
-  color: #bae6fd;
-  font-size: clamp(6px, 1vh, 8px);
-  padding: 3px 7px;
-  border-radius: 4px;
-}
-
-.map-badge-chaos {
-  background: rgba(245, 158, 11, 0.22);
-  border-color: #fbbf24;
-  color: #fef3c7;
-}
-
-.map-preview-emoji {
-  font-size: clamp(18px, 3.2vh, 28px);
-  letter-spacing: 4px;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
-}
-
-.map-card-body {
-  padding: clamp(8px, 1.5vh, 14px) 12px;
+.map-spec-header {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid #1e2430;
+  padding-bottom: 6px;
 }
 
 .map-card-title {
-  color: #ffcc00;
-  font-size: clamp(8px, 1.35vh, 12px);
+  color: #e2e8f0;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(9px, 1.35vh, 12px);
+  letter-spacing: 1px;
   margin: 0;
 }
 
-.map-card-desc {
+.map-card.active .map-card-title {
+  color: #f5b727;
+}
+
+.map-zone-count {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  color: #94a3b8;
+  letter-spacing: 1px;
+}
+
+.map-spec-row {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-spec-label {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 6.5px;
+  color: #64748b;
+  letter-spacing: 1px;
+}
+
+.map-spec-val {
+  font-family: 'Teko', sans-serif;
+  font-size: clamp(13px, 1.8vh, 16px);
+  font-weight: 600;
+  letter-spacing: 1px;
   color: #cbd5e1;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: clamp(11px, 1.55vh, 13px);
-  line-height: 1.35;
-  margin: 0;
+  line-height: 1.1;
 }
 
-.map-boss-tags {
+.map-boss-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 2px;
+  gap: 6px;
 }
 
-.map-boss-tags span {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #f8fafc;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: clamp(10px, 1.3vh, 11px);
-  padding: 2px 6px;
-  border-radius: 4px;
+.boss-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #141821;
+  border: 1px solid #283040;
+  padding: 2px 6px 2px 3px;
+}
+
+.map-card.active .boss-chip {
+  border-color: #3f4a5e;
+}
+
+.boss-chip img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.boss-chip span {
+  font-family: 'Teko', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #e2e8f0;
+  line-height: 1;
 }
 
 .map-actions-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
   width: min(620px, 96%);
 }
 
+#map-select-screen .map-actions-row .btn-arcade {
+  margin-top: 2px;
+  margin-bottom: 4px;
+  border-radius: 2px;
+}
+
 .btn-secondary-arcade {
-  background: linear-gradient(180deg, #475569, #1e293b) !important;
-  box-shadow: 0 4px 0 #0f172a, 0 0 12px rgba(100, 116, 139, 0.4) !important;
+  background: #181c26 !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+  box-shadow: 0 5px 0 #090b10 !important;
+}
+
+.btn-secondary-arcade:hover {
+  border-color: #94a3b8 !important;
+  color: #ffffff !important;
 }
 
 @media (max-width: 680px) {
@@ -1747,32 +1856,33 @@ body {
   }
 }
 
-@media (max-height: 520px) and (orientation: landscape) {
+@media (max-height: 540px) and (orientation: landscape) {
   #map-select-screen {
-    padding: 8px 14px;
+    padding: 6px 14px;
     gap: 6px;
   }
-  #map-select-screen .subtitle {
+  .arcade-stage-kicker {
     display: none;
+  }
+  #map-select-screen .map-screen-title {
+    font-size: 16px;
   }
   .map-cards-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
-  .map-preview-banner {
-    padding: 6px 8px;
+  .map-monitor-frame {
+    aspect-ratio: 21 / 9;
+  }
+  .map-spec-sheet {
+    padding: 5px 8px;
     gap: 4px;
   }
-  .map-card-body {
-    padding: 6px 8px;
-    gap: 3px;
-  }
-  .map-card-desc {
+  .map-spec-row:not(.map-spec-bosses) {
     display: none;
   }
-  .map-actions-row .btn-arcade {
-    padding: 8px 16px;
+  #map-select-screen .map-actions-row .btn-arcade {
+    padding: 7px 14px;
     font-size: 9px;
-    margin-top: 0;
   }
 }

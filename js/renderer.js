@@ -186,6 +186,102 @@ class GameRenderer {
       'drone_1', 'drone_2',
       'beast_1', 'beast_2'
     ]);
+
+    // SNK Metal Slug-style pixel-art warzone panoramas + optional MP4/WebM video layers
+    this.stageBackgrounds = {};
+    this._seamlessBgCache = {};
+    this._seamlessRoadCache = {};
+    const bgSources = {
+      map1_preview: 'assets/backgrounds/map1_preview.jpg',
+      symbiote_city: 'assets/backgrounds/map2_beach.jpg',
+      latveria: 'assets/backgrounds/map2_doom_future.jpg',
+      ruined_library: 'assets/backgrounds/map2_library_hall.jpg'
+    };
+    Object.entries(bgSources).forEach(([key, src]) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+      this.stageBackgrounds[key] = img;
+    });
+
+    // Optional custom MP4/WebM video backgrounds per sector (e.g. window.setStageVideo('latveria', 'assets/backgrounds/latveria.mp4'))
+    this.stageVideos = {};
+    window.setStageVideo = (sectorKey, videoUrl) => this.registerStageVideo(sectorKey, videoUrl);
+
+    // Pre-seeded living warzone smoke puffs & embers (zero per-frame GC allocation)
+    this.warzoneSmoke = [];
+    for (let i = 0; i < 34; i++) {
+      this.warzoneSmoke.push({
+        slot: i % 3,
+        seed: i * 1.37,
+        phase: (i / 34)
+      });
+    }
+    this.warzoneEmbers = [];
+    for (let i = 0; i < 36; i++) {
+      this.warzoneEmbers.push({
+        xFrac: ((i * 73) % 100) / 100,
+        yFrac: ((i * 41) % 100) / 100,
+        speed: 0.14 + (i % 5) * 0.05,
+        sway: 0.8 + (i % 4) * 0.45,
+        size: (i % 3 === 0) ? 3 : 2
+      });
+    }
+  }
+
+  registerStageVideo(sectorKey, videoUrl) {
+    if (!sectorKey || !videoUrl) return null;
+    const vid = document.createElement('video');
+    vid.src = videoUrl;
+    vid.muted = true;
+    vid.loop = true;
+    vid.playsInline = true;
+    vid.preload = 'auto';
+    vid.play().catch(() => {});
+    this.stageVideos[sectorKey] = vid;
+    return vid;
+  }
+
+  _getSeamlessBgCanvas(key, targetH = 540) {
+    const cacheKey = `${key}_${targetH}`;
+    const cached = this._seamlessBgCache[cacheKey];
+    if (cached) return cached;
+    const img = this.stageBackgrounds && this.stageBackgrounds[key];
+    if (!img || !img.complete || !img.naturalWidth) return null;
+
+    const tileW = Math.round((img.naturalWidth / img.naturalHeight) * targetH);
+    const off = document.createElement('canvas');
+    off.width = tileW * 2;
+    off.height = targetH;
+    const octx = off.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+
+    // Tile A (normal) + Tile B (mirrored) => mathematically seamless wrap at both x=tileW and x=2*tileW
+    octx.drawImage(img, 0, 0, tileW, targetH);
+    octx.save();
+    octx.translate(tileW * 2, 0);
+    octx.scale(-1, 1);
+    octx.drawImage(img, 0, 0, tileW, targetH);
+    octx.restore();
+
+    this._seamlessBgCache[cacheKey] = off;
+    return off;
+  }
+
+  _getSeamlessRoadCanvas(key) {
+    if (this._seamlessRoadCache[key]) return this._seamlessRoadCache[key];
+    const bgCanvas = this._getSeamlessBgCanvas(key, 540);
+    if (!bgCanvas) return null;
+
+    const roadH = 82;
+    const off = document.createElement('canvas');
+    off.width = bgCanvas.width;
+    off.height = roadH;
+    const octx = off.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(bgCanvas, 0, 540 - roadH, bgCanvas.width, roadH, 0, 0, bgCanvas.width, roadH);
+    this._seamlessRoadCache[key] = off;
+    return off;
   }
 
   update(dt) {
@@ -1077,205 +1173,338 @@ class GameRenderer {
   }
 
 
+  drawSectorLivingBackdrop(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, alpha = 1, timeOverride = null) {
+    if (alpha <= 0.01) return;
+    const t = timeOverride !== null ? timeOverride : this.time;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // 1) Optional native MP4/WebM video override if registered for this sector
+    const vid = this.stageVideos && this.stageVideos[sectorKey];
+    if (vid && vid.readyState >= 2 && vid.videoWidth > 0) {
+      if (vid.paused) vid.play().catch(() => {});
+      const vw = Math.max(canvasWidth, Math.round((vid.videoWidth / vid.videoHeight) * canvasHeight));
+      const drift = ((scrollX * 0.16) % vw + vw) % vw;
+      ctx.drawImage(vid, -drift, 0, vw, canvasHeight);
+      if (vw - drift < canvasWidth) {
+        ctx.save();
+        ctx.translate((vw - drift) + vw, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(vid, 0, 0, vw, canvasHeight);
+        ctx.restore();
+      }
+      this.drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, false);
+      ctx.restore();
+      return;
+    }
+
+    // 2) Seamless SNK Metal Slug pixel-art panorama with subtle living camera breath
+    const strip = this._getSeamlessBgCanvas(sectorKey, canvasHeight);
+    if (strip) {
+      const spanW = strip.width;
+      const breathX = Math.sin(t * 0.55) * 6;
+      const offset = (((scrollX * 0.22 + breathX) % spanW) + spanW) % spanW;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(strip, -offset, 0);
+      if (spanW - offset < canvasWidth) {
+        ctx.drawImage(strip, spanW - offset, 0);
+      }
+      this.drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, true);
+    } else {
+      // Fallback dark warm warzone gradient while image finishes decoding
+      const fallback = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+      fallback.addColorStop(0, '#120c18');
+      fallback.addColorStop(0.65, '#4a2518');
+      fallback.addColorStop(1, '#1c1613');
+      ctx.fillStyle = fallback;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    }
+
+    ctx.restore();
+  }
+
+  drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, includeParallaxProps = true) {
+    const snap = (v) => Math.round(v / 2) * 2;
+    const groundY = Math.round(canvasHeight * (460 / 540));
+    const stepT = Math.floor(t * 10) / 10;
+
+    // ==================== SECTOR 1: TROPICAL BEACH ("PRAIA DO COCO RALADO") ====================
+    if (sectorKey === 'symbiote_city') {
+      // 1) Golden tropical sunset shimmer over the ocean horizon
+      const sunPulse = 0.85 + Math.sin(t * 1.8) * 0.15;
+      const sunX = canvasWidth * 0.56 - ((scrollX * 0.04) % 140);
+      const sunY = canvasHeight * 0.36;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, canvasHeight * 0.34 * sunPulse);
+      sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.16)');
+      sunGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, canvasWidth, groundY);
+
+      // 2) Rolling animated white pixel sea-foam crests & turquoise water sparkles along the shore band
+      const waterTop = Math.round(canvasHeight * 0.44);
+      const waterBot = Math.round(canvasHeight * 0.59);
+      for (let w = 0; w < 14; w++) {
+        const waveCycle = (t * 0.55 + w * 0.21) % 1;
+        const wy = snap(waterTop + waveCycle * (waterBot - waterTop));
+        const ww = 34 + (w % 4) * 18;
+        const wx = snap((((w * 92 - scrollX * 0.22 + Math.sin(t * 1.6 + w) * 14) % (canvasWidth + ww)) + (canvasWidth + ww)) % (canvasWidth + ww) - ww * 0.5);
+        const alpha = Math.sin(waveCycle * Math.PI) * 0.55;
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(wx, wy, ww, 2);
+        if (waveCycle > 0.65) {
+          ctx.fillRect(wx + 6, wy + 2, ww - 12, 2);
+        }
+      }
+
+      // Sun glints dancing on ocean water
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
+      for (let g = 0; g < 16; g++) {
+        if ((Math.floor(t * 8 + g * 3) % 3) !== 0) continue;
+        const gx = snap((sunX - 90 + ((g * 29) % 180) + Math.sin(t * 5 + g) * 8 + canvasWidth) % canvasWidth);
+        const gy = snap(waterTop + 4 + ((g * 17) % Math.max(12, waterBot - waterTop - 10)));
+        ctx.fillRect(gx, gy, 4, 2);
+      }
+
+      // 3) Pixel-art seagulls gliding & flapping across the tropical sky
+      ctx.fillStyle = '#451a03';
+      for (let b = 0; b < 5; b++) {
+        const bx = snap((((b * 210 + t * (22 + b * 4) - scrollX * 0.08) % (canvasWidth + 80)) + (canvasWidth + 80)) % (canvasWidth + 80) - 40);
+        const by = snap(36 + (b * 26) % Math.round(canvasHeight * 0.24) + Math.sin(t * 2.5 + b) * 6);
+        const flapUp = (Math.floor(t * 6 + b * 2) % 2 === 0);
+        ctx.fillRect(bx, by, 4, 2);
+        ctx.fillRect(bx - 4, flapUp ? by - 2 : by + 2, 4, 2);
+        ctx.fillRect(bx + 4, flapUp ? by - 2 : by + 2, 4, 2);
+      }
+
+      // 4) Breezy golden sea-spray & drifting palm petals
+      this.warzoneEmbers.forEach((e, idx) => {
+        if (idx % 2 !== 0) return;
+        const ex = snap((((e.xFrac * canvasWidth + t * 44 * e.sway - scrollX * 0.28) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(waterTop + ((e.yFrac * (groundY - waterTop) + Math.sin(t * 3 + idx) * 10) % Math.max(20, groundY - waterTop)));
+        ctx.fillStyle = (idx % 4 === 0) ? 'rgba(255, 255, 255, 0.65)' : 'rgba(253, 224, 71, 0.55)';
+        ctx.fillRect(ex, ey, 2, 2);
+      });
+      return;
+    }
+
+    // ==================== SECTOR 2: RUINED GREEN SCI-FI FUTURE ("FUTURO VERDE - DOOMSTADT") ====================
+    if (sectorKey === 'latveria') {
+      // 1) Pulsing emerald rift vortex in the sky + occasional toxic energy flash
+      const riftPulse = 0.8 + Math.sin(t * 2.6) * 0.2;
+      const riftX = canvasWidth * 0.64 - ((scrollX * 0.05) % 160);
+      const riftY = canvasHeight * 0.18;
+      const vGlow = ctx.createRadialGradient(riftX, riftY, 8, riftX, riftY, canvasHeight * 0.42 * riftPulse);
+      vGlow.addColorStop(0, 'rgba(34, 255, 102, 0.22)');
+      vGlow.addColorStop(0.55, 'rgba(16, 185, 129, 0.08)');
+      vGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = vGlow;
+      ctx.fillRect(0, 0, canvasWidth, groundY);
+
+      const flashCycle = (t * 0.55) % 3.6;
+      if (flashCycle < 0.09 || (flashCycle > 0.15 && flashCycle < 0.20)) {
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.11)';
+        ctx.fillRect(0, 0, canvasWidth, groundY);
+      }
+
+      // 2) Rising dark-emerald toxic smoke plumes from ruined sci-fi skyscrapers
+      const emitterOffsets = [0.18, 0.48, 0.82];
+      this.warzoneSmoke.forEach(s => {
+        const life = (t * 0.20 + s.phase) % 1;
+        const baseEx = emitterOffsets[s.slot] * canvasWidth - ((scrollX * 0.22) % (canvasWidth * 0.45));
+        const wrapX = ((baseEx % canvasWidth) + canvasWidth) % canvasWidth;
+        const sx = snap(wrapX + life * 48 + Math.sin(stepT * 2.2 + s.seed) * 7);
+        const sy = snap((groundY - 110) - life * (canvasHeight * 0.46));
+        const sz = snap(10 + life * 24);
+        const fade = life < 0.15 ? life / 0.15 : (1 - life) * 0.75;
+        if (fade <= 0.04) return;
+
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.fillStyle = life < 0.4 ? 'rgba(6, 28, 18, 0.52)' : 'rgba(16, 72, 44, 0.32)';
+        ctx.fillRect(sx - sz * 0.5, sy - sz * 0.35, sz, sz * 0.7);
+        ctx.restore();
+      });
+
+      // 3) Midground ruptured Doom plasma conduits & crackling neon-green electric arcs
+      if (includeParallaxProps) {
+        const propSpan = 440;
+        const midShift = ((scrollX * 0.40) % propSpan + propSpan) % propSpan;
+        const sparkStep = Math.floor(t * 14);
+
+        for (let k = -1; k <= Math.ceil(canvasWidth / propSpan) + 1; k++) {
+          const px = snap(k * propSpan - midShift + 160);
+          const py = groundY - 2;
+
+          // Broken glowing green energy pylon stub
+          ctx.fillStyle = 'rgba(34, 255, 102, 0.16)';
+          ctx.fillRect(px - 20, py - 4, 40, 6);
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(px - 8, py - 18, 16, 18);
+          ctx.fillStyle = '#22ff66';
+          ctx.fillRect(px - 4, py - 15, 8, 11);
+
+          // Dancing pixel plasma arc bursts
+          if ((sparkStep + k * 3) % 3 !== 0) {
+            const jx = ((sparkStep + k) % 3 - 1) * 5;
+            ctx.fillStyle = '#bbf7d0';
+            ctx.fillRect(px + jx - 2, py - 24, 4, 6);
+            ctx.fillStyle = '#22ff66';
+            ctx.fillRect(px - jx * 1.5, py - 30, 3, 5);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(px + jx * 2, py - 21, 2, 2);
+          }
+        }
+      }
+
+      // 4) Floating neon-green & cyber-gold energy spores/sparks
+      this.warzoneEmbers.forEach((e, idx) => {
+        const life = (t * e.speed + e.yFrac) % 1;
+        const ex = snap((((e.xFrac * canvasWidth + t * 30 * e.sway - scrollX * 0.28) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(groundY - life * (canvasHeight * 0.78));
+        ctx.fillStyle = (idx % 3 === 0) ? '#bbf7d0' : '#22ff66';
+        ctx.fillRect(ex, ey, e.size, e.size);
+      });
+      return;
+    }
+
+    // ==================== SECTOR 3: GRAND LIBRARY INTERIOR ("A GRANDE BIBLIOTECA") ====================
+    if (sectorKey === 'ruined_library') {
+      // 1) Breathing warm stained-glass cathedral sunbeams slanting across the library hall
+      const beamAlpha = 0.06 + Math.sin(t * 1.5) * 0.025;
+      for (let b = 0; b < 3; b++) {
+        const bx = (((b * 340 + 260 - scrollX * 0.22) % (canvasWidth + 240)) + (canvasWidth + 240)) % (canvasWidth + 240) - 120;
+        ctx.fillStyle = `rgba(253, 186, 116, ${beamAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(bx - 24, Math.round(canvasHeight * 0.16));
+        ctx.lineTo(bx + 26, Math.round(canvasHeight * 0.16));
+        ctx.lineTo(bx + 115, groundY);
+        ctx.lineTo(bx + 15, groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 2) Warm flickering chandelier & reading-candle halos
+      const flicker = 0.82 + Math.sin(t * 13) * 0.12 + Math.cos(t * 21) * 0.06;
+      for (let ch = 0; ch < 3; ch++) {
+        const cx = (((ch * 320 + 180 - scrollX * 0.22) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
+        const cy = Math.round(canvasHeight * 0.15);
+        const cGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 56 * flicker);
+        cGlow.addColorStop(0, 'rgba(254, 240, 138, 0.18)');
+        cGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = cGlow;
+        ctx.fillRect(cx - 60, cy - 60, 120, 120);
+      }
+
+      // 3) Tumbling pixel-art loose parchment pages drifting gently down between the bookshelves
+      for (let pg = 0; pg < 16; pg++) {
+        const px = snap((((pg * 79 + Math.sin(t * 1.8 + pg) * 26 + t * 18 - scrollX * 0.30) % (canvasWidth + 60)) + (canvasWidth + 60)) % (canvasWidth + 60) - 30);
+        const py = snap(36 + ((pg * 47 + t * (22 + (pg % 3) * 8)) % (groundY - 46)));
+        const flip = Math.floor(t * 5 + pg) % 2 === 0;
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(px, py, flip ? 6 : 4, flip ? 4 : 6);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(px + 1, py + 1, 2, 2);
+      }
+
+      // 4) Lazy golden library dust motes floating in the warm indoor air
+      this.warzoneEmbers.forEach((e, idx) => {
+        if (idx % 2 !== 0) return;
+        const ex = snap((((e.xFrac * canvasWidth + Math.sin(t * 1.2 + idx) * 18 - scrollX * 0.25) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(40 + ((e.yFrac * (groundY - 60) - t * 10) % (groundY - 60) + (groundY - 60)) % (groundY - 60));
+        ctx.fillStyle = (idx % 4 === 0) ? 'rgba(254, 240, 138, 0.7)' : 'rgba(251, 191, 36, 0.45)';
+        ctx.fillRect(ex, ey, 2, 2);
+      });
+      return;
+    }
+
+    // ==================== MAP 1 PREVIEW MONITOR ("FRONT NEON KAIJU WARZONE") ====================
+    const emitterOffsets = [0.24, 0.58];
+    this.warzoneSmoke.forEach((s, idx) => {
+      if (idx % 2 !== 0) return;
+      const life = (t * 0.22 + s.phase) % 1;
+      const baseEx = emitterOffsets[s.slot % 2] * canvasWidth - ((scrollX * 0.22) % (canvasWidth * 0.45));
+      const wrapX = ((baseEx % canvasWidth) + canvasWidth) % canvasWidth;
+      const sx = snap(wrapX + life * 52);
+      const sy = snap((groundY - 110) - life * (canvasHeight * 0.45));
+      const sz = snap(10 + life * 22);
+      ctx.save();
+      ctx.globalAlpha *= (1 - life) * 0.65;
+      ctx.fillStyle = 'rgba(22, 16, 18, 0.5)';
+      ctx.fillRect(sx - sz * 0.5, sy - sz * 0.35, sz, sz * 0.7);
+      ctx.restore();
+    });
+    for (let s = 0; s < 2; s++) {
+      const ang = Math.sin(t * (0.9 + s * 0.4) + s * 2.1) * 0.34;
+      const bx = canvasWidth * (0.32 + s * 0.42);
+      ctx.save();
+      ctx.translate(bx, groundY - 40);
+      ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(-42, -canvasHeight);
+      ctx.lineTo(42, -canvasHeight);
+      ctx.lineTo(6, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawMapPreviewCanvas(ctx, mapId, canvasWidth, canvasHeight, t) {
+    ctx.save();
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+    ctx.imageSmoothingEnabled = false;
+
+    if (mapId === 2) {
+      // Smoothly cycle & crossfade across Map 2's 3 Metal Slug pixel-art sectors like an arcade attract video!
+      const sectors = ['symbiote_city', 'latveria', 'ruined_library'];
+      const segDur = 4.5;
+      const fadeDur = 0.9;
+      const cycle = (t % (segDur * sectors.length));
+      const idx = Math.floor(cycle / segDur);
+      const localT = cycle - idx * segDur;
+      const curKey = sectors[idx];
+      const nextKey = sectors[(idx + 1) % sectors.length];
+      const panX = t * 55;
+
+      this.drawSectorLivingBackdrop(ctx, curKey, panX, canvasWidth, canvasHeight, 1, t);
+      if (localT > segDur - fadeDur) {
+        const blend = (localT - (segDur - fadeDur)) / fadeDur;
+        this.drawSectorLivingBackdrop(ctx, nextKey, panX, canvasWidth, canvasHeight, blend, t);
+      }
+    } else {
+      const panX = t * 48;
+      this.drawSectorLivingBackdrop(ctx, 'map1_preview', panX, canvasWidth, canvasHeight, 1, t);
+    }
+
+    // Subtle classic CRT scanline pass over the preview monitor
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    for (let y = 0; y < canvasHeight; y += 3) {
+      ctx.fillRect(0, y, canvasWidth, 1);
+    }
+    ctx.restore();
+  }
+
   drawMap2ParallaxBackground(ctx, camera, canvasWidth, canvasHeight) {
     ctx.save();
     const camX = camera.x;
-    const groundY = canvasHeight - 80;
-    const horizonY = canvasHeight - 198;
-    const vpX = canvasWidth * 0.5;
 
-    let region = 'symbiote_city';
-    if (camX > 4600) region = 'ruined_library';
-    else if (camX > 2200) region = 'latveria';
-
-    const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 25);
-    if (region === 'symbiote_city') {
-      sky.addColorStop(0, '#04020a');
-      sky.addColorStop(0.45, '#15082b');
-      sky.addColorStop(0.82, '#3b0764');
-      sky.addColorStop(1, '#a855f7');
-    } else if (region === 'latveria') {
-      sky.addColorStop(0, '#010805');
-      sky.addColorStop(0.45, '#052418');
-      sky.addColorStop(0.82, '#065f46');
-      sky.addColorStop(1, '#22ff66');
+    // Smooth cross-dissolve across the 3 Map 2 sectors (0..2400 Oscorp, 2400..4800 Latveria, 4800..7200 Ruined Library)
+    if (camX < 2160) {
+      this.drawSectorLivingBackdrop(ctx, 'symbiote_city', camX, canvasWidth, canvasHeight, 1);
+    } else if (camX < 2520) {
+      const blend = (camX - 2160) / 360;
+      this.drawSectorLivingBackdrop(ctx, 'symbiote_city', camX, canvasWidth, canvasHeight, 1);
+      this.drawSectorLivingBackdrop(ctx, 'latveria', camX - 2400, canvasWidth, canvasHeight, blend);
+    } else if (camX < 4560) {
+      this.drawSectorLivingBackdrop(ctx, 'latveria', camX - 2400, canvasWidth, canvasHeight, 1);
+    } else if (camX < 4920) {
+      const blend = (camX - 4560) / 360;
+      this.drawSectorLivingBackdrop(ctx, 'latveria', camX - 2400, canvasWidth, canvasHeight, 1);
+      this.drawSectorLivingBackdrop(ctx, 'ruined_library', camX - 4800, canvasWidth, canvasHeight, blend);
     } else {
-      sky.addColorStop(0, '#090308');
-      sky.addColorStop(0.42, '#280918');
-      sky.addColorStop(0.8, '#701a32');
-      sky.addColorStop(1, '#fb7185');
-    }
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-    const m2Floors = {
-      symbiote_city:  { far: '#0f0524', mid: '#1a0b38', near: '#11091f', linePrimary: 'rgba(168, 85, 247, 0.40)', lineSecondary: 'rgba(56, 189, 248, 0.42)', glow: '#c084fc' },
-      latveria:       { far: '#02170f', mid: '#062c1e', near: '#091f17', linePrimary: 'rgba(16, 185, 129, 0.38)', lineSecondary: 'rgba(234, 179, 8, 0.35)', glow: '#22ff66' },
-      ruined_library: { far: '#1c0711', mid: '#300e1d', near: '#1f0a12', linePrimary: 'rgba(251, 113, 133, 0.36)', lineSecondary: 'rgba(253, 224, 71, 0.42)', glow: '#fb7185' }
-    };
-    this.draw3DPerspectiveFloor(ctx, camX, canvasWidth, groundY, horizonY, vpX, m2Floors[region]);
-
-    const midP = camX * 0.42;
-    const wrapSpan = canvasWidth + 360;
-    const midBaseY = groundY - 28;
-
-    if (region === 'symbiote_city') {
-      const moonX = canvasWidth * 0.72 - (camX % 1800) * 0.04;
-      const mg = ctx.createRadialGradient(moonX, 88, 10, moonX, 88, 88);
-      mg.addColorStop(0, '#fae8ff');
-      mg.addColorStop(0.38, '#a855f7');
-      mg.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(moonX, 88, 88, 0, Math.PI * 2);
-      ctx.fill();
-      this.draw3DHoloGyro(ctx, moonX, 88, 56, 'rgba(56, 189, 248, 0.5)', 'rgba(192, 132, 252, 0.55)');
-
-      for (let i = 0; i < 8; i++) {
-        const rawX = i * 180 - midP;
-        const bx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
-        const bh = 165 + ((i * 61) % 95);
-        this.draw3DBox(ctx, bx, midBaseY - bh, 88, bh, 0.21, vpX, horizonY - 12, {
-          front: '#0e0720',
-          sideLeft: '#070312',
-          sideRight: '#241046',
-          top: '#3b0764',
-          edge: i % 2 === 0 ? 'rgba(56, 189, 248, 0.5)' : 'rgba(192, 132, 252, 0.5)',
-          windowColor: i % 2 === 0 ? '#38bdf8' : '#c084fc'
-        });
-        for (let r = 18; r < bh - 24; r += 22) {
-          for (let c = 12; c < 76; c += 18) {
-            if (((i + r + c) % 3) !== 0) {
-              ctx.fillStyle = (c % 36 === 12) ? '#38bdf8' : '#a855f7';
-              ctx.fillRect(bx + c, midBaseY - bh + r, 9, 11);
-            }
-          }
-        }
-        ctx.save();
-        ctx.fillStyle = i % 2 === 0 ? '#22ff88' : '#e879f9';
-        ctx.shadowColor = ctx.fillStyle;
-        ctx.shadowBlur = 10;
-        ctx.font = 'bold 8px "Press Start 2P", monospace';
-        ctx.fillText(i % 2 === 0 ? 'OSCORP' : 'SYMBIOTE', bx + 8, midBaseY - bh - 8);
-        ctx.restore();
-      }
-
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.36)';
-      ctx.lineWidth = 1.4;
-      for (let r = 0; r < 50; r++) {
-        const rx = ((r * 37 + this.time * 260) % (canvasWidth + 100)) - 50;
-        const ry = ((r * 53 + this.time * 540) % (canvasHeight + 60)) - 30;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 8, ry + 18);
-        ctx.stroke();
-      }
-
-    } else if (region === 'latveria') {
-      const castleX = 480 - (camX - 2400) * 0.10;
-      this.draw3DHoloGyro(ctx, castleX, 108, 68, 'rgba(34, 255, 102, 0.55)', 'rgba(250, 204, 21, 0.45)');
-
-      this.draw3DBox(ctx, castleX - 135, horizonY - 165, 270, 185, 0.22, vpX, horizonY - 30, {
-        front: '#041e15',
-        sideLeft: '#02120c',
-        sideRight: '#0b3b29',
-        top: '#10b981',
-        edge: 'rgba(34, 255, 102, 0.45)',
-        windowColor: '#22ff66'
-      });
-      [-105, 0, 105].forEach((ox, idx) => {
-        const th = idx === 1 ? 235 : 195;
-        this.draw3DBox(ctx, castleX + ox - 26, horizonY - th, 52, th, 0.18, vpX, horizonY - 30, {
-          front: '#06291d',
-          sideLeft: '#031710',
-          sideRight: '#0f4c35',
-          top: '#22ff66',
-          edge: 'rgba(34, 255, 102, 0.5)'
-        });
-        ctx.fillStyle = '#031710';
-        ctx.beginPath();
-        ctx.moveTo(castleX + ox - 32, horizonY - th);
-        ctx.lineTo(castleX + ox, horizonY - th - 58);
-        ctx.lineTo(castleX + ox + 32, horizonY - th);
-        ctx.closePath();
-        ctx.fill();
-      });
-
-      for (let i = 0; i < 7; i++) {
-        const rawX = i * 195 - midP;
-        const tx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
-        const th = 160 + ((i * 43) % 65);
-        this.draw3DBox(ctx, tx, midBaseY - th, 84, th, 0.20, vpX, horizonY, {
-          front: '#072419',
-          sideLeft: '#03140e',
-          sideRight: '#0d3d2b',
-          top: '#10b981',
-          edge: 'rgba(16, 185, 129, 0.45)',
-          windowColor: '#22ff66'
-        });
-        const wave = Math.sin(this.time * 4.5 + i) * 6;
-        ctx.fillStyle = '#059669';
-        ctx.beginPath();
-        ctx.moveTo(tx + 28, midBaseY - th + 24);
-        ctx.lineTo(tx + 56, midBaseY - th + 24);
-        ctx.lineTo(tx + 56 + wave, midBaseY - th + 88);
-        ctx.lineTo(tx + 42 + wave * 0.6, midBaseY - th + 72);
-        ctx.lineTo(tx + 28 + wave, midBaseY - th + 88);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(tx + 38, midBaseY - th + 36, 8, 8);
-      }
-
-      this.ambientParticles.forEach(p => {
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
-        ctx.shadowColor = '#22ff66';
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 0.9, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.shadowBlur = 0;
-
-    } else {
-      this.draw3DHoloGyro(ctx, canvasWidth * 0.60, 125, 64, 'rgba(244, 63, 94, 0.6)', 'rgba(253, 224, 71, 0.55)');
-
-      for (let i = 0; i < 8; i++) {
-        const rawX = i * 185 - midP;
-        const bx = ((rawX % wrapSpan) + wrapSpan) % wrapSpan - 180;
-        const bh = 185 + ((i * 51) % 75);
-        this.draw3DBox(ctx, bx, midBaseY - bh, 94, bh, 0.22, vpX, horizonY - 12, {
-          front: '#240d15',
-          sideLeft: '#14060b',
-          sideRight: '#471827',
-          top: '#ca8a04',
-          edge: 'rgba(250, 204, 21, 0.42)',
-          windowColor: '#fde047'
-        });
-        for (let sy = 22; sy < bh - 18; sy += 32) {
-          ctx.fillStyle = '#4c1d29';
-          ctx.fillRect(bx + 6, midBaseY - bh + sy, 82, 5);
-          for (let bk = 8; bk < 82; bk += 12) {
-            if (((i + sy + bk) % 4) !== 0) {
-              ctx.fillStyle = (bk % 24 === 8) ? '#e11d48' : ((bk % 36 === 20) ? '#eab308' : '#6366f1');
-              ctx.fillRect(bx + bk, midBaseY - bh + sy - 17, 8, 17);
-            }
-          }
-        }
-      }
-
-      const glyphs = ['A', 'B', 'C', 'Я', '?', '✗', 'E', 'O'];
-      this.ambientParticles.forEach((p, idx) => {
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(Math.sin(this.time * 3 + idx) * 0.7);
-        ctx.font = 'bold 11px "Press Start 2P", monospace';
-        ctx.fillStyle = idx % 2 === 0 ? '#fde047' : '#fb7185';
-        ctx.shadowColor = ctx.fillStyle;
-        ctx.shadowBlur = 8;
-        ctx.fillText(glyphs[idx % glyphs.length], 0, 0);
-        ctx.restore();
-      });
+      this.drawSectorLivingBackdrop(ctx, 'ruined_library', camX - 4800, canvasWidth, canvasHeight, 1);
     }
 
     ctx.restore();
@@ -1290,36 +1519,39 @@ class GameRenderer {
 
     map.platforms.forEach(plat => {
       const biome = plat.biome || 'tokyo';
+      const isMap2Biome = biome === 'symbiote_city' || biome === 'latveria' || biome === 'ruined_library';
+
+      // Cull offscreen platforms for extra FPS
+      if (plat.x + plat.width < camera.x - 80 || plat.x > camera.x + 1040) return;
 
       if (plat.isGround) {
-        const deckDepth = 14;
-        const deckPalettes = {
-          tokyo:          ['#1e293b', '#334155', '#00d9ff'],
-          brazil:         ['#1b4332', '#2d6a4f', '#52b788'],
-          europe:         ['#334155', '#475569', '#38bdf8'],
-          egypt:          ['#b47b44', '#d4a373', '#fde047'],
-          newyork:        ['#27272a', '#3f3f46', '#ff4400'],
-          symbiote_city:  ['#1e1b4b', '#2e1065', '#c084fc'],
-          latveria:       ['#064e3b', '#065f46', '#22ff66'],
-          ruined_library: ['#3b1522', '#4c1d2e', '#fde047']
-        };
-        const dp = deckPalettes[biome] || deckPalettes.tokyo;
-        const deckGrad = ctx.createLinearGradient(0, plat.y - deckDepth, 0, plat.y);
-        deckGrad.addColorStop(0, dp[0]);
-        deckGrad.addColorStop(1, dp[1]);
-        ctx.fillStyle = deckGrad;
-        ctx.fillRect(plat.x, plat.y - deckDepth, plat.width, deckDepth);
+        if (!isMap2Biome) {
+          const deckDepth = 14;
+          const deckPalettes = {
+            tokyo:   ['#1e293b', '#334155', '#00d9ff'],
+            brazil:  ['#1b4332', '#2d6a4f', '#52b788'],
+            europe:  ['#334155', '#475569', '#38bdf8'],
+            egypt:   ['#b47b44', '#d4a373', '#fde047'],
+            newyork: ['#27272a', '#3f3f46', '#ff4400']
+          };
+          const dp = deckPalettes[biome] || deckPalettes.tokyo;
+          const deckGrad = ctx.createLinearGradient(0, plat.y - deckDepth, 0, plat.y);
+          deckGrad.addColorStop(0, dp[0]);
+          deckGrad.addColorStop(1, dp[1]);
+          ctx.fillStyle = deckGrad;
+          ctx.fillRect(plat.x, plat.y - deckDepth, plat.width, deckDepth);
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-        ctx.lineWidth = 1.2;
-        for (let jx = plat.x; jx < plat.x + plat.width; jx += 72) {
-          const backJx = jx + (vpWorldX - jx) * 0.04;
-          ctx.beginPath();
-          ctx.moveTo(backJx, plat.y - deckDepth);
-          ctx.lineTo(jx, plat.y);
-          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.lineWidth = 1.2;
+          for (let jx = plat.x; jx < plat.x + plat.width; jx += 72) {
+            const backJx = jx + (vpWorldX - jx) * 0.04;
+            ctx.beginPath();
+            ctx.moveTo(backJx, plat.y - deckDepth);
+            ctx.lineTo(jx, plat.y);
+            ctx.stroke();
+          }
         }
-      } else {
+      } else if (!isMap2Biome) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.fillRect(plat.x + 6, plat.y + 8, plat.width, plat.height);
         this.draw3DBox(ctx, plat.x, plat.y, plat.width, plat.height, 0.055, vpWorldX, vpWorldY, {
@@ -1333,45 +1565,45 @@ class GameRenderer {
       }
 
       if (plat.isGround) {
-        if (biome === 'symbiote_city') {
-          const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
-          gGrad.addColorStop(0, '#1e1633');
-          gGrad.addColorStop(0.25, '#120c21');
-          gGrad.addColorStop(1, '#07050d');
-          ctx.fillStyle = gGrad;
-          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#a855f7';
-          ctx.fillRect(plat.x, plat.y, plat.width, 3);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-          for (let x = plat.x; x < plat.x + plat.width; x += 130) {
-            ctx.fillRect(x + 20, plat.y + 8, 52, 4);
+        if (isMap2Biome) {
+          // True 1:1 foreground Metal Slug pixel-art cobblestone roadbed sliced from the sector artwork
+          const roadStrip = this._getSeamlessRoadCanvas(biome);
+          const visStart = Math.max(plat.x, Math.floor(camera.x - 40));
+          const visEnd = Math.min(plat.x + plat.width, Math.ceil(camera.x + 1000));
+
+          if (roadStrip) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(visStart, plat.y - 2, visEnd - visStart, plat.height + 4);
+            ctx.clip();
+            ctx.imageSmoothingEnabled = false;
+            const rw = roadStrip.width;
+            const firstTile = Math.floor(visStart / rw) * rw;
+            for (let tx = firstTile; tx < visEnd; tx += rw) {
+              ctx.drawImage(roadStrip, tx, plat.y - 2, rw, plat.height + 2);
+            }
+            ctx.restore();
+          } else {
+            ctx.fillStyle = '#29221e';
+            ctx.fillRect(visStart, plat.y, visEnd - visStart, plat.height);
           }
-        } else if (biome === 'latveria') {
-          const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
-          gGrad.addColorStop(0, '#133326');
-          gGrad.addColorStop(0.25, '#0b1f17');
-          gGrad.addColorStop(1, '#040d09');
-          ctx.fillStyle = gGrad;
-          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#10b981';
-          ctx.fillRect(plat.x, plat.y, plat.width, 3);
-          ctx.strokeStyle = '#064e3b';
-          ctx.lineWidth = 2;
-          for (let x = plat.x; x < plat.x + plat.width; x += 48) {
-            ctx.strokeRect(x, plat.y + 3, 48, 22);
-          }
-        } else if (biome === 'ruined_library') {
-          const gGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
-          gGrad.addColorStop(0, '#3b1d26');
-          gGrad.addColorStop(0.25, '#241016');
-          gGrad.addColorStop(1, '#0f0609');
-          ctx.fillStyle = gGrad;
-          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#eab308';
-          ctx.fillRect(plat.x, plat.y, plat.width, 3);
-          ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
-          for (let x = plat.x; x < plat.x + plat.width; x += 110) {
-            ctx.fillRect(x + 15, plat.y + 12, 40, 4);
+
+          // Theme-matched ground edge trim (Golden Beach Sand / Green Doom Circuit / Mahogany Library Trim)
+          if (biome === 'symbiote_city') {
+            ctx.fillStyle = 'rgba(180, 115, 40, 0.35)';
+            ctx.fillRect(visStart, plat.y - 2, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(254, 243, 199, 0.55)';
+            ctx.fillRect(visStart, plat.y, visEnd - visStart, 2);
+          } else if (biome === 'latveria') {
+            ctx.fillStyle = '#09140e';
+            ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(34, 255, 102, 0.65)';
+            ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
+          } else {
+            ctx.fillStyle = '#1c100b';
+            ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(217, 119, 6, 0.55)';
+            ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
           }
         } else if (biome === 'tokyo') {
 
@@ -1518,32 +1750,77 @@ class GameRenderer {
       } else {
 
         if (biome === 'symbiote_city') {
-          ctx.fillStyle = '#1f1738';
+          // Tropical bamboo & weathered driftwood beach boardwalk platform
+          ctx.fillStyle = 'rgba(120, 75, 25, 0.35)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
+          ctx.fillStyle = '#b45309';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = plat.moving ? '#38bdf8' : '#a855f7';
+          ctx.fillStyle = '#fcd34d';
           ctx.fillRect(plat.x, plat.y, plat.width, 4);
+          // Rope lashings & bamboo joints
+          for (let rx = plat.x + 14; rx < plat.x + plat.width - 10; rx += 26) {
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(rx, plat.y, 3, plat.height);
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(rx - 1, plat.y + 4, 5, 3);
+          }
           if (plat.moving) {
-            const glow = 0.55 + Math.sin(this.time * 10) * 0.35;
-            ctx.fillStyle = `rgba(56, 189, 248, ${glow})`;
-            ctx.fillRect(plat.x + 12, plat.y + plat.height, 20, 5);
-            ctx.fillRect(plat.x + plat.width - 32, plat.y + plat.height, 20, 5);
+            const sprayW = 10 + (Math.floor(this.time * 12) % 3) * 3;
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(plat.x + 12, plat.y + plat.height + 2, sprayW, 4);
+            ctx.fillRect(plat.x + plat.width - 12 - sprayW, plat.y + plat.height + 2, sprayW, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(plat.x + 14, plat.y + plat.height + 2, 6, 2);
           }
         } else if (biome === 'latveria') {
-          ctx.fillStyle = '#0f2920';
+          // Ruined Green Sci-Fi Doom cyber-alloy hover platform
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#09140e';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
+          ctx.fillStyle = '#1e293b';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = plat.moving ? '#22ff66' : '#10b981';
+          ctx.fillStyle = '#22ff66';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = '#065f46';
+          for (let sx = plat.x + 16; sx < plat.x + plat.width - 12; sx += 24) {
+            ctx.fillRect(sx, plat.y + 6, 12, 4);
+          }
+          if (plat.moving) {
+            const pulseH = 6 + (Math.floor(this.time * 14) % 3) * 3;
+            ctx.fillStyle = '#10b981';
+            ctx.fillRect(plat.x + 14, plat.y + plat.height + 2, 14, pulseH);
+            ctx.fillRect(plat.x + plat.width - 28, plat.y + plat.height + 2, 14, pulseH);
+            ctx.fillStyle = '#bbf7d0';
+            ctx.fillRect(plat.x + 18, plat.y + plat.height + 2, 6, 4);
+            ctx.fillRect(plat.x + plat.width - 24, plat.y + plat.height + 2, 6, 4);
+          }
+        } else if (biome === 'ruined_library') {
+          // Polished mahogany & brass library gallery shelf platform
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#1c100b';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
+          ctx.fillStyle = '#5c2d16';
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = '#92400e';
           ctx.fillRect(plat.x, plat.y, plat.width, 4);
           ctx.fillStyle = '#eab308';
-          ctx.fillRect(plat.x + 6, plat.y + 7, 10, 4);
-          ctx.fillRect(plat.x + plat.width - 16, plat.y + 7, 10, 4);
-        } else if (biome === 'ruined_library') {
-          // Floating enchanted giant book / library desk!
-          ctx.fillStyle = '#4c1d24';
-          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#fef3c7';
-          ctx.fillRect(plat.x + 4, plat.y + 3, plat.width - 8, plat.height - 8);
-          ctx.fillStyle = plat.moving ? '#fde047' : '#f43f5e';
-          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillRect(plat.x + 2, plat.y + 2, 5, plat.height - 4);
+          ctx.fillRect(plat.x + plat.width - 7, plat.y + 2, 5, plat.height - 4);
+          // Mini colorful pixel book spines tucked into the shelf face
+          for (let bx = plat.x + 12; bx < plat.x + plat.width - 14; bx += 8) {
+            ctx.fillStyle = (bx % 24 === 0) ? '#991b1b' : ((bx % 16 === 0) ? '#1e40af' : '#166534');
+            ctx.fillRect(bx, plat.y + 6, 6, plat.height - 8);
+          }
+          if (plat.moving) {
+            const glowH = 4 + (Math.floor(this.time * 12) % 3) * 2;
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(plat.x + 16, plat.y + plat.height + 2, 12, glowH);
+            ctx.fillRect(plat.x + plat.width - 28, plat.y + plat.height + 2, 12, glowH);
+          }
         } else if (biome === 'tokyo') {
 
           ctx.fillStyle = '#8a1c1c';
@@ -1622,7 +1899,10 @@ class GameRenderer {
             brazil: ['#31572c', '#76a743', '#18351a'],
             europe: ['#475569', '#94a3b8', '#1e293b'],
             egypt: ['#8f5c38', '#f6bd60', '#4a2f16'],
-            newyork: ['#4b5563', '#9ca3af', '#1f2937']
+            newyork: ['#4b5563', '#9ca3af', '#1f2937'],
+            symbiote_city: ['#451a03', '#9a3412', '#1c1917'],
+            latveria: ['#14532d', '#3f6212', '#141815'],
+            ruined_library: ['#4c1d24', '#92400e', '#1c100d']
           }[objectBiome] || ['#4b5563', '#9ca3af', '#1f2937'];
           const bGrad = ctx.createLinearGradient(0, 0, obj.width, 0);
           bGrad.addColorStop(0, barrelColors[0]);
@@ -1630,22 +1910,28 @@ class GameRenderer {
           bGrad.addColorStop(1, barrelColors[2]);
           ctx.fillStyle = bGrad;
           ctx.fillRect(0, 0, obj.width, obj.height);
-          ctx.fillStyle = '#222';
+          ctx.strokeStyle = '#14110f';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0, 0, obj.width, obj.height);
+          ctx.fillStyle = '#1c1917';
           ctx.fillRect(0, 6, obj.width, 4);
           ctx.fillRect(0, obj.height - 10, obj.width, 4);
-          ctx.fillStyle = '#ffcc00';
-          ctx.beginPath();
-          ctx.arc(obj.width / 2, obj.height / 2, 6, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(obj.width / 2 - 4, obj.height / 2 - 4, 8, 8);
         } else {
           const crateColors = {
-            tokyo: '#1e3a5f', brazil: '#61482b', europe: '#4a5568', egypt: '#a66a3f', newyork: '#3f4650'
+            tokyo: '#1e3a5f', brazil: '#61482b', europe: '#4a5568', egypt: '#a66a3f', newyork: '#3f4650',
+            symbiote_city: '#573b26', latveria: '#4a3b2c', ruined_library: '#6b3e26'
           };
           ctx.fillStyle = crateColors[objectBiome] || crateColors.newyork;
           ctx.fillRect(0, 0, obj.width, obj.height);
-          ctx.strokeStyle = objectBiome === 'egypt' ? '#ffdf7a' : '#3d2b17';
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = objectBiome === 'egypt' ? '#ffdf7a' : '#1c130d';
+          ctx.lineWidth = 2.5;
           ctx.strokeRect(0, 0, obj.width, obj.height);
+          ctx.beginPath();
+          ctx.moveTo(2, 2);
+          ctx.lineTo(obj.width - 2, obj.height - 2);
+          ctx.stroke();
         }
         ctx.restore();
       });
@@ -1694,15 +1980,20 @@ class GameRenderer {
       ctx.ellipse(0, -1, 20, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Yasuo wind aura when Claudio has 2 stacks ready for Tornado!
+      // Yasuo wind aura when Claudio has 2 stacks ready for Tornado (zero-shadowBlur fast path)
       if (charId === 'claudio' && (p.swordStacks || 0) >= 2) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 14;
-        ctx.lineWidth = 2.5;
+        const auraRx = 26 + Math.sin(this.time * 16) * 4;
+        const auraTilt = Math.sin(this.time * 10) * 0.25;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.ellipse(0, -30, 26 + Math.sin(this.time * 16) * 4, 10, Math.sin(this.time * 10) * 0.25, 0, Math.PI * 2);
+        ctx.ellipse(0, -30, auraRx, 10, auraTilt, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, -30, auraRx, 10, auraTilt, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -1832,15 +2123,16 @@ class GameRenderer {
         }
       }
 
-      // 1P / 2P tag
+      // 1P / 2P tag (zero-shadowBlur crisp pixel outline)
       if (p.playerIndex !== undefined) {
-        ctx.fillStyle = p.playerIndex === 0 ? '#00d9ff' : '#ffaa00';
+        const tagTxt = p.playerIndex === 0 ? '1P' : '2P';
         ctx.font = 'bold 7px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
-        ctx.shadowColor = '#000';
-        ctx.shadowBlur = 4;
-        ctx.fillText(p.playerIndex === 0 ? '1P' : '2P', 0, -84);
-        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.strokeText(tagTxt, 0, -84);
+        ctx.fillStyle = p.playerIndex === 0 ? '#00d9ff' : '#ffaa00';
+        ctx.fillText(tagTxt, 0, -84);
       }
       ctx.restore();
       return;
@@ -2411,6 +2703,193 @@ class GameRenderer {
     ctx.restore();
   }
 
+
+  _getSpectralClaudioSprite(frameKey) {
+    if (!this._spectralClaudioCache) this._spectralClaudioCache = {};
+    if (this._spectralClaudioCache[frameKey]) return this._spectralClaudioCache[frameKey];
+
+    const s = this.claudioSprites;
+    const src = s && s[frameKey];
+    if (!src || !src.complete || !src.naturalWidth) return null;
+
+    const off = document.createElement('canvas');
+    off.width = src.naturalWidth;
+    off.height = src.naturalHeight;
+    const octx = off.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+
+    // Base sprite + Yone/Zed ethereal cyan-crimson spirit infusion (cached once, zero runtime cost!)
+    octx.drawImage(src, 0, 0);
+    octx.globalCompositeOperation = 'source-atop';
+    const grad = octx.createLinearGradient(0, 0, off.width, off.height);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.68)');
+    grad.addColorStop(0.65, 'rgba(14, 165, 233, 0.62)');
+    grad.addColorStop(1, 'rgba(244, 63, 94, 0.62)');
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, off.width, off.height);
+    octx.globalCompositeOperation = 'source-over';
+
+    this._spectralClaudioCache[frameKey] = off;
+    return off;
+  }
+
+  drawWindClone(ctx, camera, wc, owner) {
+    if (!wc || wc.isDead) return;
+
+    const cx = wc.x - camera.x + wc.width / 2;
+    const cy = wc.y - camera.y + wc.height;
+
+    // 1) Ethereal Soul Tether (Yone E spirit cord) linking Claudio to his Wind Twin
+    if (owner && !owner.isDead && !owner.inSlug) {
+      const ox = owner.x - camera.x + owner.width / 2;
+      const oy = owner.y - camera.y + owner.height * 0.52;
+      const tx = cx;
+      const ty = cy - 26;
+      const midX = (ox + tx) * 0.5;
+      const midY = (oy + ty) * 0.5 - 16 + Math.sin(this.time * 8) * 5;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.quadraticCurveTo(midX, midY, tx, ty);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([8, 8]);
+      ctx.lineDashOffset = -this.time * 75;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.quadraticCurveTo(midX, midY, tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    const claudioAnchors = {
+      idle:    { ax: 0.24, baseH: 140 },
+      run1:    { ax: 0.57, baseH: 140 },
+      run2:    { ax: 0.57, baseH: 140 },
+      jump:    { ax: 0.47, baseH: 140 },
+      slash1:  { ax: 0.20, baseH: 140 },
+      slash2:  { ax: 0.29, baseH: 140 },
+      tornado: { ax: 0.50, baseH: 140 }
+    };
+
+    const isRunning = Math.abs(wc.vx) > 0.2 && wc.onGround;
+    let frameKey = 'idle';
+    if (wc.isSpinning) frameKey = 'tornado';
+    else if (wc.isAttacking) frameKey = (wc.swordComboStep % 2 === 0) ? 'slash1' : 'slash2';
+    else if (!wc.onGround) frameKey = 'jump';
+    else if (isRunning) frameKey = (Math.floor(this.time * 12) % 2 === 0) ? 'run1' : 'run2';
+
+    const specImg = this._getSpectralClaudioSprite(frameKey);
+    const anc = claudioAnchors[frameKey] || { ax: 0.45, baseH: 140 };
+    const pxScale = 70 / anc.baseH;
+
+    // 2) Spectral dash afterimages
+    if (specImg && wc.afterimages && wc.afterimages.length > 0) {
+      const dw = specImg.width * pxScale;
+      const dh = specImg.height * pxScale;
+      wc.afterimages.forEach(ghost => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (ghost.life / 0.18) * 0.34);
+        ctx.translate(ghost.x - camera.x + wc.width / 2, ghost.y - camera.y + wc.height);
+        ctx.scale(ghost.facing || 1, 1);
+        ctx.drawImage(specImg, -dw * anc.ax, -dh + 2, dw, dh);
+        ctx.restore();
+      });
+    }
+
+    // 3) Main Spectral Twin body + swirling spirit ring
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Swirling cyan/crimson spirit vortex at feet
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 22 + Math.sin(this.time * 14) * 3, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const hoverBob = Math.sin(this.time * 9) * -2.5;
+    let scaleX = wc.facing || 1;
+    if (wc.isSpinning) scaleX = (Math.cos(wc.spinAngle) >= 0 ? 1 : -1);
+
+    ctx.save();
+    ctx.globalAlpha = 0.84 + Math.sin(this.time * 16) * 0.10;
+    ctx.scale(scaleX, 1);
+
+    if (specImg) {
+      const dw = specImg.width * pxScale;
+      const dh = specImg.height * pxScale;
+      ctx.drawImage(specImg, -dw * anc.ax, -dh + 2 + hoverBob, dw, dh);
+    } else {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+      ctx.fillRect(-12, -52 + hoverBob, 24, 50);
+    }
+
+    // Dual-blade Yone crimson + wind-cyan slash arc when attacking!
+    if (wc.isAttacking || wc.isSpinning) {
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(26, -34, 66, -0.95, 0.92);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(30, -34, 70, -0.82, 0.80);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Remaining Spirit duration bar & crisp tag
+    const pct = Math.max(0, wc.life / wc.maxLife);
+    ctx.fillStyle = 'rgba(9, 12, 18, 0.75)';
+    ctx.fillRect(-18, -80, 36, 3.5);
+    ctx.fillStyle = pct < 0.25 ? '#f43f5e' : '#38bdf8';
+    ctx.fillRect(-18, -80, 36 * pct, 3.5);
+
+    ctx.font = 'bold 6px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2.5;
+    ctx.strokeText('GÊMEO', 0, -85);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText('GÊMEO', 0, -85);
+
+    ctx.restore();
+  }
+
+  drawSpiritSlashFlashes(ctx, camera, flashes) {
+    if (!flashes || flashes.length === 0) return;
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
+    flashes.forEach(f => {
+      const a = Math.max(0, f.life / f.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 10 * a;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x2, f.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3.5 * a;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x2, f.y2);
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
 
   drawStudent(ctx, camera, s) {
     if (!s || s.isDead) return;
@@ -4746,18 +5225,26 @@ class GameRenderer {
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      if (p.type === 'tornado') {
-        // Spinning multi-layered Yasuo whirlwind funnel!
+      if (p.type === 'tornado' || p.type === 'spectral_tornado') {
+        // Spinning multi-layered Yasuo / Yone Spirit whirlwind funnel (zero-shadowBlur fast path)
+        const isSpec = p.type === 'spectral_tornado';
         ctx.save();
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 18;
         for (let i = 0; i < 6; i++) {
           const yOff = -44 + i * 16;
           const radX = 12 + (5 - i) * 5 + Math.sin(this.time * 24 + i) * 4;
-          ctx.strokeStyle = i % 2 === 0 ? '#e0f2fe' : '#38bdf8';
-          ctx.lineWidth = 4 - i * 0.35;
+          const xWobble = Math.sin(this.time * 18 + i) * 5;
+          ctx.strokeStyle = isSpec ? 'rgba(244, 63, 94, 0.34)' : 'rgba(56, 189, 248, 0.28)';
+          ctx.lineWidth = (4 - i * 0.35) + 4.5;
           ctx.beginPath();
-          ctx.ellipse(Math.sin(this.time * 18 + i) * 5, yOff, radX, 6, 0, 0, Math.PI * 2);
+          ctx.ellipse(xWobble, yOff, radX, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = isSpec
+            ? (i % 2 === 0 ? '#ffe4e6' : '#38bdf8')
+            : (i % 2 === 0 ? '#e0f2fe' : '#38bdf8');
+          ctx.lineWidth = 3.6 - i * 0.35;
+          ctx.beginPath();
+          ctx.ellipse(xWobble, yOff, radX, 6, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();

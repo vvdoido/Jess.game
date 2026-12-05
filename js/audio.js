@@ -14,6 +14,9 @@ class SoundSystem {
     
 
     this.speechSynth = window.speechSynthesis || null;
+    this._cachedDeepVoice = null;
+    this._announceTimer = null;
+    this._noiseBuffer = null;
   }
 
   init() {
@@ -33,6 +36,14 @@ class SoundSystem {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = 0.8;
       this.sfxGain.connect(this.masterGain);
+
+      // Pre-build reusable 1s white-noise buffer so sword slashes/explosions allocate zero memory per hit
+      const sampleRate = this.ctx.sampleRate;
+      this._noiseBuffer = this.ctx.createBuffer(1, sampleRate, sampleRate);
+      const noiseData = this._noiseBuffer.getChannelData(0);
+      for (let i = 0; i < sampleRate; i++) {
+        noiseData[i] = Math.random() * 2 - 1;
+      }
     } catch (e) {
       console.warn("Web Audio não suportado ou bloqueado:", e);
     }
@@ -55,27 +66,48 @@ class SoundSystem {
 
   announce(text) {
     if (this.isMuted) return;
-    try {
-      if (this.speechSynth) {
+    this.playAnnounceJingle();
+
+    if (!this.speechSynth) return;
+    if (this._announceTimer) clearTimeout(this._announceTimer);
+
+    // Defer SpeechSynthesis off the click frame so Windows SAPI IPC never freezes UI transitions
+    this._announceTimer = setTimeout(() => {
+      this._announceTimer = null;
+      try {
         this.speechSynth.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.rate = 1.15;
         utter.pitch = 0.75;
         utter.volume = 1.0;
-        
 
-        const voices = this.speechSynth.getVoices();
-        const deepVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Male') || v.name.includes('David') || v.name.includes('George') || v.name.includes('Google US English')));
-        if (deepVoice) utter.voice = deepVoice;
-        
+        if (!this._cachedDeepVoice) {
+          const voices = this.speechSynth.getVoices();
+          if (voices && voices.length > 0) {
+            this._cachedDeepVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Male') || v.name.includes('David') || v.name.includes('George') || v.name.includes('Google US English'))) || voices[0];
+          }
+        }
+        if (this._cachedDeepVoice) utter.voice = this._cachedDeepVoice;
+
         this.speechSynth.speak(utter);
+      } catch (e) {
+        console.log("Announce error:", e);
       }
-    } catch (e) {
-      console.log("Announce error:", e);
-    }
-    
+    }, 16);
+  }
 
-    this.playAnnounceJingle();
+  stopAnnounce() {
+    if (this._announceTimer) {
+      clearTimeout(this._announceTimer);
+      this._announceTimer = null;
+    }
+    try {
+      if (this.speechSynth) this.speechSynth.cancel();
+    } catch (e) {}
+  }
+
+  stopBossMusic() {
+    this.stopBGM();
   }
 
   playAnnounceJingle() {
@@ -877,11 +909,15 @@ class SoundSystem {
 
   playNoise(duration, volume, cutoff = 1000, filterType = 'lowpass') {
     if (!this.ctx || this.isMuted) return;
-    const bufferSize = this.ctx.sampleRate * duration;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
+    const now = this.ctx.currentTime;
+    const dur = Math.max(0.02, Math.min(1.0, duration));
+
+    let buffer = this._noiseBuffer;
+    if (!buffer) {
+      const bufferSize = Math.floor(this.ctx.sampleRate * dur);
+      buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
     }
 
     const noise = this.ctx.createBufferSource();
@@ -889,18 +925,19 @@ class SoundSystem {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = filterType;
-    filter.frequency.setValueAtTime(cutoff, this.ctx.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + duration);
+    filter.frequency.setValueAtTime(cutoff, now);
+    filter.frequency.exponentialRampToValueAtTime(40, now + dur);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + dur);
 
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(this.sfxGain);
 
-    noise.start();
+    noise.start(now, 0, dur);
+    noise.stop(now + dur);
   }
 
   playSwordSlash(comboStep = 0) {
@@ -954,6 +991,43 @@ class SoundSystem {
     osc.start(now);
     osc.stop(now + (isHeadshot ? 0.24 : 0.15));
     this.playNoise(isHeadshot ? 0.18 : 0.1, isHeadshot ? 0.45 : 0.28, 3200, 'highpass');
+  }
+
+  playWindSpiritUnleash() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    this.playNoise(0.28, 0.36, 2600, 'bandpass');
+    [392.0, 587.33, 783.99].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const t = now + i * 0.045;
+      osc.type = i === 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, t + 0.22);
+      gain.gain.setValueAtTime(0.24, t);
+      gain.gain.linearRampToValueAtTime(0.01, t + 0.24);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  playWindSpiritSnap() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    this.playNoise(0.18, 0.45, 3400, 'highpass');
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1320, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.20);
+    gain.gain.setValueAtTime(0.42, now);
+    gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.22);
   }
 
   playStudentSummon() {

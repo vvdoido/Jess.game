@@ -206,6 +206,8 @@ class Game {
     this.map = null;
     this.players = [];
     this.students = [];
+    this.windClones = [];
+    this.spiritSlashFlashes = [];
     this.enemies = [];
     this.boss = null;
 
@@ -296,6 +298,7 @@ class Game {
           if (startScreen) startScreen.style.display = 'none';
           mapScreen.style.display = 'flex';
           this.syncMapSelectorButtons();
+          this.renderMapSelectPreviews();
           audio.init();
           audio.resume();
           audio.announce('SELECT YOUR MAP');
@@ -551,7 +554,29 @@ class Game {
         audio.resume();
         audio.announce(mapId === 2 ? 'MAP TWO CHAOS DOMAIN' : 'MAP ONE NEON FRONT');
       });
+      card.addEventListener('dblclick', () => {
+        const mapId = parseInt(card.dataset.map, 10) || 1;
+        this.selectedMap = mapId;
+        this.syncMapSelectorButtons();
+        this.startGame(mapId);
+      });
     });
+  }
+
+  renderMapSelectPreviews() {
+    if (typeof renderer === 'undefined' || !renderer.drawMapPreviewCanvas) return;
+    if (!this._mapPrevCtx1) {
+      const c1 = document.getElementById('map-preview-canvas-1');
+      const c2 = document.getElementById('map-preview-canvas-2');
+      if (c1) this._mapPrevCtx1 = c1.getContext('2d');
+      if (c2) this._mapPrevCtx2 = c2.getContext('2d');
+    }
+    if (this._mapPrevCtx1) {
+      renderer.drawMapPreviewCanvas(this._mapPrevCtx1, 1, 384, 216, this.time);
+    }
+    if (this._mapPrevCtx2) {
+      renderer.drawMapPreviewCanvas(this._mapPrevCtx2, 2, 384, 216, this.time);
+    }
   }
 
   syncMapSelectorButtons() {
@@ -603,7 +628,7 @@ class Game {
   }
 
   updateHUDCharacter(charId, name, playerIndex = 0) {
-    const imgPath = charId === 'jessica' ? 'assets/jessica_card_v2.png' : 'assets/claudio_card_v2.png';
+    const imgPath = charId === 'jessica' ? 'assets/jessica_card_v2_sm.png' : 'assets/claudio_card_v2_sm.png';
     if (playerIndex === 0) {
       if (this.hudCharName) this.hudCharName.textContent = name;
       if (this.hudCharImg) {
@@ -681,6 +706,8 @@ class Game {
 
     this.player = this.players[0];
     this.students = [];
+    this.windClones = [];
+    this.spiritSlashFlashes = [];
 
     this.enemies = [];
     this.boss = null;
@@ -750,8 +777,15 @@ class Game {
     this.lastTime = performance.now();
   }
 
+  clearAllTimers() {
+    if (this.activeTimers && this.activeTimers.length > 0) {
+      this.activeTimers.forEach(timerId => clearTimeout(timerId));
+      this.activeTimers = [];
+    }
+  }
+
   returnToCharacterSelection() {
-    this.state = 'MENU';
+    this.state = 'START';
     this.isPaused = false;
 
     document.getElementById('pause-screen').style.display = 'none';
@@ -763,6 +797,9 @@ class Game {
 
     this.players = [];
     this.player = null;
+    this.students = [];
+    this.windClones = [];
+    this.spiritSlashFlashes = [];
     this.enemies = [];
     this.projectiles = [];
     this.particles = [];
@@ -817,10 +854,24 @@ class Game {
         if (steps >= 3) this.accumulator = 0;
         if (stepped) this.render();
       } else {
-        this.time += rawDt;
+        // Throttle menu/overlay rendering to 30 FPS and skip redrawing hidden canvas behind Home/Map screens
+        this.menuAccum = (this.menuAccum || 0) + rawDt;
         this.accumulator = 0;
         this.input.clearPressed();
-        this.render();
+        const homeScreen = this._homeScreenEl || (this._homeScreenEl = document.getElementById('home-screen'));
+        const mapScreen = this._mapScreenEl || (this._mapScreenEl = document.getElementById('map-select-screen'));
+        const homeVisible = homeScreen && homeScreen.style.display !== 'none';
+        const mapVisible = mapScreen && mapScreen.style.display !== 'none';
+        if (this.menuAccum >= 1 / 30) {
+          renderer.update(this.menuAccum);
+          this.time += this.menuAccum;
+          this.menuAccum = 0;
+          if (mapVisible) {
+            this.renderMapSelectPreviews();
+          } else if (!homeVisible) {
+            this.render();
+          }
+        }
       }
     } catch (error) {
       this.runtimeError = error;
@@ -902,6 +953,17 @@ class Game {
       this.students = this.students.filter(st => st.update(dt, this));
     }
 
+    if (this.windClones && this.windClones.length > 0) {
+      this.windClones = this.windClones.filter(wc => wc.update(dt, this));
+    }
+
+    if (this.spiritSlashFlashes && this.spiritSlashFlashes.length > 0) {
+      for (let i = this.spiritSlashFlashes.length - 1; i >= 0; i--) {
+        this.spiritSlashFlashes[i].life -= dt;
+        if (this.spiritSlashFlashes[i].life <= 0) this.spiritSlashFlashes.splice(i, 1);
+      }
+    }
+
 
     this.slugs.forEach(slug => {
       slug.update(dt, this.input, this);
@@ -914,17 +976,17 @@ class Game {
     if (this.selectedMap === 2) {
       if (!this.announcedRegions['symbiote_city'] && leadPlayerX > 30) {
         this.announcedRegions['symbiote_city'] = true;
-        this.addFloatingText(this.camera.x + 480, 80, '🕷️ MAPA 2 · SETOR 1: BECO SIMBIONTE & LAB OSCORP 🕷️', '#c084fc', 15);
+        this.addFloatingText(this.camera.x + 480, 80, '🥥 MAPA 2 · SETOR 1: PRAIA TROPICAL DO COCO RALADO 🥥', '#fde047', 15);
       }
       if (!this.announcedRegions['latveria'] && leadPlayerX > 2420) {
         this.announcedRegions['latveria'] = true;
-        this.addFloatingText(this.camera.x + 480, 80, '⚡ SETOR 2: CIDADELA DE LATVÉRIA (DOMÍNIO DO DR. DOOM) ⚡', '#34d399', 15);
-        audio.announce('SECTOR TWO LATVERIA');
+        this.addFloatingText(this.camera.x + 480, 80, '⚡ SETOR 2: FUTURO VERDE DESTRUÍDO — DOOMSTADT ⚡', '#34d399', 15);
+        audio.announce('SECTOR TWO DOOM FUTURE');
       }
       if (!this.announcedRegions['ruined_library'] && leadPlayerX > 4820) {
         this.announcedRegions['ruined_library'] = true;
-        this.addFloatingText(this.camera.x + 480, 80, '📚 ARENA FINAL: BIBLIOTECA PROFANADA (A NÃO-ALFABETIZAÇÃO) 📚', '#fb7185', 16);
-        audio.announce('FINAL ARENA RUINED LIBRARY');
+        this.addFloatingText(this.camera.x + 480, 80, '📚 ARENA FINAL: A GRANDE BIBLIOTECA PROFANADA 📚', '#fb7185', 16);
+        audio.announce('FINAL ARENA GRAND LIBRARY');
         this.triggerScreenShake(12, 0.5);
       }
     } else {
@@ -1216,7 +1278,8 @@ class Game {
 
       if (p.isPlayer) {
         let hit = false;
-        const pad = p.type === 'tornado' ? 32 : (p.type === 'sniper_headshot' ? 10 : 0);
+        const isTornadoProj = (p.type === 'tornado' || p.type === 'spectral_tornado');
+        const pad = isTornadoProj ? 32 : (p.type === 'sniper_headshot' ? 10 : 0);
         const isStudentProj = typeof p.type === 'string' && p.type.startsWith('student_');
 
 
@@ -1225,19 +1288,19 @@ class Game {
           if (p.hitSet && p.hitSet.has(e)) continue;
           if (p.x + pad > e.x && p.x - pad < e.x + e.width && p.y + pad > e.y && p.y - pad < e.y + e.height) {
             e.takeDamage(p.damage, Math.atan2(p.vy, p.vx), this);
-            if (p.type === 'tornado') {
+            if (isTornadoProj) {
               e.vy = -9.5;
               e.vx = Math.sign(p.vx || 1) * 5;
-              this.addFloatingText(e.x, e.y - 14, '🌪️ AIRBORNE!', '#38bdf8', 10);
+              this.addFloatingText(e.x, e.y - 14, p.type === 'spectral_tornado' ? '👻 VENTANIA ESPIRITUAL!' : '🌪️ AIRBORNE!', p.type === 'spectral_tornado' ? '#f43f5e' : '#38bdf8', 10);
             }
             if (p.hitSet) p.hitSet.add(e);
             hit = true;
-            if (p.type !== 'tornado') break;
+            if (!isTornadoProj) break;
           }
         }
 
 
-        if ((!hit || p.type === 'tornado') && this.boss && !this.boss.isDead) {
+        if ((!hit || isTornadoProj) && this.boss && !this.boss.isDead) {
           if (!(p.hitSet && p.hitSet.has(this.boss))) {
             if (p.x + pad > this.boss.x && p.x - pad < this.boss.x + this.boss.width && p.y + pad > this.boss.y && p.y - pad < this.boss.y + this.boss.height) {
               if (this.boss.isAnalfabetus && isStudentProj) {
@@ -1245,6 +1308,29 @@ class Game {
               } else {
                 this.boss.takeDamage(p.damage, this);
               }
+
+              // Jessica's high-impact Hextech shots push the Boss back slightly to keep sniper distance!
+              if (p.fromJessica || p.type === 'sniper_bullet' || p.type === 'sniper_headshot') {
+                const pushDir = Math.sign(p.vx) || ((this.boss.x + this.boss.width * 0.5 >= p.x) ? 1 : -1);
+                const pushDist = p.bossKnockback || (p.type === 'sniper_headshot' ? 28 : 15);
+                const minBossX = Math.max(this.boss.minArenaX || 40, this.camera.x + 28);
+                const maxBossX = Math.min(
+                  this.boss.maxArenaX || (this.map.width - this.boss.width - 24),
+                  this.camera.x + this.canvas.width - this.boss.width - 22
+                );
+                if (maxBossX > minBossX) {
+                  this.boss.x = Math.max(minBossX, Math.min(maxBossX, this.boss.x + pushDir * pushDist));
+                } else {
+                  this.boss.x += pushDir * pushDist;
+                }
+                if (typeof this.boss.recoilX === 'number') {
+                  this.boss.recoilX = Math.max(-26, Math.min(26, this.boss.recoilX + pushDir * 6));
+                }
+                if (this.boss.vx && Math.sign(this.boss.vx) !== pushDir) {
+                  this.boss.vx *= 0.35;
+                }
+              }
+
               if (p.hitSet) p.hitSet.add(this.boss);
               hit = true;
             }
@@ -1281,7 +1367,7 @@ class Game {
           }
         }
 
-        if (hit && p.type !== 'laser' && p.type !== 'flame' && p.type !== 'tornado') {
+        if (hit && p.type !== 'laser' && p.type !== 'flame' && !isTornadoProj) {
           if (p.pierceLeft && p.pierceLeft > 0) {
             p.pierceLeft--;
             this.spawnSpark(p.x, p.y);
@@ -1324,6 +1410,17 @@ class Game {
             }
           }
         }
+        if (!hitAny && this.windClones && this.windClones.length > 0) {
+          for (let ci = 0; ci < this.windClones.length; ci++) {
+            const wc = this.windClones[ci];
+            if (wc.isDead) continue;
+            if (p.x > wc.x && p.x < wc.x + wc.width && p.y > wc.y && p.y < wc.y + wc.height) {
+              wc.takeHit(this);
+              hitAny = true;
+              break;
+            }
+          }
+        }
         if (hitAny) {
           this.projectiles.splice(i, 1);
         }
@@ -1344,7 +1441,7 @@ class Game {
 
           if (item.type === 'FOOD') {
             p.score += 500;
-            p.hp = Math.min(p.maxHp, p.hp + 25);
+            p.hp = Math.min(p.maxHp, p.hp + 26);
             this.addFloatingText(item.x, item.y - 15, '+500 FOOD!', '#00ff66');
           } else if (item.type === 'BOMB') {
             p.grenades += 10;
@@ -2029,11 +2126,15 @@ class Game {
       const weaponIconFor = (w) => w === 'SWORD' ? '⚔️' : (w === 'SNIPER' ? '🎯' : (w === 'AXE' ? '🪓' : (w === 'BOW' ? '🏹' : w[0])));
       this.hudWeaponIcon.textContent = weaponIconFor(p1.weapon);
       this.hudGrenades.textContent = `x${p1.grenades}`;
-      this.hudLivesContainer.innerHTML = '';
-      for (let i = 0; i < Math.max(0, p1.lives); i++) {
-        const lifeIcon = document.createElement('span');
-        lifeIcon.className = 'life-icon';
-        this.hudLivesContainer.appendChild(lifeIcon);
+      const curLives1 = Math.max(0, p1.lives);
+      if (this._lastP1Lives !== curLives1) {
+        this._lastP1Lives = curLives1;
+        this.hudLivesContainer.innerHTML = '';
+        for (let i = 0; i < curLives1; i++) {
+          const lifeIcon = document.createElement('span');
+          lifeIcon.className = 'life-icon';
+          this.hudLivesContainer.appendChild(lifeIcon);
+        }
       }
     }
 
@@ -2049,11 +2150,15 @@ class Game {
       if (this.hudP2WeaponIcon) this.hudP2WeaponIcon.textContent = p2.weapon === 'SWORD' ? '⚔️' : (p2.weapon === 'SNIPER' ? '🎯' : (p2.weapon === 'AXE' ? '🪓' : (p2.weapon === 'BOW' ? '🏹' : p2.weapon[0])));
       if (this.hudP2Grenades) this.hudP2Grenades.textContent = `x${p2.grenades}`;
       if (this.hudP2LivesContainer) {
-        this.hudP2LivesContainer.innerHTML = '';
-        for (let i = 0; i < Math.max(0, p2.lives); i++) {
-          const lifeIcon = document.createElement('span');
-          lifeIcon.className = 'life-icon';
-          this.hudP2LivesContainer.appendChild(lifeIcon);
+        const curLives2 = Math.max(0, p2.lives);
+        if (this._lastP2Lives !== curLives2) {
+          this._lastP2Lives = curLives2;
+          this.hudP2LivesContainer.innerHTML = '';
+          for (let i = 0; i < curLives2; i++) {
+            const lifeIcon = document.createElement('span');
+            lifeIcon.className = 'life-icon';
+            this.hudP2LivesContainer.appendChild(lifeIcon);
+          }
         }
       }
     }
@@ -2202,6 +2307,19 @@ class Game {
       this.students.forEach(st => {
         if (!st.isDead) renderer.drawStudent(this.ctx, this.camera, st);
       });
+    }
+
+    if (this.windClones && this.windClones.length > 0) {
+      this.windClones.forEach(wc => {
+        if (!wc.isDead) {
+          const owner = this.players[wc.ownerIndex] || this.player;
+          renderer.drawWindClone(this.ctx, this.camera, wc, owner);
+        }
+      });
+    }
+
+    if (this.spiritSlashFlashes && this.spiritSlashFlashes.length > 0) {
+      renderer.drawSpiritSlashFlashes(this.ctx, this.camera, this.spiritSlashFlashes);
     }
 
     this.players.forEach(p => {
