@@ -520,7 +520,12 @@ body {
   backdrop-filter: blur(1px);
   justify-content: center;
   padding: clamp(8px, 1.8vh, 20px) clamp(12px, 2vw, 24px);
-  overflow: hidden;
+  /* Co-op adds a second character card. Keep the action reachable on short
+     screens instead of clipping it below the viewport. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-bottom: 18px;
 }
 
 
@@ -612,6 +617,7 @@ body {
   font-size: clamp(9px, 1.7vh, 14px);
   padding: clamp(8px, 1.45vh, 14px) clamp(15px, 2.8vw, 28px);
   margin: clamp(5px, 1vh, 14px) 0 0;
+  flex-shrink: 0;
 }
 
 @media (max-height: 610px) {
