@@ -50,8 +50,9 @@ class SoundSystem {
 
   resume() {
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      return this.ctx.resume().catch(() => {});
     }
+    return Promise.resolve();
   }
 
   toggleMute() {
@@ -1101,6 +1102,10 @@ class SoundSystem {
 
   startBGM() {
     if (this.bgmPlaying || !this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().then(() => this.startBGM()).catch(() => {});
+      return;
+    }
     this.bgmPlaying = true;
     this.bgmStep = 0;
 
