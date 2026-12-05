@@ -37,7 +37,6 @@ class SoundSystem {
       this.sfxGain.gain.value = 0.8;
       this.sfxGain.connect(this.masterGain);
 
-      // Pre-build reusable 1s white-noise buffer so sword slashes/explosions allocate zero memory per hit
       const sampleRate = this.ctx.sampleRate;
       this._noiseBuffer = this.ctx.createBuffer(1, sampleRate, sampleRate);
       const noiseData = this._noiseBuffer.getChannelData(0);
@@ -71,7 +70,6 @@ class SoundSystem {
     if (!this.speechSynth) return;
     if (this._announceTimer) clearTimeout(this._announceTimer);
 
-    // Defer SpeechSynthesis off the click frame so Windows SAPI IPC never freezes UI transitions
     this._announceTimer = setTimeout(() => {
       this._announceTimer = null;
       try {

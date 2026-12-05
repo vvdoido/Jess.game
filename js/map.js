@@ -242,10 +242,6 @@ class LevelMap {
   initLevel2() {
     const H = this.height;
 
-    // Ground segments across 3 epic Map 2 sectors:
-    // Sector 1 (0 - 2400): Symbiote City / Oscorp Lab (Boss 1: VENOM)
-    // Sector 2 (2400 - 4800): Citadel of Latveria (Boss 2: DOCTOR DOOM)
-    // Sector 3 (4800 - 7200): Ruined Library of Illiteracy (Final Boss: ANALFABETUS)
     this.platforms.push({ x: 0, y: H - 80, width: 2400, height: 80, isGround: true, biome: 'symbiote_city' });
     this.platforms.push({ x: 2400, y: H - 80, width: 2400, height: 80, isGround: true, biome: 'latveria' });
     this.platforms.push({ x: 4800, y: H - 80, width: 2400, height: 80, isGround: true, biome: 'ruined_library' });
@@ -258,7 +254,6 @@ class LevelMap {
       });
     };
 
-    // Sector 1: Symbiote City (static catwalks + moving Oscorp hover-lifts)
     this.platforms.push({ x: 240, y: H - 175, width: 210, height: 18, isGround: false, biome: 'symbiote_city' });
     addMovingPlat(560, H - 220, 175, 18, 'symbiote_city', 'y', 48, 1.8, 0);
     this.platforms.push({ x: 860, y: H - 195, width: 230, height: 18, isGround: false, biome: 'symbiote_city' });
@@ -266,7 +261,6 @@ class LevelMap {
     this.platforms.push({ x: 1580, y: H - 185, width: 220, height: 18, isGround: false, biome: 'symbiote_city' });
     addMovingPlat(1920, H - 235, 170, 18, 'symbiote_city', 'y', 42, 2.0, 2.4);
 
-    // Sector 2: Citadel of Latveria (gothic grates + moving emerald arcane pads)
     this.platforms.push({ x: 2560, y: H - 185, width: 220, height: 20, isGround: false, biome: 'latveria' });
     addMovingPlat(2900, H - 245, 170, 18, 'latveria', 'orbit', 65, 1.6, 0.5, 30);
     this.platforms.push({ x: 3250, y: H - 195, width: 240, height: 20, isGround: false, biome: 'latveria' });
@@ -274,7 +268,6 @@ class LevelMap {
     this.platforms.push({ x: 4000, y: H - 190, width: 220, height: 20, isGround: false, biome: 'latveria' });
     addMovingPlat(4330, H - 245, 165, 18, 'latveria', 'y', 48, 2.1, 1.0);
 
-    // Sector 3: Ruined Library of Illiteracy (levitating giant spellbooks & floating desks!)
     this.platforms.push({ x: 4960, y: H - 180, width: 220, height: 20, isGround: false, biome: 'ruined_library' });
     addMovingPlat(5300, H - 235, 175, 20, 'ruined_library', 'y', 52, 1.9, 0.3);
     addMovingPlat(5640, H - 210, 190, 20, 'ruined_library', 'x', 95, 1.6, 1.8);
@@ -315,7 +308,6 @@ class LevelMap {
     ];
 
     this.enemySpawners = [
-      // Sector 1: Symbiote City (Mutant Symbiote Beasts + Oscorp Squads)
       { x: 430, y: H - 125, type: 'beast', biome: 'symbiote_city', triggerX: 80 },
       { x: 560, y: H - 130, type: 'soldier', biome: 'symbiote_city', triggerX: 180 },
       { x: 700, y: H - 130, type: 'shield', biome: 'symbiote_city', triggerX: 280 },
@@ -329,7 +321,6 @@ class LevelMap {
       { x: 1750, y: H - 125, type: 'beast', biome: 'symbiote_city', triggerX: 1300 },
       { x: 1840, y: 110, type: 'drone', biome: 'symbiote_city', triggerX: 1380 },
 
-      // Sector 2: Latveria (Doombots, Heavy Shield Guards, Mech-Wasps & Cyber-Hounds)
       { x: 2560, y: H - 130, type: 'soldier', biome: 'latveria', triggerX: 2220 },
       { x: 2680, y: H - 125, type: 'beast', biome: 'latveria', triggerX: 2320 },
       { x: 2820, y: H - 130, type: 'shield', biome: 'latveria', triggerX: 2450 },
@@ -343,7 +334,6 @@ class LevelMap {
       { x: 4060, y: H - 130, type: 'rocket_trooper', biome: 'latveria', triggerX: 3660 },
       { x: 4160, y: 125, type: 'drone', biome: 'latveria', triggerX: 3760 },
 
-      // Sector 3: Ruined Library (Final Gauntlet!)
       { x: 4980, y: H - 125, type: 'beast', biome: 'ruined_library', triggerX: 4620 },
       { x: 5100, y: H - 130, type: 'soldier', biome: 'ruined_library', triggerX: 4740 },
       { x: 5250, y: H - 130, type: 'shield', biome: 'ruined_library', triggerX: 4880 },
@@ -358,7 +348,6 @@ class LevelMap {
       { x: 6450, y: 110, type: 'drone', biome: 'ruined_library', triggerX: 6060 }
     ];
 
-    // Boss Order: 1. VENOM -> 2. DOCTOR DOOM -> 3. ANALFABETUS (FINAL BOSS)
     this.venomSpawn = { x: 2140, y: H - 230, triggerX: 1780 };
     this.doomSpawn = { x: 4520, y: H - 140, triggerX: 4120 };
     this.analfabetusSpawn = { x: 6780, y: H - 310, triggerX: 6420 };

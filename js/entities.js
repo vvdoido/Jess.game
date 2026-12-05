@@ -393,7 +393,6 @@ class Player {
     game.resolveHorizontalCollision(this);
     audio.playSwordSlash(this.swordComboStep);
 
-    // Replicate Claudio's sword slash on his active Wind Twin Spirit!
     const activeClone = game.windClones && game.windClones.find(c => !c.isDead && c.ownerIndex === this.playerIndex);
     if (activeClone) {
       activeClone.mirrorSlash(game, this.swordComboStep);
@@ -404,7 +403,6 @@ class Player {
     const pcy = this.y + this.height / 2;
     const hitTargets = [];
 
-    // Giant Wind-Katana slices incoming non-beam enemy projectiles in front of Claudio!
     if (game.projectiles && game.projectiles.length > 0) {
       let deflected = 0;
       for (let pi = game.projectiles.length - 1; pi >= 0; pi--) {
@@ -755,7 +753,6 @@ class Player {
     if (!game.windClones) game.windClones = [];
     const existing = game.windClones.find(c => !c.isDead && c.ownerIndex === this.playerIndex);
 
-    // Second press of R while Spirit Twin is active: Zed/Yone Shadow-Swap + Spiritual Cross-Slash Detonation!
     if (existing) {
       existing.detonateSpiritSnap(game, true);
       return true;
@@ -777,7 +774,6 @@ class Player {
     game.triggerScreenShake(7, 0.2);
     game.addFloatingText(this.x, this.y - 36, '👻 ESPÍRITO GÊMEO! (R = TROCA MORTAL)', '#38bdf8', 14);
 
-    // Immediate unleash slash from the newly manifested twin
     clone.mirrorSlash(game, 0);
     return true;
   }
@@ -932,7 +928,6 @@ class Player {
     this.studentCooldown = 6.0;
     if (!game.students) game.students = [];
 
-    // Replace previous students from this Jessica so max 3 active per player
     game.students = game.students.filter(st => st.ownerIndex !== this.playerIndex);
 
     const roles = ['book', 'pencil', 'letter'];
@@ -1145,7 +1140,6 @@ class Player {
         break;
     }
 
-    // Apply Jessica's Hextech firepower bonus & boss knockback to any picked-up weapon too
     if (isJess && this.weapon !== 'SNIPER') {
       for (let i = prevLen; i < game.projectiles.length; i++) {
         const pr = game.projectiles[i];
@@ -1421,7 +1415,6 @@ class WindCloneAlly {
       this.facing = (target.x + target.width / 2) >= (this.x + this.width / 2) ? 1 : -1;
     }
 
-    // Spectral lunge step toward target
     const maxW = (game.map && game.map.width) ? game.map.width : 7200;
     this.x = Math.max(10, Math.min(maxW - this.width - 10, this.x + this.facing * 14));
     game.resolveHorizontalCollision(this);
@@ -1430,7 +1423,6 @@ class WindCloneAlly {
     const cy = this.y + this.height / 2;
     const range = 138;
 
-    // Slice enemy bullets near the Spirit Twin too!
     if (game.projectiles && game.projectiles.length > 0) {
       for (let pi = game.projectiles.length - 1; pi >= 0; pi--) {
         const pr = game.projectiles[pi];
@@ -1528,7 +1520,6 @@ class WindCloneAlly {
       }
     }
 
-    // Damage every enemy & boss along the spiritual return line (Yone E Soul Unbound snap!)
     const segDx = x2 - x1;
     const segDy = y2 - y1;
     const segLenSq = segDx * segDx + segDy * segDy;
@@ -1562,7 +1553,6 @@ class WindCloneAlly {
       }
     }
 
-    // Visual slash flash trail recorded onto game.spiritSlashFlashes for crisp rendering
     if (!game.spiritSlashFlashes) game.spiritSlashFlashes = [];
     game.spiritSlashFlashes.push({ x1, y1, x2, y2, life: 0.34, maxLife: 0.34 });
 
@@ -1604,7 +1594,6 @@ class WindCloneAlly {
       if (this.attackAnimTimer <= 0) this.isAttacking = false;
     }
 
-    // Spin replication tick
     if (this.isSpinning) {
       this.spinAngle += dt * 18;
       this.spinTickTimer -= dt;
@@ -1629,7 +1618,6 @@ class WindCloneAlly {
       }
     }
 
-    // Record lightweight 3-ghost afterimage trail
     this.afterimageTimer -= dt;
     if (this.afterimageTimer <= 0 && (Math.abs(this.vx) > 2.2 || this.isAttacking || this.isSpinning)) {
       this.afterimageTimer = 0.065;
@@ -1645,7 +1633,6 @@ class WindCloneAlly {
     const target = game.getClosestEnemy(this.x + this.width / 2, this.y + this.height / 2);
 
     if (target) {
-      // Aggressive assassin pursuit: flank enemy/boss & jump onto high ledges
       const tcx = target.x + target.width / 2;
       const tcy = target.y + target.height / 2;
       const cx = this.x + this.width / 2;
@@ -1666,13 +1653,11 @@ class WindCloneAlly {
         this.onGround = false;
       }
 
-      // Autonomous spectral combo strike when close to an enemy/boss
       if (this.autoSlashTimer <= 0 && Math.abs(dx) < 118 && Math.abs(dy) < 84) {
         this.autoSlashTimer = 0.48;
         this.mirrorSlash(game, (this.swordComboStep + 1) % 2);
       }
     } else if (owner && !owner.isDead) {
-      // Escort Claudio slightly ahead in vanguard formation when room is clear
       const guardX = owner.x + (owner.facing || 1) * 58;
       const dx = guardX - this.x;
       if (Math.abs(dx) > 16) {
@@ -1688,7 +1673,6 @@ class WindCloneAlly {
       }
     }
 
-    // Keep tether within screen reach of Claudio
     if (owner && !owner.isDead && Math.hypot(owner.x - this.x, owner.y - this.y) > 560) {
       this.x = owner.x + (owner.facing || 1) * 54;
       this.y = owner.y - 12;
@@ -1724,7 +1708,7 @@ class StudentAlly {
     this.vy = 0;
     this.onGround = false;
     this.facing = ownerRef ? ownerRef.facing : 1;
-    this.role = role; // 'book' (Leo), 'pencil' (Bia), 'letter' (Gabi)
+    this.role = role;
     this.name = role === 'book' ? 'LÉO' : (role === 'pencil' ? 'BIA' : 'GABI');
     this.ownerIndex = ownerIndex;
     this.ownerRef = ownerRef;
@@ -1764,7 +1748,6 @@ class StudentAlly {
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.attackCooldown > 0) this.attackCooldown -= dt;
 
-    // Follow owner (Jessica)
     const owner = (game.players && game.players[this.ownerIndex]) || this.ownerRef || game.player;
     if (owner && !owner.isDead) {
       const desiredX = owner.x + this.slotOffset * (owner.facing || 1);
@@ -1799,7 +1782,6 @@ class StudentAlly {
       this.vy = 0;
     }
 
-    // Auto-target nearest enemy or boss
     const target = game.getClosestEnemy(this.x + this.width / 2, this.y + this.height / 2);
     if (target && this.attackCooldown <= 0) {
       const tx = target.x + target.width / 2;
@@ -1942,7 +1924,6 @@ class Enemy {
         const angle = Math.atan2((player.y + 20) - sy, (player.x + 15) - sx);
         const bSpd = 9.2;
         game.projectiles.push(new Projectile(sx, sy, Math.cos(angle) * bSpd, Math.sin(angle) * bSpd, 'bullet', 16, false, 4.2));
-        // Twin-stinger second shot!
         game.projectiles.push(new Projectile(sx - this.facing * 6, sy + 5, Math.cos(angle + 0.09) * (bSpd * 0.92), Math.sin(angle + 0.09) * (bSpd * 0.92), 'bullet', 14, false, 4));
         audio.playShootPistol();
       }
@@ -1950,7 +1931,6 @@ class Enemy {
     }
 
     if (this.type === 'beast') {
-      // Relentless mutant beast pouncer!
       if (this.pounceTimer <= 0) {
         this.vx = this.facing * this.speed;
       }
@@ -1971,7 +1951,6 @@ class Enemy {
       this.onGround = false;
       game.resolveVerticalCollision(this);
 
-      // Savage claw strike on contact!
       if (!player.isDead && this.meleeHitCooldown <= 0 && absDist < 34 && Math.abs(dyToPlayer) < 38) {
         this.meleeHitCooldown = 0.72;
         this.attackFlashTimer = 0.25;
@@ -1980,10 +1959,8 @@ class Enemy {
       return;
     }
 
-    // Tactical positioning for humanoid troopers
     if (this.type === 'shield') {
       if (absDist > 55) {
-        // Shield rush when medium-close!
         const rushMult = (absDist < 155 && this.pounceCooldown <= 0) ? 2.1 : 1.0;
         if (rushMult > 1.5 && this.pounceTimer <= 0) {
           this.pounceTimer = 0.45;
@@ -2005,7 +1982,6 @@ class Enemy {
       } else {
         this.vx = Math.sin(this.animTime * 3 + this.id * 5) * (this.speed * 0.45);
       }
-      // Tactical platform hop if player is above
       if (this.onGround && dyToPlayer < -65 && absDist < 240 && Math.random() < 0.025) {
         this.vy = -10.2;
         this.onGround = false;
@@ -2059,7 +2035,6 @@ class Enemy {
         const vyAim = Math.max(-5.5, Math.min(5.5, Math.sin(rawAng) * bSpd));
         game.projectiles.push(new Projectile(sx, sy, this.facing * bSpd, vyAim, 'bullet', 16, false, 3.8));
         if (this.tierMult >= 1.25) {
-          // Elite 2-round burst in mid/late zones!
           game.projectiles.push(new Projectile(sx - this.facing * 10, sy + 2, this.facing * (bSpd * 0.94), vyAim * 0.9, 'bullet', 14, false, 3.6));
         }
         audio.playShootPistol();
@@ -4246,7 +4221,6 @@ class Pickup {
 }
 
 
-// ==================== MAP 2 BOSS 1: MONSTRO DO COCO RALADO ====================
 class VenomBoss {
   constructor(x, y) {
     this.isBoss = true;
@@ -4402,7 +4376,6 @@ class VenomBoss {
     }
     this.x = Math.max(1500, Math.min(2320, this.x));
 
-    // Contact damage to players & students
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - (this.y + this.height / 2)) < 68) {
         p.takeDamage(16, game);
@@ -4419,7 +4392,6 @@ class VenomBoss {
 }
 
 
-// ==================== MAP 2 BOSS 2: DOCTOR DOOM (HUMAN SCALE) ====================
 class DoctorDoomBoss {
   constructor(x, y) {
     this.isBoss = true;
@@ -4427,7 +4399,6 @@ class DoctorDoomBoss {
     this.type = 'DOOM';
     this.x = x;
     this.y = y;
-    // Human-sized armored sovereign (slightly taller/armored compared to 30x46 heroes)
     this.width = 42;
     this.height = 60;
     this.vx = 0;
@@ -4454,7 +4425,6 @@ class DoctorDoomBoss {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
-    // Titanium Latverian armor mitigates single massive burst hits
     const mitigated = amount >= 390 ? Math.round(amount * 0.64) : Math.round(amount * 0.90);
     const actual = this.shieldTimer > 0 ? Math.round(mitigated * 0.35) : mitigated;
     this.hp -= actual;
@@ -4472,7 +4442,6 @@ class DoctorDoomBoss {
       audio.playDoomBlast();
       game.triggerScreenShake(14, 0.4);
       game.addFloatingText(this.x - 20, this.y - 28, '⚡ DOOM: FÚRIA ARCANA DE LATVÉRIA! ⚡', '#34d399', 15);
-      // Summon Doombot backup
       if (game.enemies) {
         const d1 = new Enemy(this.x - 120, this.y - 80, 'drone', 'latveria');
         const s1 = new Enemy(this.x + 90, this.y, 'shield', 'latveria');
@@ -4551,14 +4520,12 @@ class DoctorDoomBoss {
       if (this.stateTimer <= 0) {
         const r = Math.random();
         if (r < 0.32) {
-          // Charge plasma orb -> fire rapid mystic-tech salvo!
           this.state = 'BEAM_CHARGE';
           this.stateTimer = Math.max(0.28, 0.42 - this.phase * 0.04);
           this.beamFired = false;
           this.vx = 0;
           audio.playLaserCharge();
         } else if (r < 0.58) {
-          // Targeted Arcane Lightning Storm!
           this.state = 'LIGHTNING';
           this.stateTimer = 0.85;
           this.vx = 0;
@@ -4573,7 +4540,6 @@ class DoctorDoomBoss {
             });
           }
         } else if (r < 0.76) {
-          // Emerald Arcane Shield + Teleport Reposition!
           this.state = 'SHIELD';
           this.shieldTimer = 2.6;
           this.stateTimer = 0.72;
@@ -4584,7 +4550,6 @@ class DoctorDoomBoss {
           }
           audio.playDoomBlast();
         } else {
-          // Iconic Marvel vs Capcom "FOOT DIVE!" from jet-boot leap!
           this.state = 'DIVE';
           this.y = Math.min(this.y, groundY - this.height - 115);
           this.stateTimer = 0.95;
@@ -4648,7 +4613,6 @@ class DoctorDoomBoss {
 }
 
 
-// ==================== MAP 2 FINAL BOSS: ANALFABETUS (A NÃO-ALFABETIZAÇÃO) ====================
 class AnalfabetusBoss {
   constructor(x, y) {
     this.isBoss = true;
@@ -4755,7 +4719,6 @@ class AnalfabetusBoss {
           this.state = 'ATTACK';
           this.stateTimer = 0.85;
           audio.playAnalfabetusGlitch();
-          // Scrambled-letter chaos volley
           const glyphs = ['Я', 'Ǝ', 'Ж', '?', '✗', '4', 'И'];
           const count = 3 + this.phase;
           const baseAng = Math.atan2(pcy - bcy, pcx - bcx);
@@ -4769,7 +4732,6 @@ class AnalfabetusBoss {
           this.state = 'STORM';
           this.stateTimer = 1.05;
           audio.playAnalfabetusGlitch();
-          // Ink blobs + red erasure beams from sky
           for (let i = 0; i < 3 + this.phase; i++) {
             const ix = 6350 + Math.random() * 720;
             game.projectiles.push(new Projectile(ix, 20, (Math.random() - 0.5) * 2, 7.5 + Math.random() * 2.5, 'ink_blob', 18, false, 10, 2.5));
@@ -4777,7 +4739,6 @@ class AnalfabetusBoss {
           const beamAng = Math.atan2(pcy - bcy, pcx - bcx);
           game.projectiles.push(new Projectile(bcx + this.facing * 50, bcy, Math.cos(beamAng) * 12, Math.sin(beamAng) * 12, 'erasure_beam', 24, false, 12, 2.0));
         } else {
-          // Teleport across the library arena in Phase 2/3, or ink swoop in Phase 1
           this.state = 'STORM';
           this.stateTimer = 0.75;
           if (this.phase >= 2) {

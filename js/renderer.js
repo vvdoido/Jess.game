@@ -138,7 +138,6 @@ class GameRenderer {
       });
     }
 
-    // Load revamped Hero & Map 2 Boss sprite sets
     const loadSpriteSet = (basePath, keys) => {
       const set = { loaded: false };
       let count = 0;
@@ -162,7 +161,6 @@ class GameRenderer {
     this.jessicaSprites = loadSpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
     this.studentSprites = loadSpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
 
-    // Coco Ralado Boss sprite sets (substitui Venom!)
     const cocoCounts = { idle: 4, walk: 7, run: 5, jump: 4, bite: 4, smash: 4, fall: 4, death: 5, rotten: 6 };
     const cocoKeys = [];
     Object.entries(cocoCounts).forEach(([k, n]) => {
@@ -187,7 +185,6 @@ class GameRenderer {
       'beast_1', 'beast_2'
     ]);
 
-    // SNK Metal Slug-style pixel-art warzone panoramas + optional MP4/WebM video layers
     this.stageBackgrounds = {};
     this._seamlessBgCache = {};
     this._seamlessRoadCache = {};
@@ -204,11 +201,9 @@ class GameRenderer {
       this.stageBackgrounds[key] = img;
     });
 
-    // Optional custom MP4/WebM video backgrounds per sector (e.g. window.setStageVideo('latveria', 'assets/backgrounds/latveria.mp4'))
     this.stageVideos = {};
     window.setStageVideo = (sectorKey, videoUrl) => this.registerStageVideo(sectorKey, videoUrl);
 
-    // Pre-seeded living warzone smoke puffs & embers (zero per-frame GC allocation)
     this.warzoneSmoke = [];
     for (let i = 0; i < 34; i++) {
       this.warzoneSmoke.push({
@@ -256,7 +251,6 @@ class GameRenderer {
     const octx = off.getContext('2d');
     octx.imageSmoothingEnabled = false;
 
-    // Tile A (normal) + Tile B (mirrored) => mathematically seamless wrap at both x=tileW and x=2*tileW
     octx.drawImage(img, 0, 0, tileW, targetH);
     octx.save();
     octx.translate(tileW * 2, 0);
@@ -555,7 +549,6 @@ class GameRenderer {
 
 
 
-  // ==================== 3D PERSPECTIVE PROJECTION HELPERS ====================
   draw3DBox(ctx, x, y, w, h, depth, vpX, vpY, colors) {
     const bxL = x + (vpX - x) * depth;
     const bxR = (x + w) + (vpX - (x + w)) * depth;
@@ -1179,7 +1172,6 @@ class GameRenderer {
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // 1) Optional native MP4/WebM video override if registered for this sector
     const vid = this.stageVideos && this.stageVideos[sectorKey];
     if (vid && vid.readyState >= 2 && vid.videoWidth > 0) {
       if (vid.paused) vid.play().catch(() => {});
@@ -1198,7 +1190,6 @@ class GameRenderer {
       return;
     }
 
-    // 2) Seamless SNK Metal Slug pixel-art panorama with subtle living camera breath
     const strip = this._getSeamlessBgCanvas(sectorKey, canvasHeight);
     if (strip) {
       const spanW = strip.width;
@@ -1211,7 +1202,6 @@ class GameRenderer {
       }
       this.drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, true);
     } else {
-      // Fallback dark warm warzone gradient while image finishes decoding
       const fallback = ctx.createLinearGradient(0, 0, 0, canvasHeight);
       fallback.addColorStop(0, '#120c18');
       fallback.addColorStop(0.65, '#4a2518');
@@ -1228,9 +1218,7 @@ class GameRenderer {
     const groundY = Math.round(canvasHeight * (460 / 540));
     const stepT = Math.floor(t * 10) / 10;
 
-    // ==================== SECTOR 1: TROPICAL BEACH ("PRAIA DO COCO RALADO") ====================
     if (sectorKey === 'symbiote_city') {
-      // 1) Golden tropical sunset shimmer over the ocean horizon
       const sunPulse = 0.85 + Math.sin(t * 1.8) * 0.15;
       const sunX = canvasWidth * 0.56 - ((scrollX * 0.04) % 140);
       const sunY = canvasHeight * 0.36;
@@ -1240,7 +1228,6 @@ class GameRenderer {
       ctx.fillStyle = sunGlow;
       ctx.fillRect(0, 0, canvasWidth, groundY);
 
-      // 2) Rolling animated white pixel sea-foam crests & turquoise water sparkles along the shore band
       const waterTop = Math.round(canvasHeight * 0.44);
       const waterBot = Math.round(canvasHeight * 0.59);
       for (let w = 0; w < 14; w++) {
@@ -1256,7 +1243,6 @@ class GameRenderer {
         }
       }
 
-      // Sun glints dancing on ocean water
       ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
       for (let g = 0; g < 16; g++) {
         if ((Math.floor(t * 8 + g * 3) % 3) !== 0) continue;
@@ -1265,7 +1251,6 @@ class GameRenderer {
         ctx.fillRect(gx, gy, 4, 2);
       }
 
-      // 3) Pixel-art seagulls gliding & flapping across the tropical sky
       ctx.fillStyle = '#451a03';
       for (let b = 0; b < 5; b++) {
         const bx = snap((((b * 210 + t * (22 + b * 4) - scrollX * 0.08) % (canvasWidth + 80)) + (canvasWidth + 80)) % (canvasWidth + 80) - 40);
@@ -1276,7 +1261,6 @@ class GameRenderer {
         ctx.fillRect(bx + 4, flapUp ? by - 2 : by + 2, 4, 2);
       }
 
-      // 4) Breezy golden sea-spray & drifting palm petals
       this.warzoneEmbers.forEach((e, idx) => {
         if (idx % 2 !== 0) return;
         const ex = snap((((e.xFrac * canvasWidth + t * 44 * e.sway - scrollX * 0.28) % canvasWidth) + canvasWidth) % canvasWidth);
@@ -1287,9 +1271,7 @@ class GameRenderer {
       return;
     }
 
-    // ==================== SECTOR 2: RUINED GREEN SCI-FI FUTURE ("FUTURO VERDE - DOOMSTADT") ====================
     if (sectorKey === 'latveria') {
-      // 1) Pulsing emerald rift vortex in the sky + occasional toxic energy flash
       const riftPulse = 0.8 + Math.sin(t * 2.6) * 0.2;
       const riftX = canvasWidth * 0.64 - ((scrollX * 0.05) % 160);
       const riftY = canvasHeight * 0.18;
@@ -1306,7 +1288,6 @@ class GameRenderer {
         ctx.fillRect(0, 0, canvasWidth, groundY);
       }
 
-      // 2) Rising dark-emerald toxic smoke plumes from ruined sci-fi skyscrapers
       const emitterOffsets = [0.18, 0.48, 0.82];
       this.warzoneSmoke.forEach(s => {
         const life = (t * 0.20 + s.phase) % 1;
@@ -1325,7 +1306,6 @@ class GameRenderer {
         ctx.restore();
       });
 
-      // 3) Midground ruptured Doom plasma conduits & crackling neon-green electric arcs
       if (includeParallaxProps) {
         const propSpan = 440;
         const midShift = ((scrollX * 0.40) % propSpan + propSpan) % propSpan;
@@ -1335,7 +1315,6 @@ class GameRenderer {
           const px = snap(k * propSpan - midShift + 160);
           const py = groundY - 2;
 
-          // Broken glowing green energy pylon stub
           ctx.fillStyle = 'rgba(34, 255, 102, 0.16)';
           ctx.fillRect(px - 20, py - 4, 40, 6);
           ctx.fillStyle = '#111827';
@@ -1343,7 +1322,6 @@ class GameRenderer {
           ctx.fillStyle = '#22ff66';
           ctx.fillRect(px - 4, py - 15, 8, 11);
 
-          // Dancing pixel plasma arc bursts
           if ((sparkStep + k * 3) % 3 !== 0) {
             const jx = ((sparkStep + k) % 3 - 1) * 5;
             ctx.fillStyle = '#bbf7d0';
@@ -1356,7 +1334,6 @@ class GameRenderer {
         }
       }
 
-      // 4) Floating neon-green & cyber-gold energy spores/sparks
       this.warzoneEmbers.forEach((e, idx) => {
         const life = (t * e.speed + e.yFrac) % 1;
         const ex = snap((((e.xFrac * canvasWidth + t * 30 * e.sway - scrollX * 0.28) % canvasWidth) + canvasWidth) % canvasWidth);
@@ -1367,9 +1344,7 @@ class GameRenderer {
       return;
     }
 
-    // ==================== SECTOR 3: GRAND LIBRARY INTERIOR ("A GRANDE BIBLIOTECA") ====================
     if (sectorKey === 'ruined_library') {
-      // 1) Breathing warm stained-glass cathedral sunbeams slanting across the library hall
       const beamAlpha = 0.06 + Math.sin(t * 1.5) * 0.025;
       for (let b = 0; b < 3; b++) {
         const bx = (((b * 340 + 260 - scrollX * 0.22) % (canvasWidth + 240)) + (canvasWidth + 240)) % (canvasWidth + 240) - 120;
@@ -1383,7 +1358,6 @@ class GameRenderer {
         ctx.fill();
       }
 
-      // 2) Warm flickering chandelier & reading-candle halos
       const flicker = 0.82 + Math.sin(t * 13) * 0.12 + Math.cos(t * 21) * 0.06;
       for (let ch = 0; ch < 3; ch++) {
         const cx = (((ch * 320 + 180 - scrollX * 0.22) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
@@ -1395,7 +1369,6 @@ class GameRenderer {
         ctx.fillRect(cx - 60, cy - 60, 120, 120);
       }
 
-      // 3) Tumbling pixel-art loose parchment pages drifting gently down between the bookshelves
       for (let pg = 0; pg < 16; pg++) {
         const px = snap((((pg * 79 + Math.sin(t * 1.8 + pg) * 26 + t * 18 - scrollX * 0.30) % (canvasWidth + 60)) + (canvasWidth + 60)) % (canvasWidth + 60) - 30);
         const py = snap(36 + ((pg * 47 + t * (22 + (pg % 3) * 8)) % (groundY - 46)));
@@ -1406,7 +1379,6 @@ class GameRenderer {
         ctx.fillRect(px + 1, py + 1, 2, 2);
       }
 
-      // 4) Lazy golden library dust motes floating in the warm indoor air
       this.warzoneEmbers.forEach((e, idx) => {
         if (idx % 2 !== 0) return;
         const ex = snap((((e.xFrac * canvasWidth + Math.sin(t * 1.2 + idx) * 18 - scrollX * 0.25) % canvasWidth) + canvasWidth) % canvasWidth);
@@ -1417,7 +1389,6 @@ class GameRenderer {
       return;
     }
 
-    // ==================== MAP 1 PREVIEW MONITOR ("FRONT NEON KAIJU WARZONE") ====================
     const emitterOffsets = [0.24, 0.58];
     this.warzoneSmoke.forEach((s, idx) => {
       if (idx % 2 !== 0) return;
@@ -1457,7 +1428,6 @@ class GameRenderer {
     ctx.imageSmoothingEnabled = false;
 
     if (mapId === 2) {
-      // Smoothly cycle & crossfade across Map 2's 3 Metal Slug pixel-art sectors like an arcade attract video!
       const sectors = ['symbiote_city', 'latveria', 'ruined_library'];
       const segDur = 4.5;
       const fadeDur = 0.9;
@@ -1478,7 +1448,6 @@ class GameRenderer {
       this.drawSectorLivingBackdrop(ctx, 'map1_preview', panX, canvasWidth, canvasHeight, 1, t);
     }
 
-    // Subtle classic CRT scanline pass over the preview monitor
     ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
     for (let y = 0; y < canvasHeight; y += 3) {
       ctx.fillRect(0, y, canvasWidth, 1);
@@ -1490,7 +1459,6 @@ class GameRenderer {
     ctx.save();
     const camX = camera.x;
 
-    // Smooth cross-dissolve across the 3 Map 2 sectors (0..2400 Oscorp, 2400..4800 Latveria, 4800..7200 Ruined Library)
     if (camX < 2160) {
       this.drawSectorLivingBackdrop(ctx, 'symbiote_city', camX, canvasWidth, canvasHeight, 1);
     } else if (camX < 2520) {
@@ -1521,7 +1489,6 @@ class GameRenderer {
       const biome = plat.biome || 'tokyo';
       const isMap2Biome = biome === 'symbiote_city' || biome === 'latveria' || biome === 'ruined_library';
 
-      // Cull offscreen platforms for extra FPS
       if (plat.x + plat.width < camera.x - 80 || plat.x > camera.x + 1040) return;
 
       if (plat.isGround) {
@@ -1566,7 +1533,6 @@ class GameRenderer {
 
       if (plat.isGround) {
         if (isMap2Biome) {
-          // True 1:1 foreground Metal Slug pixel-art cobblestone roadbed sliced from the sector artwork
           const roadStrip = this._getSeamlessRoadCanvas(biome);
           const visStart = Math.max(plat.x, Math.floor(camera.x - 40));
           const visEnd = Math.min(plat.x + plat.width, Math.ceil(camera.x + 1000));
@@ -1588,7 +1554,6 @@ class GameRenderer {
             ctx.fillRect(visStart, plat.y, visEnd - visStart, plat.height);
           }
 
-          // Theme-matched ground edge trim (Golden Beach Sand / Green Doom Circuit / Mahogany Library Trim)
           if (biome === 'symbiote_city') {
             ctx.fillStyle = 'rgba(180, 115, 40, 0.35)';
             ctx.fillRect(visStart, plat.y - 2, visEnd - visStart, 2);
@@ -1750,7 +1715,6 @@ class GameRenderer {
       } else {
 
         if (biome === 'symbiote_city') {
-          // Tropical bamboo & weathered driftwood beach boardwalk platform
           ctx.fillStyle = 'rgba(120, 75, 25, 0.35)';
           ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
           ctx.fillStyle = '#451a03';
@@ -1759,7 +1723,6 @@ class GameRenderer {
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
           ctx.fillStyle = '#fcd34d';
           ctx.fillRect(plat.x, plat.y, plat.width, 4);
-          // Rope lashings & bamboo joints
           for (let rx = plat.x + 14; rx < plat.x + plat.width - 10; rx += 26) {
             ctx.fillStyle = '#78350f';
             ctx.fillRect(rx, plat.y, 3, plat.height);
@@ -1775,7 +1738,6 @@ class GameRenderer {
             ctx.fillRect(plat.x + 14, plat.y + plat.height + 2, 6, 2);
           }
         } else if (biome === 'latveria') {
-          // Ruined Green Sci-Fi Doom cyber-alloy hover platform
           ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
           ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
           ctx.fillStyle = '#09140e';
@@ -1798,7 +1760,6 @@ class GameRenderer {
             ctx.fillRect(plat.x + plat.width - 24, plat.y + plat.height + 2, 6, 4);
           }
         } else if (biome === 'ruined_library') {
-          // Polished mahogany & brass library gallery shelf platform
           ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
           ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
           ctx.fillStyle = '#1c100b';
@@ -1810,7 +1771,6 @@ class GameRenderer {
           ctx.fillStyle = '#eab308';
           ctx.fillRect(plat.x + 2, plat.y + 2, 5, plat.height - 4);
           ctx.fillRect(plat.x + plat.width - 7, plat.y + 2, 5, plat.height - 4);
-          // Mini colorful pixel book spines tucked into the shelf face
           for (let bx = plat.x + 12; bx < plat.x + plat.width - 14; bx += 8) {
             ctx.fillStyle = (bx % 24 === 0) ? '#991b1b' : ((bx % 16 === 0) ? '#1e40af' : '#166534');
             ctx.fillRect(bx, plat.y + 6, 6, plat.height - 8);
@@ -1966,7 +1926,6 @@ class GameRenderer {
     const isRunning = Math.abs(p.vx) > 0.1 && p.onGround;
     const isCrouching = p.isCrouching && p.onGround;
 
-    // High-quality 2D Pixel-Art Sprite Rendering for revamped Claudio & Jessica!
     if ((charId === 'claudio' && this.claudioSprites && this.claudioSprites.loaded) ||
         (charId === 'jessica' && this.jessicaSprites && this.jessicaSprites.loaded)) {
       ctx.save();
@@ -1974,13 +1933,11 @@ class GameRenderer {
       const py = p.y - camera.y + p.height;
       ctx.translate(px, py);
 
-      // Ground shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.beginPath();
       ctx.ellipse(0, -1, 20, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Yasuo wind aura when Claudio has 2 stacks ready for Tornado (zero-shadowBlur fast path)
       if (charId === 'claudio' && (p.swordStacks || 0) >= 2) {
         ctx.save();
         const auraRx = 26 + Math.sin(this.time * 16) * 4;
@@ -2041,7 +1998,6 @@ class GameRenderer {
         let drawW = 0;
         let drawH = targetH;
         if (charId === 'claudio') {
-          // Preserve Claudio's exact 70px body height while allowing his giant Odachi blade to extend freely!
           const claudioAnchors = {
             idle:    { ax: 0.24, baseH: 140 },
             crouch:  { ax: 0.40, baseH: 140 },
@@ -2058,7 +2014,6 @@ class GameRenderer {
           drawH = img.naturalHeight * pxScale;
           ctx.drawImage(img, -drawW * anc.ax, -drawH + 2 + bob, drawW, drawH);
         } else if (frameKey === 'aim_up' || frameKey === 'aim_up_shoot') {
-          // Keep Jessica's body at exact 70px while raised rifle extends above her hat!
           const pxScale = targetH / 140;
           drawW = img.naturalWidth * pxScale;
           drawH = img.naturalHeight * pxScale;
@@ -2071,7 +2026,6 @@ class GameRenderer {
           ctx.drawImage(img, -drawW * 0.45, -drawH + 2 + bob, drawW, drawH);
         }
 
-        // Massive Odachi Yasuo wind-slash wave during Claudio's sword attack (zero-shadowBlur fast path)
         if (charId === 'claudio' && p.isAttacking) {
           ctx.save();
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
@@ -2086,7 +2040,6 @@ class GameRenderer {
           ctx.arc(30, -34, 72, -0.82, 0.80);
           ctx.stroke();
 
-          // Horizontal piercing wind-thrust streak on combo step 0
           if (p.swordComboStep % 2 === 0) {
             ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
             ctx.lineWidth = 4;
@@ -2098,7 +2051,6 @@ class GameRenderer {
           ctx.restore();
         }
 
-        // Caitlyn Hextech golden headshot prime glint on Jessica's rifle
         if (charId === 'jessica' && ((p.headshotCount || 0) % 4 === 3)) {
           ctx.fillStyle = '#fde047';
           ctx.shadowColor = '#fbbf24';
@@ -2113,7 +2065,6 @@ class GameRenderer {
         ctx.restore();
       }
 
-      // Yasuo 3-pip wind charge indicator above Claudio
       if (charId === 'claudio' && (p.swordStacks || 0) > 0) {
         for (let st = 0; st < 3; st++) {
           ctx.fillStyle = st < p.swordStacks ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)';
@@ -2123,7 +2074,6 @@ class GameRenderer {
         }
       }
 
-      // 1P / 2P tag (zero-shadowBlur crisp pixel outline)
       if (p.playerIndex !== undefined) {
         const tagTxt = p.playerIndex === 0 ? '1P' : '2P';
         ctx.font = 'bold 7px "Press Start 2P", monospace';
@@ -2718,7 +2668,6 @@ class GameRenderer {
     const octx = off.getContext('2d');
     octx.imageSmoothingEnabled = false;
 
-    // Base sprite + Yone/Zed ethereal cyan-crimson spirit infusion (cached once, zero runtime cost!)
     octx.drawImage(src, 0, 0);
     octx.globalCompositeOperation = 'source-atop';
     const grad = octx.createLinearGradient(0, 0, off.width, off.height);
@@ -2739,7 +2688,6 @@ class GameRenderer {
     const cx = wc.x - camera.x + wc.width / 2;
     const cy = wc.y - camera.y + wc.height;
 
-    // 1) Ethereal Soul Tether (Yone E spirit cord) linking Claudio to his Wind Twin
     if (owner && !owner.isDead && !owner.inSlug) {
       const ox = owner.x - camera.x + owner.width / 2;
       const oy = owner.y - camera.y + owner.height * 0.52;
@@ -2789,7 +2737,6 @@ class GameRenderer {
     const anc = claudioAnchors[frameKey] || { ax: 0.45, baseH: 140 };
     const pxScale = 70 / anc.baseH;
 
-    // 2) Spectral dash afterimages
     if (specImg && wc.afterimages && wc.afterimages.length > 0) {
       const dw = specImg.width * pxScale;
       const dh = specImg.height * pxScale;
@@ -2803,11 +2750,9 @@ class GameRenderer {
       });
     }
 
-    // 3) Main Spectral Twin body + swirling spirit ring
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Swirling cyan/crimson spirit vortex at feet
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -2831,7 +2776,6 @@ class GameRenderer {
       ctx.fillRect(-12, -52 + hoverBob, 24, 50);
     }
 
-    // Dual-blade Yone crimson + wind-cyan slash arc when attacking!
     if (wc.isAttacking || wc.isSpinning) {
       ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
       ctx.lineWidth = 8;
@@ -2847,7 +2791,6 @@ class GameRenderer {
     }
     ctx.restore();
 
-    // Remaining Spirit duration bar & crisp tag
     const pct = Math.max(0, wc.life / wc.maxLife);
     ctx.fillStyle = 'rgba(9, 12, 18, 0.75)';
     ctx.fillRect(-18, -80, 36, 3.5);
@@ -2900,7 +2843,6 @@ class GameRenderer {
     const sy = s.y - camera.y + s.height;
     ctx.translate(sx, sy);
 
-    // Shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
     ctx.ellipse(0, -1, 11, 4, 0, 0, Math.PI * 2);
@@ -2933,7 +2875,6 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // 5-Hit Pip Bar + Remaining Time Bar above student
     for (let h = 0; h < s.maxHits; h++) {
       ctx.fillStyle = h < s.hitsLeft ? '#22ff66' : 'rgba(255,255,255,0.2)';
       ctx.fillRect(-12 + h * 5, -45, 4, 3);
@@ -3565,7 +3506,6 @@ class GameRenderer {
       const ey = e.y - camera.y + e.height;
       ctx.translate(ex, ey);
 
-      // Ground / hover shadow
       if (e.type === 'drone') {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
         ctx.beginPath();
@@ -3578,7 +3518,6 @@ class GameRenderer {
         ctx.fill();
       }
 
-      // Select sprite & scale by enemy class
       let img = null;
       let targetH = 62;
       const isFiring = (e.attackFlashTimer && e.attackFlashTimer > 0) || (e.shootTimer !== undefined && e.shootTimer < 0.22);
@@ -3612,7 +3551,6 @@ class GameRenderer {
         const drawW = targetH * (img.naturalWidth / img.naturalHeight);
         ctx.drawImage(img, -drawW * 0.48, -targetH + 2 + hoverY, drawW, targetH);
 
-        // Red targeting laser telegraph for rocket_trooper right before firing!
         if (e.type === 'rocket_trooper' && e.shootTimer > 0 && e.shootTimer < 0.45) {
           ctx.filter = 'none';
           ctx.strokeStyle = 'rgba(255, 36, 68, 0.72)';
@@ -3625,7 +3563,6 @@ class GameRenderer {
           ctx.setLineDash([]);
         }
 
-        // Crimson claw slash arc when beast pounces!
         if (e.type === 'beast' && (!e.onGround || e.pounceTimer > 0)) {
           ctx.filter = 'none';
           ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
@@ -3637,7 +3574,6 @@ class GameRenderer {
         ctx.restore();
       }
 
-      // Crisp overhead mini HP bar when wounded
       if (e.hp < e.maxHp && e.hp > 0) {
         const bw = 30;
         const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -4145,7 +4081,6 @@ class GameRenderer {
     }
     const img = s ? s[`${anim}_${frameIdx}`] : null;
 
-    // Shredded coconut / rotten aura on Phase 2 & 3
     if (!boss.isDead && boss.phase >= 2) {
       ctx.save();
       ctx.strokeStyle = boss.phase === 3 ? 'rgba(132, 204, 22, 0.72)' : 'rgba(245, 158, 11, 0.65)';
@@ -4159,7 +4094,6 @@ class GameRenderer {
     }
 
     ctx.save();
-    // Coco Ralado sprites face RIGHT by default -> flip when facing LEFT (-1)
     ctx.scale(boss.facing === -1 ? -1 : 1, 1);
     if (img && img.complete && img.naturalWidth > 0) {
       const targetH = boss.isDead ? 105 : 156;
@@ -4176,7 +4110,6 @@ class GameRenderer {
     const posY = boss.y - camera.y + boss.height;
     ctx.translate(posX, posY);
 
-    // Human-scale ground shadow
     const groundDist = Math.max(0, 460 - (boss.y + boss.height));
     const shadowScale = Math.max(0.45, 1 - groundDist / 220);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
@@ -4184,7 +4117,6 @@ class GameRenderer {
     ctx.ellipse(0, 2 + groundDist, 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle emerald sovereign aura so human-sized Doom stands out with boss presence
     if (!boss.isDead) {
       ctx.save();
       const auraGrad = ctx.createRadialGradient(0, -38, 4, 0, -38, 44);
@@ -4195,7 +4127,6 @@ class GameRenderer {
       ctx.arc(0, -38, 44, 0, Math.PI * 2);
       ctx.fill();
 
-      // Jet-boot thrusters when hovering or diving
       if (boss.state === 'HOVER' || boss.state === 'DIVE') {
         const jetLen = 10 + Math.sin(this.time * 32) * 4;
         ctx.fillStyle = '#22ff66';
@@ -4213,7 +4144,6 @@ class GameRenderer {
 
     const s = this.doomSprites;
     let img = s ? s.idle : null;
-    // Human boss scale (~78px vs 70px heroes, armored & imposing without being a kaiju!)
     let targetH = 78;
     if (s) {
       if (boss.isDead) {
@@ -4244,7 +4174,6 @@ class GameRenderer {
     }
 
     ctx.save();
-    // Doom sprites face RIGHT by default -> flip when facing LEFT (-1)
     ctx.scale(boss.facing === -1 ? -1 : 1, 1);
     if (img && img.complete && img.naturalWidth > 0) {
       const drawW = targetH * (img.naturalWidth / img.naturalHeight);
@@ -4252,7 +4181,6 @@ class GameRenderer {
     }
     ctx.restore();
 
-    // Hexagonal green arcane force shield scaled to human Doom
     if (!boss.isDead && boss.shieldTimer > 0) {
       ctx.save();
       ctx.strokeStyle = '#22ff66';
@@ -4274,7 +4202,6 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // Floating sovereign crown tag above human-sized Doom
     if (!boss.isDead) {
       ctx.save();
       ctx.fillStyle = '#22ff66';
@@ -4312,7 +4239,6 @@ class GameRenderer {
       else img = (Math.floor(boss.animTime * 4) % 2 === 0) ? s.idle : s.idle2;
     }
 
-    // Orbiting corrupted glowing letters around Analfabetus
     if (!boss.isDead) {
       const glyphs = ['Я', 'Ǝ', '✗', '?', 'A', 'B'];
       ctx.save();
@@ -4331,7 +4257,6 @@ class GameRenderer {
     }
 
     ctx.save();
-    // Analfabetus raw sheet faces RIGHT -> flip when facing LEFT (-1)
     ctx.scale(boss.facing === -1 ? -1 : 1, 1);
     if (img && img.complete && img.naturalWidth > 0) {
       const targetH = boss.isDead ? 105 : 185;
@@ -5226,7 +5151,6 @@ class GameRenderer {
       ctx.translate(p.x, p.y);
 
       if (p.type === 'tornado' || p.type === 'spectral_tornado') {
-        // Spinning multi-layered Yasuo / Yone Spirit whirlwind funnel (zero-shadowBlur fast path)
         const isSpec = p.type === 'spectral_tornado';
         ctx.save();
         for (let i = 0; i < 6; i++) {
@@ -5318,7 +5242,6 @@ class GameRenderer {
         ctx.arc(0, 0, 10, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // White shredded coconut flakes
         ctx.fillStyle = '#fffbeb';
         ctx.fillRect(-5, -4, 4, 2);
         ctx.fillRect(2, 1, 5, 2);

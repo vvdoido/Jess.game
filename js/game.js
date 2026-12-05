@@ -72,11 +72,11 @@ class InputManager {
       case 'p2_right': return !!this.keys['ArrowRight'];
       case 'p2_up': return !!this.keys['ArrowUp'];
       case 'p2_down': return !!this.keys['ArrowDown'];
-      case 'p2_jump': return !!this.keys['Digit1']; // 1 = J
-      case 'p2_shoot': return !!this.keys['Digit2']; // 2 = K
-      case 'p2_bomb': return !!this.keys['Digit3']; // 3 = L
-      case 'p2_execution': return !!this.keys['Digit4']; // 4 = R
-      case 'p2_enter': return !!this.keys['Digit0']; // 0 = E
+      case 'p2_jump': return !!this.keys['Numpad1'];
+      case 'p2_shoot': return !!this.keys['Numpad2'];
+      case 'p2_bomb': return !!this.keys['Numpad3'];
+      case 'p2_execution': return !!this.keys['Numpad4'];
+      case 'p2_enter': return !!this.keys['Numpad0'];
       default: return false;
     }
   }
@@ -92,11 +92,11 @@ class InputManager {
       case 'pause': return !!(this.pressed['Escape'] || this.pressed['KeyP']);
 
 
-      case 'p2_jump': return !!this.pressed['Digit1'];
-      case 'p2_shoot': return !!this.pressed['Digit2'];
-      case 'p2_bomb': return !!this.pressed['Digit3'];
-      case 'p2_execution': return !!this.pressed['Digit4'];
-      case 'p2_enter': return !!this.pressed['Digit0'];
+      case 'p2_jump': return !!this.pressed['Numpad1'];
+      case 'p2_shoot': return !!this.pressed['Numpad2'];
+      case 'p2_bomb': return !!this.pressed['Numpad3'];
+      case 'p2_execution': return !!this.pressed['Numpad4'];
+      case 'p2_enter': return !!this.pressed['Numpad0'];
       default: return false;
     }
   }
@@ -841,7 +841,6 @@ class Game {
       }
 
       if (this.state === 'PLAYING' && !this.isPaused) {
-        // Lock simulation to 60 FPS so 120Hz/144Hz/240Hz PC monitors run at exact 1x speed without double-rendering!
         let steps = 0;
         while (this.accumulator >= FIXED_DT && steps < 3) {
           this.time += FIXED_DT;
@@ -854,7 +853,6 @@ class Game {
         if (steps >= 3) this.accumulator = 0;
         if (stepped) this.render();
       } else {
-        // Throttle menu/overlay rendering to 30 FPS and skip redrawing hidden canvas behind Home/Map screens
         this.menuAccum = (this.menuAccum || 0) + rawDt;
         this.accumulator = 0;
         this.input.clearPressed();
@@ -1309,7 +1307,6 @@ class Game {
                 this.boss.takeDamage(p.damage, this);
               }
 
-              // Jessica's high-impact Hextech shots push the Boss back slightly to keep sniper distance!
               if (p.fromJessica || p.type === 'sniper_bullet' || p.type === 'sniper_headshot') {
                 const pushDir = Math.sign(p.vx) || ((this.boss.x + this.boss.width * 0.5 >= p.x) ? 1 : -1);
                 const pushDist = p.bossKnockback || (p.type === 'sniper_headshot' ? 28 : 15);
