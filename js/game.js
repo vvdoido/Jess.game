@@ -68,15 +68,15 @@ class InputManager {
       case 'pause': return !!(this.keys['Escape'] || this.keys['KeyP']);
 
 
-      case 'p2_left': return !!(this.keys['ArrowLeft'] || this.keys['Numpad4']);
-      case 'p2_right': return !!(this.keys['ArrowRight'] || this.keys['Numpad6']);
-      case 'p2_up': return !!(this.keys['ArrowUp'] || this.keys['Numpad8']);
-      case 'p2_down': return !!(this.keys['ArrowDown'] || this.keys['Numpad5'] || this.keys['Numpad2']);
-      case 'p2_jump': return !!(this.keys['Digit1'] || this.keys['Numpad1'] || this.keys['KeyU']);
-      case 'p2_shoot': return !!(this.keys['Digit2'] || this.keys['Numpad2'] || this.keys['KeyI']);
-      case 'p2_bomb': return !!(this.keys['Digit3'] || this.keys['Numpad3'] || this.keys['KeyO']);
-      case 'p2_execution': return !!(this.keys['Digit4'] || this.keys['Numpad7'] || this.keys['KeyY']);
-      case 'p2_enter': return !!(this.keys['Digit0'] || this.keys['Numpad0'] || this.keys['KeyP']);
+      case 'p2_left': return !!this.keys['ArrowLeft'];
+      case 'p2_right': return !!this.keys['ArrowRight'];
+      case 'p2_up': return !!this.keys['ArrowUp'];
+      case 'p2_down': return !!this.keys['ArrowDown'];
+      case 'p2_jump': return !!this.keys['Digit1']; // 1 = J
+      case 'p2_shoot': return !!this.keys['Digit2']; // 2 = K
+      case 'p2_bomb': return !!this.keys['Digit3']; // 3 = L
+      case 'p2_execution': return !!this.keys['Digit4']; // 4 = R
+      case 'p2_enter': return !!this.keys['Digit0']; // 0 = E
       default: return false;
     }
   }
@@ -92,11 +92,11 @@ class InputManager {
       case 'pause': return !!(this.pressed['Escape'] || this.pressed['KeyP']);
 
 
-      case 'p2_jump': return !!(this.pressed['Digit1'] || this.pressed['Numpad1'] || this.pressed['KeyU']);
-      case 'p2_shoot': return !!(this.pressed['Digit2'] || this.pressed['Numpad2'] || this.pressed['KeyI']);
-      case 'p2_bomb': return !!(this.pressed['Digit3'] || this.pressed['Numpad3'] || this.pressed['KeyO']);
-      case 'p2_execution': return !!(this.pressed['Digit4'] || this.pressed['Numpad7'] || this.pressed['KeyY']);
-      case 'p2_enter': return !!(this.pressed['Digit0'] || this.pressed['Numpad0'] || this.pressed['KeyP']);
+      case 'p2_jump': return !!this.pressed['Digit1'];
+      case 'p2_shoot': return !!this.pressed['Digit2'];
+      case 'p2_bomb': return !!this.pressed['Digit3'];
+      case 'p2_execution': return !!this.pressed['Digit4'];
+      case 'p2_enter': return !!this.pressed['Digit0'];
       default: return false;
     }
   }
