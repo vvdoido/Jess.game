@@ -78,6 +78,7 @@ class GameRenderer {
       hang: [],
       climb: [],
       fall: [],
+      boulder: null,
       loaded: false
     };
     
@@ -100,7 +101,23 @@ class GameRenderer {
     };
     
     let kongLoadCount = 0;
-    const totalKongFrames = Object.values(kongAnimations).reduce((a, b) => a + b, 0);
+    const totalKongFrames = Object.values(kongAnimations).reduce((a, b) => a + b, 0) + 1;
+
+    const boulderImg = new Image();
+    boulderImg.onload = () => {
+      kongLoadCount++;
+      if (kongLoadCount === totalKongFrames) {
+        this.kongSprites.loaded = true;
+      }
+    };
+    boulderImg.onerror = () => {
+      kongLoadCount++;
+      if (kongLoadCount === totalKongFrames) {
+        this.kongSprites.loaded = true;
+      }
+    };
+    boulderImg.src = 'assets/kong/boulder.png';
+    this.kongSprites.boulder = boulderImg;
     
     Object.keys(kongAnimations).forEach(animName => {
       const frameCount = kongAnimations[animName];
@@ -1426,31 +1443,79 @@ class GameRenderer {
     ctx.save();
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
     ctx.imageSmoothingEnabled = false;
+    this.time = t || this.time || 0;
+
+    let sectorLabel = '';
 
     if (mapId === 2) {
-      const sectors = ['symbiote_city', 'latveria', 'ruined_library'];
+      const sectors = [
+        { key: 'symbiote_city', label: '01 // PRAIA TROPICAL' },
+        { key: 'latveria', label: '02 // FUTURO VERDE' },
+        { key: 'ruined_library', label: '03 // BIBLIOTECA' }
+      ];
       const segDur = 4.5;
       const fadeDur = 0.9;
       const cycle = (t % (segDur * sectors.length));
       const idx = Math.floor(cycle / segDur);
       const localT = cycle - idx * segDur;
-      const curKey = sectors[idx];
-      const nextKey = sectors[(idx + 1) % sectors.length];
+      const cur = sectors[idx];
+      const next = sectors[(idx + 1) % sectors.length];
       const panX = t * 55;
+      sectorLabel = cur.label;
 
-      this.drawSectorLivingBackdrop(ctx, curKey, panX, canvasWidth, canvasHeight, 1, t);
+      this.drawSectorLivingBackdrop(ctx, cur.key, panX, canvasWidth, canvasHeight, 1, t);
       if (localT > segDur - fadeDur) {
         const blend = (localT - (segDur - fadeDur)) / fadeDur;
-        this.drawSectorLivingBackdrop(ctx, nextKey, panX, canvasWidth, canvasHeight, blend, t);
+        this.drawSectorLivingBackdrop(ctx, next.key, panX, canvasWidth, canvasHeight, blend, t);
       }
     } else {
-      const panX = t * 48;
-      this.drawSectorLivingBackdrop(ctx, 'map1_preview', panX, canvasWidth, canvasHeight, 1, t);
+      const sectors = [
+        { camBase: 200, label: '01 // TÓQUIO NEON' },
+        { camBase: 1450, label: '02 // AMAZÔNIA' },
+        { camBase: 2700, label: '03 // PARIS' },
+        { camBase: 3950, label: '04 // EGITO' },
+        { camBase: 5500, label: '05 // NEW YORK' }
+      ];
+      const segDur = 3.8;
+      const fadeDur = 0.8;
+      const cycle = (t % (segDur * sectors.length));
+      const idx = Math.floor(cycle / segDur);
+      const localT = cycle - idx * segDur;
+      const cur = sectors[idx];
+      const next = sectors[(idx + 1) % sectors.length];
+      sectorLabel = cur.label;
+
+      const scaleX = canvasWidth / 960;
+      const scaleY = canvasHeight / 540;
+      ctx.save();
+      ctx.scale(scaleX, scaleY);
+      this.drawParallaxBackground(ctx, { x: cur.camBase + localT * 48, y: 0 }, 960, 540, 7200, 1);
+      if (localT > segDur - fadeDur) {
+        const blend = (localT - (segDur - fadeDur)) / fadeDur;
+        ctx.save();
+        ctx.globalAlpha = blend;
+        this.drawParallaxBackground(ctx, { x: next.camBase + (localT - (segDur - fadeDur)) * 48, y: 0 }, 960, 540, 7200, 1);
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
     for (let y = 0; y < canvasHeight; y += 3) {
       ctx.fillRect(0, y, canvasWidth, 1);
+    }
+
+    if (sectorLabel) {
+      ctx.fillStyle = 'rgba(9, 10, 14, 0.82)';
+      ctx.fillRect(8, canvasHeight - 26, 178, 18);
+      ctx.strokeStyle = mapId === 2 ? '#22ff66' : '#00d9ff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8.5, canvasHeight - 25.5, 177, 17);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sectorLabel, 14, canvasHeight - 16.5);
     }
     ctx.restore();
   }
@@ -1841,6 +1906,17 @@ class GameRenderer {
             ctx.arc(rx, plat.y + plat.height / 2, 3, 0, Math.PI * 2);
             ctx.fill();
           }
+        }
+
+        if (plat.moving && !isMap2Biome) {
+          const thrusters = 6 + (Math.floor(this.time * 14) % 3) * 3;
+          const thrusterColor = biome === 'brazil' ? '#52b788' : (biome === 'egypt' ? '#fbbf24' : (biome === 'newyork' ? '#ff5500' : '#00d9ff'));
+          ctx.fillStyle = thrusterColor;
+          ctx.fillRect(plat.x + 14, plat.y + plat.height + 1, 12, thrusters);
+          ctx.fillRect(plat.x + plat.width - 26, plat.y + plat.height + 1, 12, thrusters);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(plat.x + 17, plat.y + plat.height + 1, 6, 3);
+          ctx.fillRect(plat.x + plat.width - 23, plat.y + plat.height + 1, 6, 3);
         }
       }
     });
@@ -4910,49 +4986,70 @@ class GameRenderer {
     const renderY = (boss.cinematicY ?? boss.y) + (boss.bodyBob || 0);
     const screenX = renderX - camera.x;
     const screenY = renderY - camera.y;
+    const groundScreenY = (boss.groundY !== undefined ? boss.groundY : boss.y) - camera.y + boss.height;
+    const airHeight = Math.max(0, (boss.groundY !== undefined ? boss.groundY : boss.y) - boss.y);
+    const shadowScale = Math.max(0.45, 1 - airHeight / 320);
 
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillStyle = `rgba(0, 0, 0, ${(0.48 * shadowScale).toFixed(2)})`;
     ctx.beginPath();
-    ctx.ellipse(screenX + boss.width / 2, screenY + boss.height + 10, boss.width * 0.4, 20, 0, 0, Math.PI * 2);
+    ctx.ellipse(screenX + boss.width / 2, groundScreenY - 2, boss.width * 0.45 * shadowScale, 16 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
     ctx.translate(screenX, screenY);
 
-
     if (boss.flashTimer > 0) {
-      ctx.globalAlpha = 0.7 + Math.sin(boss.flashTimer * 30) * 0.3;
-      ctx.filter = 'brightness(2) saturate(0.3)';
+      ctx.globalAlpha = 0.75 + Math.sin(boss.flashTimer * 35) * 0.25;
+      ctx.filter = 'brightness(2.2) saturate(0.35)';
     }
-
 
     let spriteArray = this.kongSprites.idle;
     let frameIndex = 0;
     
     if (this.kongSprites.loaded) {
-      const duration = boss.getStateDuration(boss.state);
+      const duration = Math.max(0.05, boss.getStateDuration(boss.state));
       const progress = Math.max(0, Math.min(1, 1 - (boss.stateTimer || 0) / duration));
       
       switch (boss.state) {
         case 'WALK':
           spriteArray = this.kongSprites.walk;
-          frameIndex = Math.floor((boss.animTimer || 0) * 7) % spriteArray.length;
+          frameIndex = Math.floor((boss.animTimer || 0) * 8) % spriteArray.length;
           break;
         
         case 'PUNCH_COMBO':
         case 'PUNCH_LEFT':
-        case 'PUNCH_RIGHT':
+        case 'PUNCH_RIGHT': {
           spriteArray = this.kongSprites.punch;
-          frameIndex = Math.floor(progress * spriteArray.length);
+          const comboCycles = boss.maxCombo || 3;
+          const subProgress = (progress * comboCycles) % 1;
+          frameIndex = Math.floor(subProgress * spriteArray.length);
           frameIndex = Math.max(0, Math.min(spriteArray.length - 1, frameIndex));
           break;
+        }
         
         case 'GROUND_SLAM':
         case 'BERSERKER_SLAM':
-          spriteArray = this.kongSprites.slam;
-          frameIndex = Math.floor(progress * spriteArray.length);
+          if (progress < 0.32 && this.kongSprites.jump.length > 0) {
+            spriteArray = this.kongSprites.jump;
+            frameIndex = Math.floor((progress / 0.32) * spriteArray.length);
+          } else {
+            spriteArray = this.kongSprites.slam;
+            frameIndex = Math.floor(((progress - 0.32) / 0.68) * spriteArray.length);
+          }
           frameIndex = Math.max(0, Math.min(spriteArray.length - 1, frameIndex));
+          break;
+
+        case 'SEISMIC_LEAP':
+          if (!boss.onGround && boss.vy < 0) {
+            spriteArray = this.kongSprites.jump;
+            frameIndex = Math.floor((boss.animTimer || 0) * 10) % spriteArray.length;
+          } else if (!boss.onGround && boss.vy >= 0) {
+            spriteArray = this.kongSprites.fall;
+            frameIndex = Math.floor((boss.animTimer || 0) * 10) % spriteArray.length;
+          } else {
+            spriteArray = this.kongSprites.slam;
+            frameIndex = spriteArray.length - 1;
+          }
           break;
         
         case 'THROW_BOULDER':
@@ -4967,7 +5064,7 @@ class GameRenderer {
         case 'INTRO_ROAR':
         case 'ROAR_TAUNT':
           spriteArray = this.kongSprites.roar;
-          frameIndex = Math.floor(progress * spriteArray.length) % spriteArray.length;
+          frameIndex = Math.floor((boss.animTimer || 0) * 8) % spriteArray.length;
           break;
         
         case 'HURT':
@@ -4978,70 +5075,69 @@ class GameRenderer {
         
         case 'DYING':
           spriteArray = this.kongSprites.death;
-          frameIndex = Math.floor(progress * spriteArray.length);
+          frameIndex = Math.floor(Math.min(1, boss.deathAnimProgress || progress) * spriteArray.length);
           frameIndex = Math.max(0, Math.min(spriteArray.length - 1, frameIndex));
           break;
         
         case 'RUN':
           spriteArray = this.kongSprites.run;
-          frameIndex = Math.floor((boss.animTimer || 0) * 11) % spriteArray.length;
+          frameIndex = Math.floor((boss.animTimer || 0) * 12) % spriteArray.length;
           break;
         
         default:
           spriteArray = this.kongSprites.idle;
-          frameIndex = Math.floor((boss.animTimer || 0) * 5) % spriteArray.length;
+          frameIndex = Math.floor((boss.animTimer || 0) * 5.5) % spriteArray.length;
           break;
       }
-
 
       if (!spriteArray || spriteArray.length === 0) {
         spriteArray = this.kongSprites.idle;
         frameIndex = 0;
       }
-      
 
       frameIndex = Math.max(0, Math.min(spriteArray.length - 1, frameIndex));
 
       const sprite = spriteArray[frameIndex];
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-        const spriteScale = boss.spriteScale || 2.0;
+        const spriteScale = boss.spriteScale || 3.0;
         const w = sprite.width * spriteScale;
         const h = sprite.height * spriteScale;
         
         ctx.save();
-        ctx.translate(boss.width / 2, boss.height / 2);
+        // Anchor Kong at bottom-center so feet stay planted on the ground across all sprite sizes
+        ctx.translate(boss.width / 2, boss.height);
         ctx.scale(boss.facing, 1);
-        
 
-        const breathe = Math.sin(boss.animTimer * 3) * 2;
+        if (boss.phase >= 2 && !boss.isDead) {
+          ctx.shadowColor = boss.phase === 3 ? '#ff1e00' : '#ff7700';
+          ctx.shadowBlur = boss.phase === 3 ? 22 : 12;
+        }
+
+        const breathe = boss.state === 'IDLE' ? Math.sin((boss.animTimer || 0) * 3.5) * 1.5 : 0;
         ctx.translate(0, breathe);
-        
         ctx.rotate(boss.impactTilt || 0);
-        
-
         ctx.imageSmoothingEnabled = false;
         
-        ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
+        ctx.drawImage(sprite, -w / 2, -h, w, h);
+        ctx.shadowBlur = 0;
         ctx.restore();
       } else {
-
         this.drawKongFallback(ctx, boss);
       }
     } else {
-
       this.drawKongFallback(ctx, boss);
     }
 
     ctx.restore();
 
-
-    ctx.fillStyle = '#8b4513';
+    ctx.fillStyle = boss.phase === 3 ? '#ff3300' : '#f59e0b';
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 3;
     ctx.font = 'bold 14px Arial';
     ctx.textAlign = 'center';
-    ctx.strokeText('KING KONG', screenX + boss.width / 2, screenY - 15);
-    ctx.fillText('KING KONG', screenX + boss.width / 2, screenY - 15);
+    const title = boss.phase === 3 ? 'KING KONG [BERSERK]' : 'KING KONG';
+    ctx.strokeText(title, screenX + boss.width / 2, screenY + boss.height - 230);
+    ctx.fillText(title, screenX + boss.width / 2, screenY + boss.height - 230);
   }
   
 

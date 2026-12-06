@@ -49,6 +49,14 @@ class LevelMap {
     });
   }
 
+  addMovingPlat(x, y, width, height, biome, moveAxis, moveRange, moveSpeed, movePhase = 0, moveRangeY = 28) {
+    this.platforms.push({
+      x, y, baseX: x, baseY: y, dx: 0, dy: 0,
+      width, height, isGround: false, biome,
+      moving: true, moveAxis, moveRange, moveRangeY, moveSpeed, movePhase
+    });
+  }
+
   initLevel() {
     const H = this.height;
 
@@ -74,35 +82,35 @@ class LevelMap {
 
     this.platforms.push({ x: 250, y: H - 180, width: 220, height: 18, isGround: false, biome: 'tokyo' });
     this.platforms.push({ x: 550, y: H - 240, width: 260, height: 18, isGround: false, biome: 'tokyo' });
-    this.platforms.push({ x: 880, y: H - 190, width: 240, height: 18, isGround: false, biome: 'tokyo' });
+    this.addMovingPlat(890, H - 210, 175, 18, 'tokyo', 'y', 45, 1.8, 0.2);
     this.platforms.push({ x: 1080, y: H - 280, width: 140, height: 18, isGround: false, biome: 'tokyo' });
 
 
     this.platforms.push({ x: 1400, y: H - 180, width: 240, height: 18, isGround: false, biome: 'brazil' });
-    this.platforms.push({ x: 1700, y: H - 240, width: 280, height: 18, isGround: false, biome: 'brazil' });
+    this.addMovingPlat(1730, H - 235, 185, 18, 'brazil', 'x', 85, 1.5, 0.8);
     this.platforms.push({ x: 2050, y: H - 180, width: 260, height: 18, isGround: false, biome: 'brazil' });
-    this.platforms.push({ x: 2240, y: H - 275, width: 150, height: 18, isGround: false, biome: 'brazil' });
+    this.addMovingPlat(2250, H - 265, 155, 18, 'brazil', 'y', 42, 2.0, 1.9);
 
 
     this.platforms.push({ x: 2650, y: H - 190, width: 240, height: 18, isGround: false, biome: 'europe' });
-    this.platforms.push({ x: 2950, y: H - 260, width: 300, height: 18, isGround: false, biome: 'europe' });
+    this.addMovingPlat(2990, H - 250, 180, 18, 'europe', 'orbit', 65, 1.6, 0.5, 28);
     this.platforms.push({ x: 3320, y: H - 190, width: 240, height: 18, isGround: false, biome: 'europe' });
     this.platforms.push({ x: 3500, y: H - 275, width: 150, height: 18, isGround: false, biome: 'europe' });
 
 
     this.platforms.push({ x: 3850, y: H - 210, width: 260, height: 20, isGround: false, biome: 'egypt' });
-    this.platforms.push({ x: 4180, y: H - 260, width: 210, height: 20, isGround: false, biome: 'egypt' });
-    this.platforms.push({ x: 4480, y: H - 190, width: 180, height: 20, isGround: false, biome: 'egypt' });
+    this.addMovingPlat(4190, H - 255, 185, 20, 'egypt', 'y', 48, 1.9, 0.4);
+    this.addMovingPlat(4510, H - 205, 180, 20, 'egypt', 'x', 90, 1.7, 1.4);
 
 
 
     this.platforms.push({ x: 5300, y: H - 170, width: 200, height: 20, isGround: false, biome: 'newyork' });
-    this.platforms.push({ x: 5550, y: H - 250, width: 240, height: 20, isGround: false, biome: 'newyork' });
+    this.addMovingPlat(5580, H - 245, 185, 20, 'newyork', 'y', 46, 1.8, 0.3);
     this.platforms.push({ x: 5850, y: H - 200, width: 180, height: 20, isGround: false, biome: 'newyork' });
     this.platforms.push({ x: 6100, y: H - 290, width: 220, height: 20, isGround: false, biome: 'newyork' });
-    this.platforms.push({ x: 6380, y: H - 210, width: 200, height: 20, isGround: false, biome: 'newyork' });
+    this.addMovingPlat(6400, H - 220, 175, 20, 'newyork', 'orbit', 55, 1.7, 1.1, 26);
     this.platforms.push({ x: 6650, y: H - 260, width: 250, height: 20, isGround: false, biome: 'newyork' });
-    this.platforms.push({ x: 6950, y: H - 190, width: 180, height: 20, isGround: false, biome: 'newyork' });
+    this.addMovingPlat(6950, H - 210, 170, 20, 'newyork', 'y', 42, 2.0, 2.2);
 
 
     this.destructibles = [
@@ -125,7 +133,7 @@ class LevelMap {
 
       { id: 11, x: 4020, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'egypt', hp: 20, destroyed: false },
       { id: 12, x: 4330, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'egypt', hp: 20, destroyed: false },
-      { id: 13, x: 4210, y: H - 292, width: 32, height: 32, type: 'crate', biome: 'egypt', hp: 30, destroyed: false },
+      { id: 13, x: 3930, y: H - 242, width: 32, height: 32, type: 'crate', biome: 'egypt', hp: 30, destroyed: false },
 
 
       { id: 14, x: 5350, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'newyork', hp: 20, destroyed: false },
@@ -141,10 +149,10 @@ class LevelMap {
     this.powSpawns = [
       { x: 340, y: H - 222, reward: 'HMG' },
       { x: 1050, y: H - 122, reward: 'SHOTGUN' },
-      { x: 1750, y: H - 282, reward: 'ROCKET' },
+      { x: 1470, y: H - 222, reward: 'ROCKET' },
       { x: 2850, y: H - 122, reward: 'FLAME' },
       { x: 3500, y: H - 122, reward: 'LASER' },
-      { x: 5600, y: H - 292, reward: 'HMG' },
+      { x: 5360, y: H - 212, reward: 'HMG' },
       { x: 6150, y: H - 332, reward: 'ROCKET' }
     ];
 
@@ -246,13 +254,7 @@ class LevelMap {
     this.platforms.push({ x: 2400, y: H - 80, width: 2400, height: 80, isGround: true, biome: 'latveria' });
     this.platforms.push({ x: 4800, y: H - 80, width: 2400, height: 80, isGround: true, biome: 'ruined_library' });
 
-    const addMovingPlat = (x, y, width, height, biome, moveAxis, moveRange, moveSpeed, movePhase = 0, moveRangeY = 28) => {
-      this.platforms.push({
-        x, y, baseX: x, baseY: y, dx: 0, dy: 0,
-        width, height, isGround: false, biome,
-        moving: true, moveAxis, moveRange, moveRangeY, moveSpeed, movePhase
-      });
-    };
+    const addMovingPlat = this.addMovingPlat.bind(this);
 
     this.platforms.push({ x: 240, y: H - 175, width: 210, height: 18, isGround: false, biome: 'symbiote_city' });
     addMovingPlat(560, H - 220, 175, 18, 'symbiote_city', 'y', 48, 1.8, 0);

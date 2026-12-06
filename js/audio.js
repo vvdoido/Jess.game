@@ -17,16 +17,44 @@ class SoundSystem {
     this._cachedDeepVoice = null;
     this._announceTimer = null;
     this._noiseBuffer = null;
+    this._unlocked = false;
+    this._setupMobileUnlock();
+  }
+
+  _setupMobileUnlock() {
+    if (typeof window === 'undefined') return;
+    const onGesture = () => {
+      this.unlock();
+    };
+    ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'keydown'].forEach(evt => {
+      window.addEventListener(evt, onGesture, { passive: true, capture: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.resume();
+      }
+    });
+    window.addEventListener('pageshow', () => this.resume());
+    window.addEventListener('focus', () => this.resume());
+  }
+
+  _configureAudioSession() {
+    try {
+      if (typeof navigator !== 'undefined' && 'audioSession' in navigator) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (e) {}
   }
 
   init() {
+    this._configureAudioSession();
     if (this.ctx) return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AudioCtx();
       
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.7;
+      this.masterGain.gain.value = this.isMuted ? 0 : 0.7;
       this.masterGain.connect(this.ctx.destination);
 
       this.bgmGain = this.ctx.createGain();
@@ -48,11 +76,38 @@ class SoundSystem {
     }
   }
 
-  resume() {
-    if (this.ctx && this.ctx.state === 'suspended') {
-      return this.ctx.resume().catch(() => {});
+  unlock() {
+    this._configureAudioSession();
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+
+    if (this.ctx.state !== 'running') {
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch (e) {}
     }
-    return Promise.resolve();
+
+    if (!this._unlocked || this.ctx.state !== 'running') {
+      try {
+        const silentBuf = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        if (this.ctx.state === 'running') {
+          this._unlocked = true;
+        }
+      } catch (e) {}
+    }
+  }
+
+  resume() {
+    this._configureAudioSession();
+    if (this.ctx && this.ctx.state !== 'running') {
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch (e) {}
+    }
   }
 
   toggleMute() {
@@ -1102,10 +1157,6 @@ class SoundSystem {
 
   startBGM() {
     if (this.bgmPlaying || !this.ctx) return;
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().then(() => this.startBGM()).catch(() => {});
-      return;
-    }
     this.bgmPlaying = true;
     this.bgmStep = 0;
 
@@ -1115,7 +1166,7 @@ class SoundSystem {
     const stepDuration = 60 / (this.tempo * 2);
 
     this.bgmInterval = setInterval(() => {
-      if (!this.bgmPlaying || !this.ctx || this.isMuted) return;
+      if (!this.bgmPlaying || !this.ctx || this.isMuted || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
 
 
@@ -1196,7 +1247,7 @@ class SoundSystem {
       const stepDuration = 60 / (this.tempo * 2);
 
       this.bgmInterval = setInterval(() => {
-        if (!this.bgmPlaying || !this.ctx || this.isMuted) return;
+        if (!this.bgmPlaying || !this.ctx || this.isMuted || this.ctx.state !== 'running') return;
         const now = this.ctx.currentTime;
 
         const bFreq = bassNotes[this.bgmStep % bassNotes.length];

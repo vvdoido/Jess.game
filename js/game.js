@@ -119,6 +119,7 @@ class InputManager {
       const press = (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
+        if (typeof audio !== 'undefined' && audio.unlock) audio.unlock();
         this.keys[key] = true;
         this.pressed[key] = true;
         el.classList.add('active');
@@ -669,11 +670,8 @@ class Game {
     if (pauseScreen) pauseScreen.style.display = 'none';
     
     audio.init();
-    audio.resume().then(() => {
-      if (!audio.isMuted) audio.startBGM();
-    }).catch(() => {
-      audio.startBGM();
-    });
+    audio.resume();
+    audio.startBGM();
 
     const charAnnounce1 = this.p1Character.toUpperCase();
     const charAnnounce2 = this.p2Character.toUpperCase();
@@ -1302,37 +1300,36 @@ class Game {
 
 
         if ((!hit || isTornadoProj) && this.boss && !this.boss.isDead) {
-          const hitBoss = this.boss;
-          if (!(p.hitSet && p.hitSet.has(hitBoss))) {
-            if (p.x + pad > hitBoss.x && p.x - pad < hitBoss.x + hitBoss.width && p.y + pad > hitBoss.y && p.y - pad < hitBoss.y + hitBoss.height) {
-              if (hitBoss.isAnalfabetus && isStudentProj) {
-                hitBoss.takeDamage(p.damage, this, true);
+          if (!(p.hitSet && p.hitSet.has(this.boss))) {
+            if (p.x + pad > this.boss.x && p.x - pad < this.boss.x + this.boss.width && p.y + pad > this.boss.y && p.y - pad < this.boss.y + this.boss.height) {
+              if (this.boss.isAnalfabetus && isStudentProj) {
+                this.boss.takeDamage(p.damage, this, true);
               } else {
-                hitBoss.takeDamage(p.damage, this);
+                this.boss.takeDamage(p.damage, this);
               }
 
               if (p.fromJessica || p.type === 'sniper_bullet' || p.type === 'sniper_headshot') {
-                const pushDir = Math.sign(p.vx) || ((hitBoss.x + hitBoss.width * 0.5 >= p.x) ? 1 : -1);
+                const pushDir = Math.sign(p.vx) || ((this.boss.x + this.boss.width * 0.5 >= p.x) ? 1 : -1);
                 const pushDist = p.bossKnockback || (p.type === 'sniper_headshot' ? 28 : 15);
-                const minBossX = Math.max(hitBoss.minArenaX || 40, this.camera.x + 28);
+                const minBossX = Math.max(this.boss.minArenaX || 40, this.camera.x + 28);
                 const maxBossX = Math.min(
-                  hitBoss.maxArenaX || (this.map.width - hitBoss.width - 24),
-                  this.camera.x + this.canvas.width - hitBoss.width - 22
+                  this.boss.maxArenaX || (this.map.width - this.boss.width - 24),
+                  this.camera.x + this.canvas.width - this.boss.width - 22
                 );
                 if (maxBossX > minBossX) {
-                  hitBoss.x = Math.max(minBossX, Math.min(maxBossX, hitBoss.x + pushDir * pushDist));
+                  this.boss.x = Math.max(minBossX, Math.min(maxBossX, this.boss.x + pushDir * pushDist));
                 } else {
-                  hitBoss.x += pushDir * pushDist;
+                  this.boss.x += pushDir * pushDist;
                 }
-                if (typeof hitBoss.recoilX === 'number') {
-                  hitBoss.recoilX = Math.max(-26, Math.min(26, hitBoss.recoilX + pushDir * 6));
+                if (typeof this.boss.recoilX === 'number') {
+                  this.boss.recoilX = Math.max(-26, Math.min(26, this.boss.recoilX + pushDir * 6));
                 }
-                if (hitBoss.vx && Math.sign(hitBoss.vx) !== pushDir) {
-                  hitBoss.vx *= 0.35;
+                if (this.boss.vx && Math.sign(this.boss.vx) !== pushDir) {
+                  this.boss.vx *= 0.35;
                 }
               }
 
-              if (p.hitSet) p.hitSet.add(hitBoss);
+              if (p.hitSet) p.hitSet.add(this.boss);
               hit = true;
             }
           }
