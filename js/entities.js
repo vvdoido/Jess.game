@@ -2915,6 +2915,13 @@ class KingGhidorahBoss {
 
     this.impactTilt += (0 - this.impactTilt) * 7 * dt;
     this.recoilX += (0 - this.recoilX) * 6 * dt;
+    if (this.shockwaves && this.shockwaves.length > 0) {
+      this.shockwaves = this.shockwaves.filter(sw => {
+        sw.radius += sw.speed * dt;
+        sw.life -= dt;
+        return sw.life > 0;
+      });
+    }
 
     if (this.isDead || this.state === 'DYING') {
       this.vx = 0;
@@ -3425,9 +3432,9 @@ class KingKongBoss {
     this.x = x;
     this.y = y;
     this.groundY = y;
-    this.width = 240;
-    this.height = 280;
-    this.spriteScale = 3.0;
+    this.width = 280;
+    this.height = 340;
+    this.spriteScale = 4.0;
 
     this.hp = 32000;
     this.maxHp = 32000;
@@ -3467,13 +3474,14 @@ class KingKongBoss {
     this.boulderCooldown = 0;
     this.carThrowCooldown = 0;
     this.leapCooldown = 1.5;
-    this.buildingClimbCooldown = 8.0;
+    this.buildingClimbCooldown = 9.0;
     this.buildingX = 6840;
-    this.buildingW = 165;
-    this.buildingH = 380;
+    this.buildingW = 190;
+    this.buildingH = 420;
     this.diveTargetX = x;
     this.climbPhase = 'NONE';
-    this.climbPending = false;
+    this.climbPending = true;
+    this.shockwaves = [];
 
     this.animTime = 0;
     this.bodyBob = 0;
@@ -3501,6 +3509,13 @@ class KingKongBoss {
 
     this.impactTilt += (0 - this.impactTilt) * 7 * dt;
     this.recoilX += (0 - this.recoilX) * 6 * dt;
+    if (this.shockwaves && this.shockwaves.length > 0) {
+      this.shockwaves = this.shockwaves.filter(sw => {
+        sw.radius += sw.speed * dt;
+        sw.life -= dt;
+        return sw.life > 0;
+      });
+    }
     
 
     this.bodyBob = this.onGround ? (Math.sin(this.animTime * 2.5) * 2 + Math.cos(this.animTime * 1.8) * 1.5) : 0;
@@ -3545,6 +3560,7 @@ class KingKongBoss {
           game.cinematicFlash = 0.5;
           game.cinematicFlashColor = '#ff3300';
           game.addFloatingText(this.x + this.width / 2, this.y - 40, '🦍 KING KONG - O REI DE MANHATTAN! 🦍', '#ff4400', 18);
+          this.spawnShockwave(this.x + this.width / 2, this.y + this.height, '#ff5500');
           this.transition('IDLE');
         }
         break;
@@ -3717,6 +3733,7 @@ class KingKongBoss {
           game.triggerScreenShake(26, 0.7);
           game.cinematicFlash = 0.4;
           game.cinematicFlashColor = '#ff5500';
+          this.spawnShockwave(this.x + this.width / 2, this.y + this.height, '#ff6600');
           this.damageNearbyPlayers(this.x + this.width / 2, this.y + this.height, 340, this.phase === 3 ? 58 : 46, game);
           for (let i = 0; i < 18; i++) {
             const spreadDist = (i - 9) * 32;
@@ -3786,6 +3803,7 @@ class KingKongBoss {
           game.triggerScreenShake(32, 0.9);
           game.cinematicFlash = 0.55;
           game.cinematicFlashColor = '#ff2200';
+          this.spawnShockwave(this.x + this.width / 2, this.y + this.height, '#ff2200');
           this.damageHalfLifePlayers(this.x + this.width / 2, this.y + this.height, 220, game);
           for (let i = 0; i < 24; i++) {
             const spreadDist = (i - 12) * 28;
@@ -3967,6 +3985,11 @@ class KingKongBoss {
     }
   }
 
+  spawnShockwave(x, y, color = '#ff5500') {
+    if (!this.shockwaves) this.shockwaves = [];
+    this.shockwaves.push({ x, y, radius: 30, speed: 520, life: 0.65, maxLife: 0.65, color });
+  }
+
   startBuildingClimb(targetP, game) {
     const goRight = (this.x + this.width / 2) >= 6150;
     this.buildingX = goRight ? 6840 : 5320;
@@ -4060,7 +4083,7 @@ class KingKongBoss {
     this.runSpeed = phase === 3 ? 7.8 : 6.6;
     this.isBerserker = phase === 3;
     this.attackCooldown = 0.4;
-    if (phase === 2) {
+    if (phase >= 2) {
       this.climbPending = true;
     }
     game.triggerScreenShake(phase === 3 ? 24 : 14, 0.6);

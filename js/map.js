@@ -81,20 +81,20 @@ class LevelMap {
 
 
     this.platforms.push({ x: 250, y: H - 180, width: 220, height: 18, isGround: false, biome: 'tokyo' });
-    this.platforms.push({ x: 550, y: H - 240, width: 260, height: 18, isGround: false, biome: 'tokyo' });
-    this.addMovingPlat(890, H - 210, 175, 18, 'tokyo', 'y', 45, 1.8, 0.2);
+    this.addMovingPlat(550, H - 235, 195, 18, 'tokyo', 'x', 75, 1.5, 0.0);
+    this.addMovingPlat(890, H - 210, 175, 18, 'tokyo', 'y', 48, 1.8, 0.4);
     this.platforms.push({ x: 1080, y: H - 280, width: 140, height: 18, isGround: false, biome: 'tokyo' });
 
 
     this.platforms.push({ x: 1400, y: H - 180, width: 240, height: 18, isGround: false, biome: 'brazil' });
     this.addMovingPlat(1730, H - 235, 185, 18, 'brazil', 'x', 85, 1.5, 0.8);
-    this.platforms.push({ x: 2050, y: H - 180, width: 260, height: 18, isGround: false, biome: 'brazil' });
+    this.addMovingPlat(2050, H - 195, 185, 18, 'brazil', 'orbit', 55, 1.7, 1.2, 24);
     this.addMovingPlat(2250, H - 265, 155, 18, 'brazil', 'y', 42, 2.0, 1.9);
 
 
     this.platforms.push({ x: 2650, y: H - 190, width: 240, height: 18, isGround: false, biome: 'europe' });
     this.addMovingPlat(2990, H - 250, 180, 18, 'europe', 'orbit', 65, 1.6, 0.5, 28);
-    this.platforms.push({ x: 3320, y: H - 190, width: 240, height: 18, isGround: false, biome: 'europe' });
+    this.addMovingPlat(3320, H - 205, 185, 18, 'europe', 'y', 44, 1.9, 1.3);
     this.platforms.push({ x: 3500, y: H - 275, width: 150, height: 18, isGround: false, biome: 'europe' });
 
 
@@ -107,7 +107,7 @@ class LevelMap {
     this.platforms.push({ x: 5300, y: H - 170, width: 200, height: 20, isGround: false, biome: 'newyork' });
     this.addMovingPlat(5580, H - 245, 185, 20, 'newyork', 'y', 46, 1.8, 0.3);
     this.platforms.push({ x: 5850, y: H - 200, width: 180, height: 20, isGround: false, biome: 'newyork' });
-    this.platforms.push({ x: 6100, y: H - 290, width: 220, height: 20, isGround: false, biome: 'newyork' });
+    this.addMovingPlat(6120, H - 280, 195, 20, 'newyork', 'x', 80, 1.6, 0.7);
     this.addMovingPlat(6400, H - 220, 175, 20, 'newyork', 'orbit', 55, 1.7, 1.1, 26);
     this.platforms.push({ x: 6650, y: H - 260, width: 250, height: 20, isGround: false, biome: 'newyork' });
     this.addMovingPlat(6950, H - 210, 170, 20, 'newyork', 'y', 42, 2.0, 2.2);
@@ -244,7 +244,7 @@ class LevelMap {
 
 
 
-    this.finalBossSpawn = { x: 6800, y: H - 360, triggerX: 6500 };
+    this.finalBossSpawn = { x: 6800, y: H - 420, triggerX: 6500 };
   }
 
   initLevel2() {
