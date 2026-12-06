@@ -361,10 +361,16 @@ class Game {
         const startScreen = document.getElementById('start-screen');
         if (homeScreen) homeScreen.style.display = 'none';
         if (startScreen) startScreen.style.display = 'flex';
+        if (audio && audio.stopHomeAmbient) audio.stopHomeAmbient(500);
         audio.init();
         audio.resume();
         audio.announce('CYBER CLASSICA');
       });
+    }
+
+    const homeScreenInit = document.getElementById('home-screen');
+    if (homeScreenInit && homeScreenInit.style.display !== 'none' && typeof audio !== 'undefined' && audio.startHomeAmbient) {
+      audio.startHomeAmbient();
     }
 
 
@@ -714,6 +720,7 @@ class Game {
     
     audio.init();
     audio.resume();
+    if (audio.stopHomeAmbient) audio.stopHomeAmbient(0);
     audio.startBGM();
 
     const charAnnounce1 = this.p1Character.toUpperCase();

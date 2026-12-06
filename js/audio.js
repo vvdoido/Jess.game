@@ -18,7 +18,90 @@ class SoundSystem {
     this._announceTimer = null;
     this._noiseBuffer = null;
     this._unlocked = false;
+    this.homeAudio = null;
+    this.homeAudioWanted = false;
+    this.homeTargetVolume = 0.28;
+    this.homeStartOffset = 14;
+    this._homeFadeTimer = null;
     this._setupMobileUnlock();
+  }
+
+  _initHomeAudio() {
+    if (this.homeAudio || typeof Audio === 'undefined') return this.homeAudio;
+    try {
+      const el = new Audio('Sound%20game.m4a');
+      el.preload = 'auto';
+      el.playsInline = true;
+      el.volume = this.isMuted ? 0 : this.homeTargetVolume;
+
+      const seekToStart = () => {
+        if (el.currentTime < this.homeStartOffset) {
+          try { el.currentTime = this.homeStartOffset; } catch (e) {}
+        }
+      };
+
+      el.addEventListener('loadedmetadata', seekToStart);
+      el.addEventListener('canplay', seekToStart, { once: true });
+      el.addEventListener('ended', () => {
+        try { el.currentTime = this.homeStartOffset; } catch (e) {}
+        if (this.homeAudioWanted && !this.isMuted) {
+          el.play().catch(() => {});
+        }
+      });
+
+      this.homeAudio = el;
+    } catch (e) {
+      console.warn('Não foi possível inicializar o áudio da Home:', e);
+    }
+    return this.homeAudio;
+  }
+
+  startHomeAmbient() {
+    this.homeAudioWanted = true;
+    if (this._homeFadeTimer) {
+      clearInterval(this._homeFadeTimer);
+      this._homeFadeTimer = null;
+    }
+    const el = this._initHomeAudio();
+    if (!el) return;
+    if (el.readyState >= 1 && el.currentTime < this.homeStartOffset) {
+      try { el.currentTime = this.homeStartOffset; } catch (e) {}
+    }
+    el.volume = this.isMuted ? 0 : this.homeTargetVolume;
+    if (!this.isMuted && el.paused) {
+      el.play().catch(() => {});
+    }
+  }
+
+  stopHomeAmbient(fadeMs = 450) {
+    this.homeAudioWanted = false;
+    if (this._homeFadeTimer) {
+      clearInterval(this._homeFadeTimer);
+      this._homeFadeTimer = null;
+    }
+    const el = this.homeAudio;
+    if (!el) return;
+    if (fadeMs <= 0 || el.paused) {
+      el.pause();
+      return;
+    }
+    const startVol = el.volume;
+    const steps = 9;
+    let count = 0;
+    this._homeFadeTimer = setInterval(() => {
+      count++;
+      if (!this.homeAudio || this.homeAudioWanted) {
+        clearInterval(this._homeFadeTimer);
+        this._homeFadeTimer = null;
+        return;
+      }
+      el.volume = Math.max(0, startVol * (1 - count / steps));
+      if (count >= steps) {
+        clearInterval(this._homeFadeTimer);
+        this._homeFadeTimer = null;
+        el.pause();
+      }
+    }, Math.max(20, Math.round(fadeMs / steps)));
   }
 
   _setupMobileUnlock() {
@@ -99,6 +182,13 @@ class SoundSystem {
         }
       } catch (e) {}
     }
+
+    if (this.homeAudioWanted && !this.isMuted) {
+      const hs = (typeof document !== 'undefined') ? document.getElementById('home-screen') : null;
+      if (!hs || hs.style.display !== 'none') {
+        this.startHomeAmbient();
+      }
+    }
   }
 
   resume() {
@@ -108,12 +198,26 @@ class SoundSystem {
         this.ctx.resume().catch(() => {});
       } catch (e) {}
     }
+    if (this.homeAudioWanted && !this.isMuted && this.homeAudio && this.homeAudio.paused) {
+      const hs = (typeof document !== 'undefined') ? document.getElementById('home-screen') : null;
+      if (!hs || hs.style.display !== 'none') {
+        this.homeAudio.play().catch(() => {});
+      }
+    }
   }
 
   toggleMute() {
     this.isMuted = !this.isMuted;
     if (this.masterGain) {
       this.masterGain.gain.value = this.isMuted ? 0 : 0.7;
+    }
+    if (this.homeAudio) {
+      this.homeAudio.volume = this.isMuted ? 0 : this.homeTargetVolume;
+      if (this.isMuted) {
+        this.homeAudio.pause();
+      } else if (this.homeAudioWanted) {
+        this.startHomeAmbient();
+      }
     }
     return this.isMuted;
   }
