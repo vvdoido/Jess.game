@@ -1143,7 +1143,7 @@ class Game {
 
 
 
-      if (this.selectedMap === 1 && this.boss.isDead && !this.boss.isGhidorah && !this.boss.isKingKong && !this.cinematicActive && !this.dragon) {
+      if (this.boss && this.selectedMap === 1 && this.boss.isDead && !this.boss.isGhidorah && !this.boss.isKingKong && !this.cinematicActive && !this.dragon) {
         this.beginGhidorahTransition(this.boss);
       }
     }
@@ -1331,6 +1331,7 @@ class Game {
         if ((!hit || isTornadoProj) && this.boss && !this.boss.isDead) {
           if (!(p.hitSet && p.hitSet.has(this.boss))) {
             if (p.x + pad > this.boss.x && p.x - pad < this.boss.x + this.boss.width && p.y + pad > this.boss.y && p.y - pad < this.boss.y + this.boss.height) {
+              const hitBossRef = this.boss;
               if (this.boss.isAnalfabetus && isStudentProj) {
                 this.boss.takeDamage(p.damage, this, true);
               } else {
@@ -1343,7 +1344,7 @@ class Game {
                 }
               }
 
-              if (p.fromJessica || p.type === 'sniper_bullet' || p.type === 'sniper_headshot') {
+              if (this.boss && !this.boss.isDead && (p.fromJessica || p.type === 'sniper_bullet' || p.type === 'sniper_headshot')) {
                 const pushDir = Math.sign(p.vx) || ((this.boss.x + this.boss.width * 0.5 >= p.x) ? 1 : -1);
                 const pushDist = p.bossKnockback || (p.type === 'sniper_headshot' ? 28 : 15);
                 const minBossX = Math.max(this.boss.minArenaX || 40, this.camera.x + 28);
@@ -1364,7 +1365,7 @@ class Game {
                 }
               }
 
-              if (p.hitSet) p.hitSet.add(this.boss);
+              if (p.hitSet && hitBossRef) p.hitSet.add(hitBossRef);
               hit = true;
             }
           }
