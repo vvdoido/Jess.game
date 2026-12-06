@@ -1102,6 +1102,50 @@ class SoundSystem {
     });
   }
 
+  playPetSummon() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    // Heroic arcade chime
+    [587.33, 783.99, 987.77, 1174.66].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const t = now + i * 0.055;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.linearRampToValueAtTime(0.01, t + 0.16);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.16);
+    });
+    // Playful bark ("woof!") + meow slide
+    const bark = this.ctx.createOscillator();
+    const bGain = this.ctx.createGain();
+    bark.type = 'sawtooth';
+    bark.frequency.setValueAtTime(320, now + 0.12);
+    bark.frequency.exponentialRampToValueAtTime(140, now + 0.24);
+    bGain.gain.setValueAtTime(0.24, now + 0.12);
+    bGain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+    bark.connect(bGain);
+    bGain.connect(this.sfxGain);
+    bark.start(now + 0.12);
+    bark.stop(now + 0.25);
+
+    const meow = this.ctx.createOscillator();
+    const mGain = this.ctx.createGain();
+    meow.type = 'sine';
+    meow.frequency.setValueAtTime(680, now + 0.24);
+    meow.frequency.linearRampToValueAtTime(1020, now + 0.34);
+    meow.frequency.linearRampToValueAtTime(760, now + 0.44);
+    mGain.gain.setValueAtTime(0.20, now + 0.24);
+    mGain.gain.linearRampToValueAtTime(0.01, now + 0.45);
+    meow.connect(mGain);
+    mGain.connect(this.sfxGain);
+    meow.start(now + 0.24);
+    meow.stop(now + 0.45);
+  }
+
   playVenomRoar() {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;

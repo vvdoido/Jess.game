@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyber-classica-v14';
+const CACHE_NAME = 'cyber-classica-v15';
 const urlsToCache = [
   './',
   './index.html',

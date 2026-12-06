@@ -177,6 +177,7 @@ class GameRenderer {
     this.claudioSprites = loadSpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
     this.jessicaSprites = loadSpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
     this.studentSprites = loadSpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
+    this.petSprites = loadSpriteSet('assets/pets', ['persa_1', 'persa_2', 'poodle_1', 'poodle_2', 'laranja_1', 'laranja_2']);
 
     const cocoCounts = { idle: 4, walk: 7, run: 5, jump: 4, bite: 4, smash: 4, fall: 4, death: 5, rotten: 6 };
     const cocoKeys = [];
@@ -3150,8 +3151,42 @@ class GameRenderer {
 
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
-    ctx.ellipse(0, -1, 11, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, s.isPet ? 15 : 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (s.isPet) {
+      const bob = s.onGround ? Math.abs(Math.sin(s.animTime * 13)) * -3.0 : -2.0;
+      const pSprites = this.petSprites;
+      const isPouncing = !s.onGround || (s.pounceTimer && s.pounceTimer > 0);
+      const isMoving = Math.abs(s.vx || 0) > 0.35;
+      const frameNum = isPouncing ? 2 : (isMoving && Math.floor(s.animTime * 10) % 2 === 1 ? 2 : 1);
+      const petImg = pSprites ? pSprites[`${s.petType}_${frameNum}`] : null;
+
+      if (petImg && petImg.complete && petImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.scale(s.facing || 1, 1);
+        const targetH = 40;
+        const drawW = targetH * (petImg.naturalWidth / petImg.naturalHeight);
+        ctx.drawImage(petImg, -drawW / 2, -targetH + 2 + bob, drawW, targetH);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = s.petType === 'persa' ? '#fef3c7' : (s.petType === 'poodle' ? '#a89078' : '#fb923c');
+        ctx.fillRect(-10, -24 + bob, 20, 18);
+      }
+
+      for (let h = 0; h < s.maxHits; h++) {
+        ctx.fillStyle = h < s.hitsLeft ? '#fbbf24' : 'rgba(255,255,255,0.2)';
+        ctx.fillRect(-12 + h * 5, -44, 4, 3);
+      }
+      const timePct = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(-12, -40, 24, 2.5);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(-12, -40, 24 * timePct, 2.5);
+      ctx.restore();
+      return;
+    }
 
     const bob = Math.abs(Math.sin(s.animTime * 11)) * -2.5;
     const stSprites = this.studentSprites;
@@ -5651,6 +5686,34 @@ class GameRenderer {
         ctx.shadowColor = '#c084fc';
         ctx.shadowBlur = 12;
         ctx.fillText(p.glyph || 'A', 0, 5);
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'pet_claw_ice' || p.type === 'pet_claw_fire') {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        const isIce = p.type === 'pet_claw_ice';
+        ctx.strokeStyle = isIce ? '#38bdf8' : '#fb923c';
+        ctx.shadowColor = isIce ? '#00d9ff' : '#ff4500';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.5;
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.arc(-2, k * 4.5, 9, -0.65, 0.65);
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+
+      } else if (p.type === 'pet_bark') {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.strokeStyle = '#fde047';
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(-4, 0, 7, -0.8, 0.8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-1, 0, 12, -0.75, 0.75);
+        ctx.stroke();
         ctx.shadowBlur = 0;
 
       } else if (p.type === 'venom_tendril') {

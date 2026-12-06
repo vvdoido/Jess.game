@@ -1157,8 +1157,39 @@ body {
 
 .action-buttons {
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: all;
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.action-row-skills .action-btn {
+  width: 50px;
+  height: 50px;
+  font-size: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.05;
+}
+
+.touch-btn-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.touch-btn-lbl {
+  font-size: 7.5px;
+  letter-spacing: 0.4px;
 }
 
 .action-btn {
@@ -1167,6 +1198,12 @@ body {
   border-radius: 50%;
   font-size: 11px;
   font-weight: bold;
+}
+
+.action-btn.btn-primary-touch {
+  width: 64px;
+  height: 64px;
+  font-size: 11px;
 }
 
 .action-btn.btn-jump {
@@ -1187,6 +1224,20 @@ body {
 .action-btn.btn-special {
   border-color: #9933ff;
   color: #9933ff;
+}
+
+.action-btn.btn-companion {
+  border-color: #fbbf24;
+  color: #fde047;
+  background: radial-gradient(circle at 35% 30%, rgba(251, 191, 36, 0.28), rgba(15, 23, 42, 0.78));
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+}
+
+.action-btn.btn-companion:active,
+.action-btn.btn-companion.active {
+  background: rgba(251, 191, 36, 0.5);
+  border-color: #fde047;
+  box-shadow: 0 0 16px #fbbf24;
 }
 
 
@@ -1359,13 +1410,31 @@ body {
   }
 
   .action-buttons {
+    gap: 6px;
+  }
+
+  .action-row {
     gap: 7px;
   }
 
-  .action-btn {
-    width: 46px;
-    height: 46px;
-    font-size: 8px;
+  .action-row-skills .action-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .touch-btn-icon {
+    font-size: 13px;
+  }
+
+  .touch-btn-lbl {
+    font-size: 6.5px;
+  }
+
+  .action-btn,
+  .action-btn.btn-primary-touch {
+    width: 52px;
+    height: 52px;
+    font-size: 9px;
   }
 
   .fullscreen-btn {

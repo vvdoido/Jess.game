@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="2.4.0">
+  <meta name="version" content="2.4.1">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,7 +21,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.4.0">
+  <link rel="stylesheet" href="css/style.css?v=2.4.1">
 </head>
 <body>
 
@@ -190,7 +190,7 @@
                 <span class="char-name">CLAUDIO</span>
                 <span class="char-role">BLADE MASTER</span>
               </div>
-              <p class="char-perk">⚔️ <strong>Odachi do Vento:</strong> Corta tiros + 3 hits soltam Furacão + <strong>R / 4</strong> invoca Espírito Gêmeo que duplica seus golpes!</p>
+              <p class="char-perk">⚔️ <strong>Odachi do Vento:</strong> Corta tiros + 3 hits soltam Furacão + <strong>R / 4</strong> Espírito Gêmeo + <strong>Ç / Num 5</strong> invoca os 3 Pets!</p>
               <div class="char-stats">
                 <div class="stat-bar-group"><span>ATK</span><div class="stat-bar"><div style="width: 100%;"></div></div></div>
                 <div class="stat-bar-group"><span>DEF</span><div class="stat-bar"><div style="width: 82%;"></div></div></div>
@@ -240,7 +240,7 @@
                 <span class="char-name">CLAUDIO</span>
                 <span class="char-role">BLADE MASTER</span>
               </div>
-              <p class="char-perk">⚔️ <strong>Katana do Vento:</strong> Furacão no 3º acerto + <strong>Tecla 4</strong> invoca Espírito Gêmeo!</p>
+              <p class="char-perk">⚔️ <strong>Katana do Vento:</strong> Furacão no 3º acerto + <strong>Num 4</strong> Espírito Gêmeo + <strong>Num 5</strong> invoca os 3 Pets!</p>
             </div>
           </div>
 
@@ -265,8 +265,8 @@
       <div class="menu-card">
         <h3 style="color: #ffcc00; font-size: 10px; margin-bottom: 6px;">🎮 CONTROLES TÁTICOS (100% NO MESMO TECLADO)</h3>
         <div class="controls-grid">
-          <div><strong style="color: #00d9ff;">1P (WASD):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada (3 hits=Furacão) / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes (Jessica) | <span class="key-badge">R</span> Espírito Gêmeo / Ult | <span class="key-badge">E</span> Slug</div>
-          <div><strong style="color: #ffaa00;">2P (Setas + Num 1–4):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">Num 1</span> Pular (J) | <span class="key-badge">Num 2</span> Espada/Rifle (K) | <span class="key-badge">Num 3</span> Spin/Armadilha (L) | <span class="key-badge">Num 4</span> Espírito Gêmeo / Estudantes (R) | <span class="key-badge">Num 0</span> Slug (E)</div>
+          <div><strong style="color: #00d9ff;">1P (WASD):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes | <span class="key-badge">R</span> Espírito Gêmeo / Ult | <span class="key-badge">Ç</span> 3 Pets (Claudio) | <span class="key-badge">E</span> Slug</div>
+          <div><strong style="color: #ffaa00;">2P (Setas + Num 1–5):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">Num 1</span> Pular | <span class="key-badge">Num 2</span> Espada/Rifle | <span class="key-badge">Num 3</span> Spin/Armadilha | <span class="key-badge">Num 4</span> Espírito Gêmeo / Estudantes | <span class="key-badge">Num 5</span> 3 Pets (Claudio) | <span class="key-badge">Num 0</span> Slug</div>
         </div>
       </div>
 
@@ -397,10 +397,24 @@
         <div></div>
       </div>
       <div class="action-buttons">
-        <button id="btn-touch-special" class="touch-btn action-btn btn-special" type="button">R</button>
-        <button id="btn-touch-bomb" class="touch-btn action-btn btn-bomb" type="button">BOMB</button>
-        <button id="btn-touch-jump" class="touch-btn action-btn btn-jump" type="button">JUMP</button>
-        <button id="btn-touch-shoot" class="touch-btn action-btn btn-shoot" type="button">FIRE</button>
+        <div class="action-row action-row-skills">
+          <button id="btn-touch-companion" class="touch-btn action-btn btn-companion" type="button" aria-label="Invocar Pets">
+            <span class="touch-btn-icon">🐾</span>
+            <span class="touch-btn-lbl">PETS</span>
+          </button>
+          <button id="btn-touch-special" class="touch-btn action-btn btn-special" type="button" aria-label="Especial">
+            <span class="touch-btn-icon">⚡</span>
+            <span class="touch-btn-lbl">ULT</span>
+          </button>
+          <button id="btn-touch-bomb" class="touch-btn action-btn btn-bomb" type="button" aria-label="Bomba ou Spin">
+            <span class="touch-btn-icon">💣</span>
+            <span class="touch-btn-lbl">BOMB</span>
+          </button>
+        </div>
+        <div class="action-row action-row-main">
+          <button id="btn-touch-jump" class="touch-btn action-btn btn-jump btn-primary-touch" type="button">JUMP</button>
+          <button id="btn-touch-shoot" class="touch-btn action-btn btn-shoot btn-primary-touch" type="button">FIRE</button>
+        </div>
       </div>
     </div>
   </div>
@@ -438,15 +452,15 @@
   </div>
 
   
-  <script src="js/audio.js?v=2.4.0"></script>
-  <script src="js/renderer.js?v=2.4.0"></script>
-  <script src="js/entities.js?v=2.4.0"></script>
-  <script src="js/map.js?v=2.4.0"></script>
-  <script src="js/game.js?v=2.4.0"></script>
+  <script src="js/audio.js?v=2.4.1"></script>
+  <script src="js/renderer.js?v=2.4.1"></script>
+  <script src="js/entities.js?v=2.4.1"></script>
+  <script src="js/map.js?v=2.4.1"></script>
+  <script src="js/game.js?v=2.4.1"></script>
 
   
   <script>
-    const CURRENT_VERSION = '2.4.0';
+    const CURRENT_VERSION = '2.4.1';
     
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {

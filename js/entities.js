@@ -32,6 +32,7 @@ class Player {
     this.characterId = characterId;
     this.playerIndex = playerIndex;
     this.hasWarPaint = (this.characterId === 'claudio');
+    this.petCooldown = 0;
 
     this.speed = 4.2;
     this.fireRateMultiplier = 1.0;
@@ -156,6 +157,7 @@ class Player {
     if (this.shootFlashTimer > 0) this.shootFlashTimer -= dt;
     if (this.meleeTimer > 0) this.meleeTimer -= dt;
     if (this.studentCooldown > 0) this.studentCooldown = Math.max(0, this.studentCooldown - dt);
+    if (this.petCooldown > 0) this.petCooldown = Math.max(0, this.petCooldown - dt);
     if (this.cloneCooldown > 0) this.cloneCooldown = Math.max(0, this.cloneCooldown - dt);
     if (this.swordStackTimer > 0) {
       this.swordStackTimer -= dt;
@@ -242,6 +244,7 @@ class Player {
       bombPressed = input.isPressed('bomb');
       enterPressed = input.isPressed('enter');
       executionPressed = input.isPressed('execution');
+      var companionPressed = input.isPressed('companion');
     } else {
 
       moveLeft = input.isDown('p2_left');
@@ -253,6 +256,7 @@ class Player {
       bombPressed = input.isPressed('p2_bomb');
       enterPressed = input.isPressed('p2_enter');
       executionPressed = input.isPressed('p2_execution');
+      var companionPressed = input.isPressed('p2_companion');
     }
 
 
@@ -359,6 +363,14 @@ class Player {
       this.tryEnterSlug(game);
     }
 
+
+    if (companionPressed && !this.inSlug) {
+      if (this.characterId === 'claudio') {
+        this.trySummonPets(game);
+      } else if (this.characterId === 'jessica') {
+        this.trySummonStudents(game);
+      }
+    }
 
     if (executionPressed) {
       if (!this.inSlug) {
@@ -941,6 +953,30 @@ class Player {
     audio.playStudentSummon();
     game.triggerScreenShake(5, 0.15);
     game.addFloatingText(this.x, this.y - 34, '📚 TURMA DA JESSICA! (15s / 5 HITS) 📚', '#38bdf8', 13);
+    return true;
+  }
+
+  trySummonPets(game) {
+    if (this.petCooldown > 0) {
+      game.addFloatingText(this.x, this.y - 22, `⏳ PETS EM ${Math.ceil(this.petCooldown)}s`, '#94a3b8', 11);
+      return false;
+    }
+    this.petCooldown = 6.5;
+    if (!game.students) game.students = [];
+    game.students = game.students.filter(st => !(st.isPet && st.ownerIndex === this.playerIndex));
+
+    const pets = ['persa', 'poodle', 'laranja'];
+    pets.forEach((petType, idx) => {
+      const offsetX = (idx - 1) * 34 - this.facing * 24;
+      const pet = new PetAlly(this.x + offsetX, this.y - 10, petType, this.playerIndex, this);
+      game.students.push(pet);
+      game.spawnSpark(pet.x + pet.width / 2, pet.y + pet.height / 2);
+      game.spawnDust(pet.x + pet.width / 2, pet.y + pet.height);
+    });
+    if (audio.playPetSummon) audio.playPetSummon();
+    else audio.playStudentSummon();
+    game.triggerScreenShake(6, 0.18);
+    game.addFloatingText(this.x, this.y - 34, '🐾 ESQUADRÃO PET CONVOCADO! (16s) 🐾', '#fbbf24', 13);
     return true;
   }
 
@@ -1813,8 +1849,132 @@ class StudentAlly {
   }
 }
 
+class PetAlly {
+  constructor(x, y, petType = 'persa', ownerIndex = 0, ownerRef = null) {
+    this.x = x;
+    this.y = y;
+    this.width = 30;
+    this.height = 30;
+    this.vx = 0;
+    this.vy = 0;
+    this.onGround = false;
+    this.facing = ownerRef ? ownerRef.facing : 1;
+    this.isPet = true;
+    this.petType = petType;
+    this.name = petType === 'persa' ? 'PERSA' : (petType === 'poodle' ? 'CACHORRINHO' : 'FELINO');
+    this.ownerIndex = ownerIndex;
+    this.ownerRef = ownerRef;
+    this.life = 16.0;
+    this.maxLife = 16.0;
+    this.hitsLeft = 5;
+    this.maxHits = 5;
+    this.invulnTimer = 0.45;
+    this.attackCooldown = 0.3 + Math.random() * 0.25;
+    this.pounceTimer = 0;
+    this.animTime = Math.random() * 6;
+    this.slotOffset = petType === 'persa' ? -58 : (petType === 'poodle' ? -24 : 38);
+    this.isDead = false;
+  }
 
+  takeHit(game) {
+    if (this.isDead || this.invulnTimer > 0) return;
+    this.hitsLeft--;
+    this.invulnTimer = 0.55;
+    audio.playHit();
+    game.spawnSpark(this.x + this.width / 2, this.y + this.height / 2);
+    if (this.hitsLeft <= 0) {
+      this.isDead = true;
+      game.spawnSmoke(this.x + this.width / 2, this.y + this.height / 2, 10);
+      game.addFloatingText(this.x, this.y - 12, `🐾 ${this.name} RECUOU!`, '#fbbf24', 10);
+    }
+  }
 
+  update(dt, game) {
+    if (this.isDead) return false;
+    this.animTime += dt;
+    this.life -= dt;
+    if (this.life <= 0) {
+      this.isDead = true;
+      game.spawnSmoke(this.x + this.width / 2, this.y + this.height / 2, 8);
+      return false;
+    }
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.attackCooldown > 0) this.attackCooldown -= dt;
+    if (this.pounceTimer > 0) this.pounceTimer -= dt;
+
+    const owner = (game.players && game.players[this.ownerIndex]) || this.ownerRef || game.player;
+    const target = game.getClosestEnemy(this.x + this.width / 2, this.y + this.height / 2);
+
+    if (owner && !owner.isDead && this.pounceTimer <= 0) {
+      const desiredX = owner.x + this.slotOffset * (owner.facing || 1);
+      const dx = desiredX - this.x;
+      if (Math.abs(dx) > 12) {
+        this.vx = Math.sign(dx) * Math.min(5.6, Math.abs(dx) * 0.16);
+        this.facing = Math.sign(dx) || this.facing;
+      } else {
+        this.vx *= 0.72;
+        this.facing = owner.facing || this.facing;
+      }
+      if (this.onGround && (owner.y < this.y - 42 || Math.abs(dx) > 210)) {
+        this.vy = -10.5;
+        this.onGround = false;
+      }
+      if (Math.hypot(owner.x - this.x, owner.y - this.y) > 480) {
+        this.x = owner.x + this.slotOffset;
+        this.y = owner.y - 12;
+        this.vy = 0;
+      }
+    }
+
+    this.vy += 0.48;
+    if (this.vy > 13) this.vy = 13;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.onGround = false;
+    game.resolveVerticalCollision(this);
+    if (this.y > game.canvas.height + 60 && owner) {
+      this.x = owner.x;
+      this.y = owner.y - 20;
+      this.vy = 0;
+    }
+
+    if (target && this.attackCooldown <= 0) {
+      const tx = target.x + target.width / 2;
+      const ty = target.y + target.height / 2;
+      const sx = this.x + this.width / 2;
+      const sy = this.y + this.height * 0.5;
+      const dist = Math.hypot(tx - sx, ty - sy);
+
+      if (dist < 115 && this.onGround) {
+        this.facing = tx >= sx ? 1 : -1;
+        this.vx = this.facing * 7.5;
+        this.vy = -5.8;
+        this.onGround = false;
+        this.pounceTimer = 0.30;
+        this.attackCooldown = 0.55;
+        if (target.takeDamage) target.takeDamage(98, game, true);
+        game.spawnSpark(tx, ty);
+      } else if (dist < 580) {
+        const ndx = (tx - sx) / (dist || 1);
+        const ndy = (ty - sy) / (dist || 1);
+        this.facing = ndx >= 0 ? 1 : -1;
+        this.pounceTimer = 0.16;
+
+        if (this.petType === 'persa') {
+          this.attackCooldown = 0.62;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 16.5, ndy * 16.5, 'pet_claw_ice', 90, true, 9, 1.7));
+        } else if (this.petType === 'poodle') {
+          this.attackCooldown = 0.58;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 15.0, ndy * 15.0, 'pet_bark', 96, true, 11, 1.8));
+        } else {
+          this.attackCooldown = 0.52;
+          game.projectiles.push(new Projectile(sx, sy, ndx * 17.5, ndy * 17.5, 'pet_claw_fire', 88, true, 9, 1.7));
+        }
+      }
+    }
+    return true;
+  }
+}
 
 class Enemy {
   constructor(x, y, type = 'soldier', biome = 'tokyo') {

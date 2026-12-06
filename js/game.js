@@ -19,6 +19,13 @@ class InputManager {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
+      const isCedilla = (e.key && (e.key === 'ç' || e.key === 'Ç')) || e.code === 'Semicolon';
+      if (isCedilla) {
+        if (!this.keys['KeyCedilla']) {
+          this.pressed['KeyCedilla'] = true;
+        }
+        this.keys['KeyCedilla'] = true;
+      }
       if (!this.keys[e.code]) {
         this.pressed[e.code] = true;
       }
@@ -26,6 +33,10 @@ class InputManager {
     });
 
     window.addEventListener('keyup', (e) => {
+      const isCedilla = (e.key && (e.key === 'ç' || e.key === 'Ç')) || e.code === 'Semicolon';
+      if (isCedilla) {
+        this.keys['KeyCedilla'] = false;
+      }
       this.keys[e.code] = false;
     });
 
@@ -65,6 +76,7 @@ class InputManager {
       case 'bomb': return !!(this.keys['KeyL'] || this.keys['KeyX'] || this.keys['TouchBomb'] || this.gamepadKeys.bomb);
       case 'enter': return !!(this.keys['KeyE'] || this.keys['KeyC'] || this.gamepadKeys.enter);
       case 'execution': return !!(this.keys['KeyR'] || this.keys['TouchSpecial']);
+      case 'companion': return !!(this.keys['KeyCedilla'] || this.keys['Semicolon'] || this.keys['TouchCompanion']);
       case 'pause': return !!(this.keys['Escape'] || this.keys['KeyP']);
 
 
@@ -76,6 +88,7 @@ class InputManager {
       case 'p2_shoot': return !!this.keys['Numpad2'];
       case 'p2_bomb': return !!this.keys['Numpad3'];
       case 'p2_execution': return !!this.keys['Numpad4'];
+      case 'p2_companion': return !!this.keys['Numpad5'];
       case 'p2_enter': return !!this.keys['Numpad0'];
       default: return false;
     }
@@ -89,6 +102,7 @@ class InputManager {
       case 'bomb': return !!(this.pressed['KeyL'] || this.pressed['KeyX'] || this.pressed['TouchBomb'] || this.pressed['GamepadBomb']);
       case 'enter': return !!(this.pressed['KeyE'] || this.pressed['KeyC'] || this.pressed['GamepadEnter']);
       case 'execution': return !!(this.pressed['KeyR'] || this.pressed['TouchSpecial']);
+      case 'companion': return !!(this.pressed['KeyCedilla'] || this.pressed['Semicolon'] || this.pressed['TouchCompanion']);
       case 'pause': return !!(this.pressed['Escape'] || this.pressed['KeyP']);
 
 
@@ -96,6 +110,7 @@ class InputManager {
       case 'p2_shoot': return !!this.pressed['Numpad2'];
       case 'p2_bomb': return !!this.pressed['Numpad3'];
       case 'p2_execution': return !!this.pressed['Numpad4'];
+      case 'p2_companion': return !!this.pressed['Numpad5'];
       case 'p2_enter': return !!this.pressed['Numpad0'];
       default: return false;
     }
@@ -146,6 +161,7 @@ class InputManager {
     bindTouch('btn-touch-shoot', 'TouchShoot');
     bindTouch('btn-touch-bomb', 'TouchBomb');
     bindTouch('btn-touch-special', 'TouchSpecial');
+    bindTouch('btn-touch-companion', 'TouchCompanion');
   }
 
   updateGamepad() {
@@ -764,6 +780,13 @@ class Game {
 
     this.updateHUDCharacter(this.p1Character, charAnnounce1, 0);
 
+    const compBtn = document.getElementById('btn-touch-companion');
+    if (compBtn) {
+      compBtn.innerHTML = this.p1Character === 'jessica'
+        ? '<span class="touch-btn-icon">🎓</span><span class="touch-btn-lbl">TRIO</span>'
+        : '<span class="touch-btn-icon">🐾</span><span class="touch-btn-lbl">PETS</span>';
+    }
+
 
     this.players.forEach(p => {
       const badge = p.characterId === 'claudio' ? '⚔️ CLAUDIO — KATANA DO VENTO ⚔️' : 
@@ -1279,7 +1302,7 @@ class Game {
         let hit = false;
         const isTornadoProj = (p.type === 'tornado' || p.type === 'spectral_tornado');
         const pad = isTornadoProj ? 32 : (p.type === 'sniper_headshot' ? 10 : 0);
-        const isStudentProj = typeof p.type === 'string' && p.type.startsWith('student_');
+        const isStudentProj = typeof p.type === 'string' && (p.type.startsWith('student_') || p.type.startsWith('pet_'));
 
 
         for (let j = this.enemies.length - 1; j >= 0; j--) {
