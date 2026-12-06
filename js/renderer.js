@@ -4726,9 +4726,13 @@ class GameRenderer {
       }
 
 
-      const spriteW = 270;
-      const spriteH = 250;
-      ctx.drawImage(currentSprite, -spriteW / 2, -spriteH / 2, spriteW, spriteH);
+      ctx.imageSmoothingEnabled = false;
+      const spriteH = 264;
+      const aspect = (currentSprite.naturalWidth && currentSprite.naturalHeight)
+        ? (currentSprite.naturalWidth / currentSprite.naturalHeight)
+        : 0.85;
+      const spriteW = Math.round(spriteH * aspect);
+      ctx.drawImage(currentSprite, -Math.round(spriteW * 0.56), boss.height / 2 - spriteH, spriteW, spriteH);
       ctx.shadowBlur = 0;
 
 
@@ -4989,14 +4993,15 @@ class GameRenderer {
     }
 
     if (currentSprite && currentSprite.width > 0) {
-
+      ctx.imageSmoothingEnabled = false;
       const auraIntensity = (boss.phase === 3 ? 38 : (boss.phase === 2 ? 22 : 12)) + Math.sin(boss.animTime * 8) * 6;
       ctx.shadowColor = (boss.phase === 3) ? '#ffcc00' : '#ffd700';
       ctx.shadowBlur = auraIntensity;
 
       const sw = currentSprite.width;
       const sh = currentSprite.height;
-      ctx.drawImage(currentSprite, -sw / 2, -sh / 2, sw, sh);
+      const drawY = isFlying ? (-sh / 2) : ((boss.height / 2) / baseScale - sh + 6);
+      ctx.drawImage(currentSprite, -sw / 2, drawY, sw, sh);
       ctx.shadowBlur = 0;
 
 

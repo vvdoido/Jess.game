@@ -1310,6 +1310,12 @@ class Game {
           if (p.hitSet && p.hitSet.has(e)) continue;
           if (p.x + pad > e.x && p.x - pad < e.x + e.width && p.y + pad > e.y && p.y - pad < e.y + e.height) {
             e.takeDamage(p.damage, Math.atan2(p.vy, p.vx), this);
+            if (typeof p.type === 'string' && p.type.startsWith('pet_')) {
+              this.spawnSpark(p.x, p.y);
+              if (Math.random() < 0.35) {
+                this.addFloatingText(e.x, e.y - 16, `🐾 -${p.damage}`, '#fbbf24', 10);
+              }
+            }
             if (isTornadoProj) {
               e.vy = -9.5;
               e.vx = Math.sign(p.vx || 1) * 5;
@@ -1329,6 +1335,12 @@ class Game {
                 this.boss.takeDamage(p.damage, this, true);
               } else {
                 this.boss.takeDamage(p.damage, this);
+              }
+              if (typeof p.type === 'string' && p.type.startsWith('pet_')) {
+                this.spawnSpark(p.x, p.y);
+                if (Math.random() < 0.35) {
+                  this.addFloatingText(p.x, p.y - 14, `🐾 -${p.damage}`, '#fbbf24', 11);
+                }
               }
 
               if (p.fromJessica || p.type === 'sniper_bullet' || p.type === 'sniper_headshot') {

@@ -1952,8 +1952,9 @@ class PetAlly {
         this.onGround = false;
         this.pounceTimer = 0.30;
         this.attackCooldown = 0.55;
-        if (target.takeDamage) target.takeDamage(98, game, true);
+        if (target.takeDamage) target.takeDamage(110, game, true);
         game.spawnSpark(tx, ty);
+        game.addFloatingText(tx, ty - 18, '🐾 BOTE! -110', '#fbbf24', 10);
       } else if (dist < 580) {
         const ndx = (tx - sx) / (dist || 1);
         const ndy = (ty - sy) / (dist || 1);
