@@ -5,6 +5,11 @@ class GameRenderer {
   constructor() {
     this.smokeParticles = [];
     this.time = 0;
+    this.isMobile = (typeof window !== 'undefined') && (
+      (window.matchMedia && window.matchMedia('(pointer: coarse), (max-width: 1024px)').matches) ||
+      ('ontouchstart' in window)
+    );
+    this._bgCacheOrder = [];
 
 
     this.mechaSprites = {
@@ -281,6 +286,13 @@ class GameRenderer {
     octx.drawImage(img, 0, 0, tileW, targetH);
     octx.restore();
 
+    if (this.isMobile) {
+      this._bgCacheOrder.push(cacheKey);
+      while (this._bgCacheOrder.length > 3) {
+        const evict = this._bgCacheOrder.shift();
+        if (evict && evict !== cacheKey) delete this._seamlessBgCache[evict];
+      }
+    }
     this._seamlessBgCache[cacheKey] = off;
     return off;
   }
@@ -1276,6 +1288,18 @@ class GameRenderer {
   }
 
   drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, includeParallaxProps = true) {
+    if (this.isMobile) {
+      const groundY = Math.round(canvasHeight * (460 / 540));
+      for (let i = 0; i < 8; i++) {
+        const e = this.warzoneEmbers[i * 4];
+        if (!e) continue;
+        const ex = Math.round((((e.xFrac * canvasWidth + t * 28 * e.sway - scrollX * 0.25) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = Math.round(groundY - ((t * e.speed + e.yFrac) % 1) * (canvasHeight * 0.65));
+        ctx.fillStyle = sectorKey === 'tokyo' ? '#00d9ff' : (sectorKey === 'latveria' ? '#22ff66' : '#fbbf24');
+        ctx.fillRect(ex, ey, 2, 2);
+      }
+      return;
+    }
     const snap = (v) => Math.round(v / 2) * 2;
     const groundY = Math.round(canvasHeight * (460 / 540));
     const stepT = Math.floor(t * 10) / 10;
@@ -1687,6 +1711,252 @@ class GameRenderer {
       ctx.textBaseline = 'middle';
       ctx.fillText(sectorLabel, 14, canvasHeight - 16.5);
     }
+    ctx.restore();
+  }
+
+  drawAnimatedHomeCover(ctx, img, t) {
+    const W = 1672;
+    const H = 941;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, W, H);
+
+    // Helper: Seamless strip-puppet animation anchored at the character's feet/base
+    const warpCharacter = (bx, by, bw, bh, swayX, bobY, strips = 10) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bx + 2, by + 2, bw - 4, bh - 2);
+      ctx.clip();
+      const sh = bh / strips;
+      for (let i = 0; i < strips; i++) {
+        // weight = 0 at bottom (feet stay planted!), rising smoothly to 1 at top (head/shoulders)
+        const u = 1 - (i / strips);
+        const weight = Math.sin(u * Math.PI * 0.5);
+        const sy = by + i * sh;
+        const dx = swayX * weight;
+        const dy = bobY * weight;
+        ctx.drawImage(img, bx, sy, bw, sh + 1.2, bx + dx, sy + dy, bw, sh + 1.2);
+      }
+      ctx.restore();
+    };
+
+    const beat = t * (124 / 60) * Math.PI;
+
+    // 1. Wet Neon Street Water Ripples (bottom pavement reflections)
+    const rippleBands = this.isMobile ? 12 : 22;
+    const rStart = 826;
+    const rH = (H - rStart) / rippleBands;
+    for (let i = 0; i < rippleBands; i++) {
+      const sy = rStart + i * rH;
+      const shift = Math.sin(t * 3.4 + i * 0.65) * (1.2 + (i / rippleBands) * 2.4);
+      // Left-center wet neon street
+      ctx.drawImage(img, 0, sy, 845, rH + 1, shift, sy, 845, rH + 1);
+      // Right foreground below Abbey Road crosswalk
+      if (sy >= 896) {
+        ctx.drawImage(img, 845, sy, W - 845, rH + 1, -shift * 0.8, sy, W - 845, rH + 1);
+      }
+    }
+
+    // 2. Tottenham Rooster proudly bobbing & swaying on the blue ball + Crest gleam
+    warpCharacter(284, 242, 192, 248, Math.sin(t * 2.7) * 5.2, -Math.abs(Math.sin(t * 2.7)) * 4.5, 10);
+    warpCharacter(558, 294, 228, 302, Math.cos(t * 1.5) * 2.4, Math.sin(t * 2.0) * 4.2, 8);
+
+    // Diagonal metallic light sheen sweeping across Tottenham shield
+    const sheenCycle = (t * 0.35) % 1;
+    if (sheenCycle < 0.45) {
+      const sp = sheenCycle / 0.45;
+      const sx = 550 + sp * 250;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(672, 446, 102, 138, 0, 0, Math.PI * 2);
+      ctx.clip();
+      const sGrad = ctx.createLinearGradient(sx - 35, 310, sx + 35, 370);
+      sGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      sGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.24)');
+      sGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sGrad;
+      ctx.fillRect(558, 294, 228, 302);
+      ctx.restore();
+    }
+
+    // 3. Forrest Gump breathing & nodding gently on the bench + Floating White Feather
+    warpCharacter(204, 606, 118, 158, Math.sin(t * 1.4) * 1.8, Math.sin(t * 2.1) * -2.6, 8);
+    warpCharacter(234, 605, 54, 65, Math.sin(t * 1.4 + 0.5) * 3.0, Math.sin(t * 2.1) * -3.2, 6);
+
+    // Floating Forrest Gump white feather drifting in the breeze
+    const fCycle = (t * 0.11) % 1;
+    const fx = 115 + Math.sin(t * 1.35) * 46 + Math.cos(t * 0.7) * 18;
+    const fy = 225 + fCycle * 365 + Math.sin(t * 2.7) * 8;
+    const fRot = Math.sin(t * 1.35) * 0.48;
+    const fAlpha = fCycle < 0.12 ? (fCycle / 0.12) : (fCycle > 0.88 ? (1 - fCycle) / 0.12 : 1);
+    ctx.save();
+    ctx.globalAlpha = fAlpha * 0.92;
+    ctx.translate(fx, fy);
+    ctx.rotate(fRot);
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13, 4.2, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, 3);
+    ctx.lineTo(13, -3);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. OASIS Band Live Concert on Stage (Liam, Noel, Drummer, Bassist)
+    warpCharacter(874, 354, 116, 234, Math.sin(beat * 0.5) * 5.2, -Math.abs(Math.sin(beat)) * 4.4, 10);
+    warpCharacter(1002, 382, 124, 206, Math.sin(beat * 0.5 + 1.1) * 5.8, -Math.abs(Math.sin(beat + 0.5)) * 4.8, 10);
+    warpCharacter(1148, 426, 64, 78, Math.sin(beat) * 3.6, -Math.abs(Math.sin(beat * 2)) * 4.6, 6);
+    warpCharacter(1258, 392, 112, 196, Math.sin(beat * 0.5 + 2.2) * 5.4, -Math.abs(Math.sin(beat + 1.0)) * 4.8, 10);
+
+    // Sweeping concert stage spotlights behind Oasis
+    for (let s = 0; s < 2; s++) {
+      const ang = Math.sin(t * (1.1 + s * 0.35) + s * 2.0) * 0.28;
+      ctx.save();
+      ctx.translate(980 + s * 280, 588);
+      ctx.rotate(ang);
+      ctx.fillStyle = s === 0 ? 'rgba(0, 217, 255, 0.06)' : 'rgba(236, 72, 153, 0.06)';
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(-75, -340);
+      ctx.lineTo(75, -340);
+      ctx.lineTo(12, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Drummer cymbal crash flashes & Oasis kick-drum thump ring
+    const kickPulse = Math.pow(Math.max(0, Math.sin(beat)), 4);
+    if (kickPulse > 0.25) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(kickPulse * 0.55).toFixed(2)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(1188, 552, 34 + kickPulse * 7, 0, Math.PI * 2);
+      ctx.stroke();
+      [[1131, 456], [1237, 456]].forEach(([cx, cy], idx) => {
+        if ((Math.floor(beat / Math.PI) + idx) % 2 === 0) {
+          ctx.fillStyle = `rgba(254, 240, 138, ${(kickPulse * 0.75).toFixed(2)})`;
+          ctx.fillRect(cx - 10, cy - 2, 20, 4);
+          ctx.fillRect(cx - 2, cy - 8, 4, 16);
+        }
+      });
+      ctx.restore();
+    }
+
+    // Guitar strumming sparks + floating pixel musical notes
+    [[1060, 506], [1308, 508]].forEach(([gx, gy], idx) => {
+      const strum = Math.sin(beat * 2 + idx * 1.5);
+      if (strum > 0.65) {
+        ctx.fillStyle = idx === 0 ? '#fde047' : '#38bdf8';
+        ctx.fillRect(gx + Math.sin(t * 20) * 6, gy + Math.cos(t * 17) * 6, 4, 4);
+      }
+    });
+    const notes = ['♪', '♫', '♪'];
+    ctx.font = 'bold 16px monospace';
+    for (let n = 0; n < 3; n++) {
+      const nc = (t * 0.38 + n * 0.33) % 1;
+      const nx = 955 + n * 165 + Math.sin(t * 2.4 + n) * 14;
+      const ny = 420 - nc * 95;
+      ctx.fillStyle = `rgba(56, 189, 248, ${((1 - nc) * 0.72).toFixed(2)})`;
+      ctx.fillText(notes[n], nx, ny);
+    }
+
+    // 5. THE BEATLES Walking in Staggered Stride on Abbey Road
+    const beatles = [
+      [874, 650, 120, 174],
+      [1002, 666, 108, 158],
+      [1118, 682, 102, 142],
+      [1320, 663, 118, 161]
+    ];
+    beatles.forEach(([bx, by, bw, bh], idx) => {
+      const wp = t * 4.8 + idx * 1.35;
+      const strideX = Math.sin(wp) * 4.5;
+      const strideBob = -Math.abs(Math.sin(wp)) * 4.2;
+      warpCharacter(bx, by, bw, bh, strideX, strideBob, 9);
+    });
+
+    // 6. Spinning Neon Ferris Wheel (cx=1502, cy=336, r=135, clipped above skyline y < 462)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(1355, 190, 300, 272);
+    ctx.clip();
+    const fcx = 1502;
+    const fcy = 336;
+    const fr = 134;
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2 + t * 0.38;
+      const gx = fcx + Math.cos(ang) * fr;
+      const gy = fcy + Math.sin(ang) * fr;
+      const pulse = 0.55 + 0.45 * Math.sin(t * 4 + k);
+      ctx.strokeStyle = k % 2 === 0
+        ? `rgba(236, 72, 153, ${(0.36 * pulse).toFixed(2)})`
+        : `rgba(56, 189, 248, ${(0.32 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fcx, fcy);
+      ctx.lineTo(gx, gy);
+      ctx.stroke();
+
+      ctx.fillStyle = k % 2 === 0 ? '#f472b6' : '#38bdf8';
+      ctx.fillRect(gx - 4, gy - 4, 8, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx - 2, gy - 2, 4, 4);
+    }
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath();
+    ctx.arc(fcx, fcy, 8 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 7. Car Headlights (VW Fusca & London Taxi), Neon Signs & Twinkling Night Sky Stars
+    const hlPulse = 0.65 + 0.35 * Math.sin(t * 5.2);
+    [[1504, 814, 15], [1621, 814, 15], [690, 756, 8], [741, 756, 8]].forEach(([hx, hy, hr]) => {
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.34 * hlPulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.65 * hlPulse).toFixed(2)})`;
+      ctx.fillRect(hx - 2, hy - 2, 4, 4);
+    });
+
+    // Twinkling pixel stars & occasional shooting star in the sky
+    const starCoords = [[88, 64], [154, 112], [248, 48], [312, 28], [392, 86], [1265, 58], [1362, 118], [1426, 72], [1612, 138]];
+    starCoords.forEach(([sx, sy], idx) => {
+      const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.6 + idx * 1.7));
+      ctx.fillStyle = `rgba(255, 255, 255, ${tw.toFixed(2)})`;
+      ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      if (tw > 0.82) {
+        ctx.fillRect(sx - 5, sy - 1, 10, 2);
+        ctx.fillRect(sx - 1, sy - 5, 2, 10);
+      }
+    });
+
+    const shootCycle = (t * 0.22) % 1;
+    if (shootCycle < 0.18) {
+      const sp = shootCycle / 0.18;
+      const stX = 1480 - sp * 420;
+      const stY = 34 + sp * 115;
+      ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - sp).toFixed(2)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(stX, stY);
+      ctx.lineTo(stX + 42, stY - 12);
+      ctx.stroke();
+    }
+
+    // Subtle neon sign pulse on 'oasis', 'RUN FORREST RUN', '東京', and gamepad icon
+    const neonFlicker = (Math.floor(t * 11) % 17 === 0) ? 0.04 : (0.10 + Math.sin(t * 3.8) * 0.05);
+    ctx.fillStyle = `rgba(236, 72, 153, ${neonFlicker.toFixed(3)})`;
+    ctx.fillRect(18, 215, 118, 255);
+    ctx.fillRect(1586, 468, 62, 175);
+    ctx.fillStyle = `rgba(0, 217, 255, ${neonFlicker.toFixed(3)})`;
+    ctx.fillRect(1022, 282, 300, 116);
+    ctx.fillRect(1398, 522, 84, 78);
+
     ctx.restore();
   }
 
@@ -5502,8 +5772,8 @@ class GameRenderer {
     ctx.font = 'bold 14px Arial';
     ctx.textAlign = 'center';
     const title = boss.phase === 3 ? 'KING KONG [BERSERK]' : 'KING KONG';
-    ctx.strokeText(title, screenX + boss.width / 2, screenY + boss.height - 295);
-    ctx.fillText(title, screenX + boss.width / 2, screenY + boss.height - 295);
+    ctx.strokeText(title, screenX + boss.width / 2, screenY + boss.height - 228);
+    ctx.fillText(title, screenX + boss.width / 2, screenY + boss.height - 228);
   }
   
 

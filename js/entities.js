@@ -3593,9 +3593,9 @@ class KingKongBoss {
     this.x = x;
     this.y = y;
     this.groundY = y;
-    this.width = 280;
-    this.height = 340;
-    this.spriteScale = 4.0;
+    this.width = 210;
+    this.height = 260;
+    this.spriteScale = 3.1;
 
     this.hp = 32000;
     this.maxHp = 32000;

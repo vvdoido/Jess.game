@@ -195,7 +195,17 @@ class InputManager {
 class Game {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
-    this.ctx = this.canvas.getContext('2d');
+    this.isMobile = (typeof window !== 'undefined') && (
+      (window.matchMedia && window.matchMedia('(pointer: coarse), (max-width: 1024px)').matches) ||
+      ('ontouchstart' in window)
+    );
+    this.ctx = this.canvas.getContext('2d', { alpha: false }) || this.canvas.getContext('2d');
+    if (this.isMobile && this.ctx) {
+      try {
+        Object.defineProperty(this.ctx, 'shadowBlur', { get: () => 0, set: () => {}, configurable: true });
+        Object.defineProperty(this.ctx, 'filter', { get: () => 'none', set: () => {}, configurable: true });
+      } catch (e) {}
+    }
     this.input = new InputManager();
 
 
@@ -251,7 +261,7 @@ class Game {
       brazil: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 2450 },
       europe: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 3650 },
       egypt: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 4900 },
-      newyork: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 6750 }
+      newyork: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 7150 }
     };
 
 
@@ -596,6 +606,23 @@ class Game {
     }
   }
 
+  renderHomeAnimatedCover() {
+    if (typeof renderer === 'undefined' || !renderer.drawAnimatedHomeCover) return;
+    if (!this._homeCanvasCtx) {
+      const hc = document.getElementById('home-live-canvas');
+      if (hc) {
+        this._homeCanvasEl = hc;
+        this._homeCanvasCtx = hc.getContext('2d', { alpha: false }) || hc.getContext('2d');
+      }
+    }
+    if (!this._homeImgEl) {
+      this._homeImgEl = document.getElementById('home-cover-img') || document.querySelector('#home-screen .home-cover-image');
+    }
+    if (this._homeCanvasCtx && this._homeImgEl && this._homeImgEl.complete && this._homeImgEl.naturalWidth > 0) {
+      renderer.drawAnimatedHomeCover(this._homeCanvasCtx, this._homeImgEl, this.time);
+    }
+  }
+
   syncMapSelectorButtons() {
     const map1Btn = document.getElementById('btn-map-1');
     const map2Btn = document.getElementById('btn-map-2');
@@ -748,7 +775,7 @@ class Game {
       this.biomeGates = {
         symbiote_city: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 2320 },
         latveria: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 4720 },
-        ruined_library: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 7050 }
+        ruined_library: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 7150 }
       };
     } else {
       this.biomeGates = {
@@ -756,7 +783,7 @@ class Game {
         brazil: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 2450 },
         europe: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 3650 },
         egypt: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 4900 },
-        newyork: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 6750 }
+        newyork: { active: false, cleared: false, enemiesRequired: 0, enemiesKilled: 0, x: 7150 }
       };
     }
 
@@ -884,13 +911,16 @@ class Game {
         const mapScreen = this._mapScreenEl || (this._mapScreenEl = document.getElementById('map-select-screen'));
         const homeVisible = homeScreen && homeScreen.style.display !== 'none';
         const mapVisible = mapScreen && mapScreen.style.display !== 'none';
-        if (this.menuAccum >= 1 / 30) {
+        const menuStep = (homeVisible && !this.isMobile) ? (1 / 45) : (1 / 30);
+        if (this.menuAccum >= menuStep) {
           renderer.update(this.menuAccum);
           this.time += this.menuAccum;
           this.menuAccum = 0;
           if (mapVisible) {
             this.renderMapSelectPreviews();
-          } else if (!homeVisible) {
+          } else if (homeVisible) {
+            this.renderHomeAnimatedCover();
+          } else {
             this.render();
           }
         }
@@ -1125,6 +1155,9 @@ class Game {
       this.lightningEffects = [];
       
       this.boss = new KingKongBoss(this.map.finalBossSpawn.x, this.map.finalBossSpawn.y);
+      if (this.biomeGates && this.biomeGates.newyork) {
+        this.biomeGates.newyork.cleared = true;
+      }
       audio.playBossWarning();
       audio.playKongRoar();
       audio.announce("EXTREME DANGER! KING KONG DETECTED");
@@ -1237,6 +1270,17 @@ class Game {
       const gate = this.biomeGates[biome];
       
       if (gate.active && !gate.cleared) {
+        // Auto-clear final arena gates or gates whose enemies/spawners are already exhausted
+        if (biome === 'newyork' || biome === 'ruined_library') {
+          gate.cleared = true;
+          return;
+        }
+        const remainingSpawners = this.map.enemySpawners.some(sp => sp.biome === biome);
+        const remainingAlive = this.enemies.some(en => en.biome === biome && !en.isSummon);
+        if (!remainingSpawners && !remainingAlive) {
+          gate.cleared = true;
+          return;
+        }
 
         this.players.forEach(p => {
           if (p && !p.isDead) {
@@ -1703,8 +1747,11 @@ class Game {
 
 
   spawnExplosion(x, y, radius = 40) {
+    if (this.isMobile && this.explosions.length >= 14) {
+      this.explosions.shift();
+    }
     const blobs = [];
-    const count = 6;
+    const count = this.isMobile ? 3 : 6;
     for (let i = 0; i < count; i++) {
       blobs.push({
         x: (Math.random() - 0.5) * radius * 0.8,
@@ -1720,8 +1767,17 @@ class Game {
     });
   }
 
+  _pushParticleCapped(p) {
+    const cap = this.isMobile ? 55 : 180;
+    if (this.particles.length >= cap) {
+      this.particles.shift();
+    }
+    this.particles.push(p);
+  }
+
   spawnCasing(x, y, dir) {
-    this.particles.push({
+    if (this.isMobile) return;
+    this._pushParticleCapped({
       type: 'casing',
       x, y,
       vx: dir * (2 + Math.random() * 2),
@@ -1733,8 +1789,9 @@ class Game {
   }
 
   spawnSpark(x, y) {
-    for (let i = 0; i < 4; i++) {
-      this.particles.push({
+    const n = this.isMobile ? 2 : 4;
+    for (let i = 0; i < n; i++) {
+      this._pushParticleCapped({
         type: 'spark',
         x, y,
         vx: (Math.random() - 0.5) * 6,
@@ -1746,7 +1803,7 @@ class Game {
   }
 
   spawnSmoke(x, y, radius = 6) {
-    this.particles.push({
+    this._pushParticleCapped({
       type: 'smoke',
       x, y,
       vx: (Math.random() - 0.5) * 1.5,
@@ -1759,8 +1816,9 @@ class Game {
   }
 
   spawnBlood(x, y) {
-    for (let i = 0; i < 5; i++) {
-      this.particles.push({
+    const n = this.isMobile ? 2 : 5;
+    for (let i = 0; i < n; i++) {
+      this._pushParticleCapped({
         type: 'blood',
         x, y,
         vx: (Math.random() - 0.5) * 4,
@@ -1773,7 +1831,8 @@ class Game {
   }
 
   spawnDust(x, y) {
-    for (let i = 0; i < 3; i++) {
+    const n = this.isMobile ? 1 : 3;
+    for (let i = 0; i < n; i++) {
       this.spawnSmoke(x + (Math.random() - 0.5) * 12, y - 2, 4);
     }
   }
@@ -1949,6 +2008,11 @@ class Game {
 
   completeGhidorahBattle(ghidorah) {
     if (this.bossStage !== 'GHIDORAH') return;
+    if (this.biomeGates) {
+      ['tokyo', 'brazil', 'europe', 'egypt'].forEach(k => {
+        if (this.biomeGates[k]) this.biomeGates[k].cleared = true;
+      });
+    }
 
 
 
