@@ -207,6 +207,11 @@ class GameRenderer {
     this._seamlessRoadCache = {};
     const bgSources = {
       map1_preview: 'assets/backgrounds/map1_preview.jpg',
+      tokyo: 'assets/backgrounds/map1_tokyo.jpg',
+      brazil: 'assets/backgrounds/map1_brazil.jpg',
+      europe: 'assets/backgrounds/map1_europe.jpg',
+      egypt: 'assets/backgrounds/map1_egypt.jpg',
+      newyork: 'assets/backgrounds/map1_newyork.jpg',
       symbiote_city: 'assets/backgrounds/map2_beach.jpg',
       latveria: 'assets/backgrounds/map2_doom_future.jpg',
       ruined_library: 'assets/backgrounds/map2_library_hall.jpg'
@@ -772,6 +777,10 @@ class GameRenderer {
       this.drawMap2ParallaxBackground(ctx, camera, canvasWidth, canvasHeight);
       return;
     }
+    this.drawMap1ParallaxBackground(ctx, camera, canvasWidth, canvasHeight);
+  }
+
+  _legacyMap1ProceduralUnused(ctx, camera, canvasWidth, canvasHeight) {
     ctx.save();
     const camX = camera.x;
     const regions = [
@@ -1214,39 +1223,6 @@ class GameRenderer {
       ctx.restore();
     });
 
-    // Living Warzone FX per Map 1 sector (matching Map 2's atmospheric depth)
-    if (region === 'tokyo' || region === 'europe') {
-      ctx.strokeStyle = region === 'tokyo' ? 'rgba(0, 217, 255, 0.22)' : 'rgba(186, 230, 253, 0.24)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 24; r++) {
-        const rx = (((r * 67 + this.time * 180 - camX * 0.35) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ry = ((r * 43 + this.time * 420) % groundY);
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 16);
-        ctx.stroke();
-      }
-    } else if (region === 'newyork') {
-      // Warzone smoke plumes & rising fire embers
-      this.warzoneSmoke.forEach((s, idx) => {
-        if (idx % 2 !== 0) return;
-        const cycle = (this.time * 0.14 + s.phase) % 1;
-        const sx = (((s.slot * 320 + 120 - camX * 0.25 + Math.sin(this.time + s.seed) * 18) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
-        const sy = groundY - 30 - cycle * 240;
-        const rad = 18 + cycle * 42;
-        ctx.fillStyle = `rgba(30, 15, 15, ${(0.32 * (1 - cycle)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.warzoneEmbers.forEach((e, idx) => {
-        const ex = (((e.xFrac * canvasWidth + this.time * 38 * e.sway - camX * 0.3) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ey = groundY - (((e.yFrac * groundY + this.time * 75 * e.speed) % groundY));
-        ctx.fillStyle = (idx % 2 === 0) ? 'rgba(255, 110, 20, 0.85)' : 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ex, ey, e.size, e.size);
-      });
-    }
-
     ctx.restore();
   }
 
@@ -1474,6 +1450,138 @@ class GameRenderer {
       return;
     }
 
+    if (sectorKey === 'tokyo') {
+      const neonPulse = 0.8 + Math.sin(t * 4.5) * 0.2;
+      const glow = ctx.createRadialGradient(canvasWidth * 0.3, groundY - 120, 10, canvasWidth * 0.3, groundY - 120, 220 * neonPulse);
+      glow.addColorStop(0, 'rgba(255, 0, 128, 0.14)');
+      glow.addColorStop(0.6, 'rgba(0, 217, 255, 0.08)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, canvasWidth, groundY);
+
+      for (let r = 0; r < 26; r++) {
+        const rx = snap((((r * 61 + t * 90 - scrollX * 0.26) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ry = snap(((r * 47 + t * 390) % groundY));
+        ctx.fillStyle = (r % 3 === 0) ? 'rgba(255, 42, 133, 0.48)' : 'rgba(0, 217, 255, 0.45)';
+        ctx.fillRect(rx, ry, 2, 10);
+      }
+      this.warzoneEmbers.forEach((e, idx) => {
+        if (idx % 2 !== 0) return;
+        const ex = snap((((e.xFrac * canvasWidth + t * 24 * e.sway - scrollX * 0.24) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(groundY - ((t * e.speed + e.yFrac) % 1) * (canvasHeight * 0.65));
+        ctx.fillStyle = (idx % 4 === 0) ? '#ff2a85' : '#00d9ff';
+        ctx.fillRect(ex, ey, 2, 2);
+      });
+      return;
+    }
+
+    if (sectorKey === 'brazil') {
+      const sunX = canvasWidth * 0.58 - ((scrollX * 0.04) % 140);
+      const sunY = canvasHeight * 0.24;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, canvasHeight * 0.42);
+      sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.18)');
+      sunGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, canvasWidth, groundY);
+
+      ctx.fillStyle = '#291709';
+      for (let b = 0; b < 5; b++) {
+        const bx = snap((((b * 195 + t * (24 + b * 4) - scrollX * 0.10) % (canvasWidth + 80)) + (canvasWidth + 80)) % (canvasWidth + 80) - 40);
+        const by = snap(42 + (b * 28) % Math.round(canvasHeight * 0.25) + Math.sin(t * 2.8 + b) * 6);
+        const flapUp = (Math.floor(t * 6 + b * 2) % 2 === 0);
+        ctx.fillRect(bx, by, 4, 2);
+        ctx.fillRect(bx - 4, flapUp ? by - 2 : by + 2, 4, 2);
+        ctx.fillRect(bx + 4, flapUp ? by - 2 : by + 2, 4, 2);
+      }
+
+      this.warzoneEmbers.forEach((e, idx) => {
+        if (idx % 2 !== 0) return;
+        const ex = snap((((e.xFrac * canvasWidth + Math.sin(t * 2 + idx) * 20 - scrollX * 0.25) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(80 + ((e.yFrac * (groundY - 90) + Math.cos(t * 1.6 + idx) * 14) % Math.max(40, groundY - 90)));
+        ctx.fillStyle = (idx % 4 === 0) ? '#fde047' : '#a3e635';
+        ctx.fillRect(ex, ey, 2, 2);
+      });
+      return;
+    }
+
+    if (sectorKey === 'europe') {
+      for (let s = 0; s < 2; s++) {
+        const ang = Math.sin(t * (0.75 + s * 0.35) + s * 1.9) * 0.30;
+        const bx = canvasWidth * (0.36 + s * 0.28);
+        ctx.save();
+        ctx.translate(bx, groundY - 60);
+        ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(-46, -canvasHeight);
+        ctx.lineTo(46, -canvasHeight);
+        ctx.lineTo(8, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      for (let r = 0; r < 24; r++) {
+        const rx = snap((((r * 67 - t * 65 - scrollX * 0.26) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ry = snap(((r * 53 + t * 360) % groundY));
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.38)';
+        ctx.fillRect(rx, ry, 2, 8);
+      }
+      return;
+    }
+
+    if (sectorKey === 'egypt') {
+      const flicker = 0.85 + Math.sin(t * 12) * 0.15;
+      const sunGlow = ctx.createRadialGradient(canvasWidth * 0.62, canvasHeight * 0.28, 8, canvasWidth * 0.62, canvasHeight * 0.28, canvasHeight * 0.38 * flicker);
+      sunGlow.addColorStop(0, 'rgba(253, 224, 71, 0.16)');
+      sunGlow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, canvasWidth, groundY);
+
+      this.warzoneEmbers.forEach((e, idx) => {
+        const ex = snap((((e.xFrac * canvasWidth + t * 55 * e.sway - scrollX * 0.32) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(groundY - ((t * e.speed * 0.8 + e.yFrac) % 1) * (canvasHeight * 0.68));
+        ctx.fillStyle = (idx % 3 === 0) ? '#fef08a' : '#f97316';
+        ctx.fillRect(ex, ey, e.size, 2);
+      });
+      return;
+    }
+
+    if (sectorKey === 'newyork') {
+      const firePulse = 0.82 + Math.sin(t * 6.5) * 0.18;
+      const fireGlow = ctx.createRadialGradient(canvasWidth * 0.5, canvasHeight * 0.35, 12, canvasWidth * 0.5, canvasHeight * 0.35, canvasHeight * 0.48 * firePulse);
+      fireGlow.addColorStop(0, 'rgba(255, 68, 0, 0.18)');
+      fireGlow.addColorStop(1, 'rgba(127, 29, 29, 0)');
+      ctx.fillStyle = fireGlow;
+      ctx.fillRect(0, 0, canvasWidth, groundY);
+
+      const nyOffsets = [0.22, 0.52, 0.80];
+      this.warzoneSmoke.forEach(s => {
+        const life = (t * 0.22 + s.phase) % 1;
+        const baseEx = nyOffsets[s.slot] * canvasWidth - ((scrollX * 0.22) % (canvasWidth * 0.45));
+        const wrapX = ((baseEx % canvasWidth) + canvasWidth) % canvasWidth;
+        const sx = snap(wrapX + life * 44 + Math.sin(stepT * 2.2 + s.seed) * 6);
+        const sy = snap((groundY - 120) - life * (canvasHeight * 0.48));
+        const sz = snap(12 + life * 26);
+        const fade = life < 0.15 ? life / 0.15 : (1 - life) * 0.72;
+        if (fade <= 0.04) return;
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.fillStyle = 'rgba(20, 12, 12, 0.55)';
+        ctx.fillRect(sx - sz * 0.5, sy - sz * 0.35, sz, sz * 0.7);
+        ctx.restore();
+      });
+
+      this.warzoneEmbers.forEach((e, idx) => {
+        const life = (t * e.speed * 1.2 + e.yFrac) % 1;
+        const ex = snap((((e.xFrac * canvasWidth + t * 34 * e.sway - scrollX * 0.28) % canvasWidth) + canvasWidth) % canvasWidth);
+        const ey = snap(groundY - life * (canvasHeight * 0.82));
+        ctx.fillStyle = (idx % 3 === 0) ? '#fde047' : '#ff4500';
+        ctx.fillRect(ex, ey, e.size, e.size);
+      });
+      return;
+    }
+
     const emitterOffsets = [0.24, 0.58];
     this.warzoneSmoke.forEach((s, idx) => {
       if (idx % 2 !== 0) return;
@@ -1538,34 +1646,27 @@ class GameRenderer {
       }
     } else {
       const sectors = [
-        { camBase: 200, label: '01 // TÓQUIO NEON' },
-        { camBase: 1450, label: '02 // AMAZÔNIA' },
-        { camBase: 2700, label: '03 // PARIS' },
-        { camBase: 3950, label: '04 // EGITO' },
-        { camBase: 5500, label: '05 // NEW YORK' }
+        { key: 'tokyo', label: '01 // TÓQUIO NEON' },
+        { key: 'brazil', label: '02 // AMAZÔNIA' },
+        { key: 'europe', label: '03 // PARIS' },
+        { key: 'egypt', label: '04 // EGITO' },
+        { key: 'newyork', label: '05 // NEW YORK' }
       ];
       const segDur = 3.8;
-      const fadeDur = 0.8;
+      const fadeDur = 0.85;
       const cycle = (t % (segDur * sectors.length));
       const idx = Math.floor(cycle / segDur);
       const localT = cycle - idx * segDur;
       const cur = sectors[idx];
       const next = sectors[(idx + 1) % sectors.length];
+      const panX = t * 55;
       sectorLabel = cur.label;
 
-      const scaleX = canvasWidth / 960;
-      const scaleY = canvasHeight / 540;
-      ctx.save();
-      ctx.scale(scaleX, scaleY);
-      this.drawParallaxBackground(ctx, { x: cur.camBase + localT * 48, y: 0 }, 960, 540, 7200, 1);
+      this.drawSectorLivingBackdrop(ctx, cur.key, panX, canvasWidth, canvasHeight, 1, t);
       if (localT > segDur - fadeDur) {
         const blend = (localT - (segDur - fadeDur)) / fadeDur;
-        ctx.save();
-        ctx.globalAlpha = blend;
-        this.drawParallaxBackground(ctx, { x: next.camBase + (localT - (segDur - fadeDur)) * 48, y: 0 }, 960, 540, 7200, 1);
-        ctx.restore();
+        this.drawSectorLivingBackdrop(ctx, next.key, panX, canvasWidth, canvasHeight, blend, t);
       }
-      ctx.restore();
     }
 
     ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
@@ -1585,6 +1686,41 @@ class GameRenderer {
       ctx.textBaseline = 'middle';
       ctx.fillText(sectorLabel, 14, canvasHeight - 16.5);
     }
+    ctx.restore();
+  }
+
+  drawMap1ParallaxBackground(ctx, camera, canvasWidth, canvasHeight) {
+    ctx.save();
+    const camX = camera.x;
+
+    if (camX < 1080) {
+      this.drawSectorLivingBackdrop(ctx, 'tokyo', camX, canvasWidth, canvasHeight, 1);
+    } else if (camX < 1440) {
+      const blend = (camX - 1080) / 360;
+      this.drawSectorLivingBackdrop(ctx, 'tokyo', camX, canvasWidth, canvasHeight, 1);
+      this.drawSectorLivingBackdrop(ctx, 'brazil', camX - 1280, canvasWidth, canvasHeight, blend);
+    } else if (camX < 2330) {
+      this.drawSectorLivingBackdrop(ctx, 'brazil', camX - 1280, canvasWidth, canvasHeight, 1);
+    } else if (camX < 2690) {
+      const blend = (camX - 2330) / 360;
+      this.drawSectorLivingBackdrop(ctx, 'brazil', camX - 1280, canvasWidth, canvasHeight, 1);
+      this.drawSectorLivingBackdrop(ctx, 'europe', camX - 2530, canvasWidth, canvasHeight, blend);
+    } else if (camX < 3550) {
+      this.drawSectorLivingBackdrop(ctx, 'europe', camX - 2530, canvasWidth, canvasHeight, 1);
+    } else if (camX < 3910) {
+      const blend = (camX - 3550) / 360;
+      this.drawSectorLivingBackdrop(ctx, 'europe', camX - 2530, canvasWidth, canvasHeight, 1);
+      this.drawSectorLivingBackdrop(ctx, 'egypt', camX - 3750, canvasWidth, canvasHeight, blend);
+    } else if (camX < 5000) {
+      this.drawSectorLivingBackdrop(ctx, 'egypt', camX - 3750, canvasWidth, canvasHeight, 1);
+    } else if (camX < 5360) {
+      const blend = (camX - 5000) / 360;
+      this.drawSectorLivingBackdrop(ctx, 'egypt', camX - 3750, canvasWidth, canvasHeight, 1);
+      this.drawSectorLivingBackdrop(ctx, 'newyork', camX - 5200, canvasWidth, canvasHeight, blend);
+    } else {
+      this.drawSectorLivingBackdrop(ctx, 'newyork', camX - 5200, canvasWidth, canvasHeight, 1);
+    }
+
     ctx.restore();
   }
 
@@ -1620,7 +1756,7 @@ class GameRenderer {
 
     map.platforms.forEach(plat => {
       const biome = plat.biome || 'tokyo';
-      const isMap2Biome = biome === 'symbiote_city' || biome === 'latveria' || biome === 'ruined_library';
+      const isMap2Biome = true;
 
       if (plat.x + plat.width < camera.x - 80 || plat.x > camera.x + 1040) return;
 
@@ -1696,6 +1832,26 @@ class GameRenderer {
             ctx.fillStyle = '#09140e';
             ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
             ctx.fillStyle = 'rgba(34, 255, 102, 0.65)';
+            ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
+          } else if (biome === 'tokyo') {
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(0, 217, 255, 0.65)';
+            ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
+          } else if (biome === 'brazil') {
+            ctx.fillStyle = '#142416';
+            ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(132, 204, 22, 0.55)';
+            ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
+          } else if (biome === 'europe') {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+            ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
+          } else if (biome === 'egypt') {
+            ctx.fillStyle = '#451a03';
+            ctx.fillRect(visStart, plat.y - 3, visEnd - visStart, 2);
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.58)';
             ctx.fillRect(visStart, plat.y - 1, visEnd - visStart, 2);
           } else {
             ctx.fillStyle = '#1c100b';
@@ -1915,68 +2071,73 @@ class GameRenderer {
             ctx.fillRect(plat.x + plat.width - 28, plat.y + plat.height + 2, 12, glowH);
           }
         } else if (biome === 'tokyo') {
-
-          ctx.fillStyle = '#8a1c1c';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
+          ctx.fillStyle = '#1e293b';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#ff3344';
-          ctx.fillRect(plat.x, plat.y, plat.width, 4);
-
-
-          ctx.fillStyle = '#ff0033';
-          ctx.beginPath();
-          ctx.arc(plat.x + 25, plat.y + plat.height + 12, 9, 0, Math.PI * 2);
-          ctx.arc(plat.x + plat.width - 25, plat.y + plat.height + 12, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffcc00';
-          ctx.fillRect(plat.x + 23, plat.y + plat.height + 8, 4, 8);
-          ctx.fillRect(plat.x + plat.width - 27, plat.y + plat.height + 8, 4, 8);
-
+          ctx.fillStyle = '#00d9ff';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = '#ff2a85';
+          for (let sx = plat.x + 14; sx < plat.x + plat.width - 12; sx += 24) {
+            ctx.fillRect(sx, plat.y + 7, 12, 4);
+          }
         } else if (biome === 'brazil') {
-
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#1c1208';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
           ctx.fillStyle = '#5c3a21';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.strokeStyle = '#2b7a4b';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(plat.x, plat.y);
-          ctx.lineTo(plat.x + plat.width, plat.y);
-          ctx.stroke();
-
-        } else if (biome === 'europe') {
-
-          ctx.fillStyle = '#3f495a';
-          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#60728c';
+          ctx.fillStyle = '#65a30d';
           ctx.fillRect(plat.x, plat.y, plat.width, 4);
-
-        } else if (biome === 'egypt') {
-
-          ctx.fillStyle = '#c68b59';
+          for (let rx = plat.x + 14; rx < plat.x + plat.width - 10; rx += 22) {
+            ctx.fillStyle = '#3f2613';
+            ctx.fillRect(rx, plat.y + 4, 4, plat.height - 4);
+          }
+        } else if (biome === 'europe') {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
+          ctx.fillStyle = '#334155';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#faedcd';
-          ctx.fillRect(plat.x, plat.y, plat.width, 5);
-          ctx.fillStyle = '#5e3c1e';
-          ctx.font = '8px sans-serif';
-          ctx.fillText('𓇯 𓈖 𓊪 𓋹', plat.x + 20, plat.y + 14);
-
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = '#1e293b';
+          for (let rx = plat.x + 12; rx < plat.x + plat.width - 10; rx += 20) {
+            ctx.fillRect(rx, plat.y + 6, 10, 6);
+          }
+        } else if (biome === 'egypt') {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(plat.x, plat.y, plat.width, 4);
+          for (let rx = plat.x + 16; rx < plat.x + plat.width - 12; rx += 24) {
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(rx, plat.y + 4, 3, plat.height - 4);
+          }
         } else {
-
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillRect(plat.x + 4, plat.y + 5, plat.width, plat.height);
+          ctx.fillStyle = '#18181b';
+          ctx.fillRect(plat.x - 2, plat.y - 2, plat.width + 4, plat.height + 4);
           ctx.fillStyle = '#7f1d1d';
           ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-          ctx.fillStyle = '#991b1b';
-          ctx.fillRect(plat.x, plat.y, plat.width, 4);
-          ctx.fillRect(plat.x, plat.y + plat.height - 4, plat.width, 4);
-          
-
-          ctx.fillStyle = '#1f2937';
-          for (let rx = plat.x + 10; rx < plat.x + plat.width; rx += 25) {
-            ctx.beginPath();
-            ctx.arc(rx, plat.y + plat.height / 2, 3, 0, Math.PI * 2);
-            ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = '#27272a';
+          for (let rx = plat.x + 12; rx < plat.x + plat.width - 8; rx += 22) {
+            ctx.fillRect(rx, plat.y + 7, 6, 6);
           }
         }
 
-        if (plat.moving && !isMap2Biome) {
+        if (plat.moving && biome !== 'symbiote_city' && biome !== 'latveria' && biome !== 'ruined_library') {
           const thrusters = 6 + (Math.floor(this.time * 14) % 3) * 3;
           const thrusterColor = biome === 'brazil' ? '#52b788' : (biome === 'egypt' ? '#fbbf24' : (biome === 'newyork' ? '#ff5500' : '#00d9ff'));
           ctx.fillStyle = thrusterColor;
@@ -5060,51 +5221,51 @@ class GameRenderer {
 
     const isClimbingScene = boss.state === 'CLIMB_UP' || boss.state === 'CLIMB_HANG' || boss.state === 'BUILDING_DIVE';
     if (isClimbingScene && boss.buildingX !== undefined) {
-      const bScreenX = boss.buildingX - camera.x;
+      const bScreenX = Math.round(boss.buildingX - camera.x);
       const bW = boss.buildingW || 190;
       const bH = boss.buildingH || 420;
-      const bTopY = groundScreenY - bH;
+      const bTopY = Math.round(groundScreenY - bH);
 
       ctx.save();
-      // 3D side depth
-      ctx.fillStyle = '#090d16';
-      ctx.beginPath();
-      ctx.moveTo(bScreenX + bW, bTopY);
-      ctx.lineTo(bScreenX + bW + 26, bTopY + 18);
-      ctx.lineTo(bScreenX + bW + 26, groundScreenY);
-      ctx.lineTo(bScreenX + bW, groundScreenY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Main skyscraper facade
-      const bGrad = ctx.createLinearGradient(bScreenX, bTopY, bScreenX + bW, groundScreenY);
-      bGrad.addColorStop(0, '#1e293b');
-      bGrad.addColorStop(1, '#0b1120');
-      ctx.fillStyle = bGrad;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#140c0a';
+      ctx.fillRect(bScreenX - 4, bTopY - 4, bW + 24, bH + 4);
+      ctx.fillStyle = '#241410';
+      ctx.fillRect(bScreenX + bW, bTopY + 8, 18, bH - 8);
+      ctx.fillStyle = '#43251d';
       ctx.fillRect(bScreenX, bTopY, bW, bH);
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(bScreenX, bTopY, bW, bH);
+      ctx.fillStyle = '#5c3428';
+      ctx.fillRect(bScreenX + 6, bTopY, 10, bH);
+      ctx.fillRect(bScreenX + bW - 16, bTopY, 10, bH);
 
-      // Rooftop ledge & Empire-State spire
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(bScreenX - 10, bTopY - 12, bW + 20, 14);
+      ctx.fillStyle = '#784737';
+      ctx.fillRect(bScreenX - 8, bTopY - 10, bW + 16, 12);
+      ctx.fillStyle = '#57362b';
+      ctx.fillRect(bScreenX + 24, bTopY - 30, bW - 48, 20);
+      ctx.fillStyle = '#3f2720';
+      ctx.fillRect(bScreenX + 52, bTopY - 48, bW - 104, 18);
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(bScreenX + bW / 2 - 5, bTopY - 78, 10, 66);
+      ctx.fillRect(bScreenX + Math.floor(bW / 2) - 4, bTopY - 96, 8, 48);
       ctx.fillStyle = (Math.floor((boss.animTimer || 0) * 6) % 2 === 0) ? '#ff2200' : '#fde047';
-      ctx.shadowColor = '#ff2200';
-      ctx.shadowBlur = 14;
-      ctx.beginPath();
-      ctx.arc(bScreenX + bW / 2, bTopY - 82, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+      ctx.fillRect(bScreenX + Math.floor(bW / 2) - 4, bTopY - 102, 8, 6);
 
-      // Lit skyscraper windows
-      for (let wy = bTopY + 18; wy < groundScreenY - 24; wy += 28) {
-        for (let wx = bScreenX + 16; wx < bScreenX + bW - 22; wx += 26) {
-          const lit = ((wx * 7 + wy * 13) % 5) !== 0;
-          ctx.fillStyle = lit ? 'rgba(250, 204, 21, 0.78)' : 'rgba(15, 23, 42, 0.9)';
-          ctx.fillRect(wx, wy, 14, 16);
+      for (let wy = bTopY + 18; wy < groundScreenY - 22; wy += 28) {
+        ctx.fillStyle = '#2b1712';
+        ctx.fillRect(bScreenX + 18, wy + 18, bW - 36, 4);
+        for (let wx = bScreenX + 24; wx < bScreenX + bW - 30; wx += 28) {
+          const seed = (wx * 7 + wy * 13) % 7;
+          ctx.fillStyle = '#090707';
+          ctx.fillRect(wx - 2, wy - 2, 18, 20);
+          if (seed === 0 || seed === 3) {
+            ctx.fillStyle = (Math.floor((boss.animTimer || 0) * 8 + seed) % 2 === 0) ? '#ff5500' : '#f59e0b';
+            ctx.fillRect(wx, wy + 4, 14, 12);
+          } else if (seed === 1 || seed === 5) {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(wx, wy, 14, 16);
+          } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(wx, wy, 14, 16);
+          }
         }
       }
       ctx.restore();
@@ -5743,39 +5904,6 @@ class GameRenderer {
       ctx.restore();
     });
 
-    // Living Warzone FX per Map 1 sector (matching Map 2's atmospheric depth)
-    if (region === 'tokyo' || region === 'europe') {
-      ctx.strokeStyle = region === 'tokyo' ? 'rgba(0, 217, 255, 0.22)' : 'rgba(186, 230, 253, 0.24)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 24; r++) {
-        const rx = (((r * 67 + this.time * 180 - camX * 0.35) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ry = ((r * 43 + this.time * 420) % groundY);
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 16);
-        ctx.stroke();
-      }
-    } else if (region === 'newyork') {
-      // Warzone smoke plumes & rising fire embers
-      this.warzoneSmoke.forEach((s, idx) => {
-        if (idx % 2 !== 0) return;
-        const cycle = (this.time * 0.14 + s.phase) % 1;
-        const sx = (((s.slot * 320 + 120 - camX * 0.25 + Math.sin(this.time + s.seed) * 18) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
-        const sy = groundY - 30 - cycle * 240;
-        const rad = 18 + cycle * 42;
-        ctx.fillStyle = `rgba(30, 15, 15, ${(0.32 * (1 - cycle)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.warzoneEmbers.forEach((e, idx) => {
-        const ex = (((e.xFrac * canvasWidth + this.time * 38 * e.sway - camX * 0.3) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ey = groundY - (((e.yFrac * groundY + this.time * 75 * e.speed) % groundY));
-        ctx.fillStyle = (idx % 2 === 0) ? 'rgba(255, 110, 20, 0.85)' : 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ex, ey, e.size, e.size);
-      });
-    }
-
     ctx.restore();
   }
 
@@ -5833,39 +5961,6 @@ class GameRenderer {
       ctx.restore();
     });
 
-    // Living Warzone FX per Map 1 sector (matching Map 2's atmospheric depth)
-    if (region === 'tokyo' || region === 'europe') {
-      ctx.strokeStyle = region === 'tokyo' ? 'rgba(0, 217, 255, 0.22)' : 'rgba(186, 230, 253, 0.24)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 24; r++) {
-        const rx = (((r * 67 + this.time * 180 - camX * 0.35) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ry = ((r * 43 + this.time * 420) % groundY);
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 16);
-        ctx.stroke();
-      }
-    } else if (region === 'newyork') {
-      // Warzone smoke plumes & rising fire embers
-      this.warzoneSmoke.forEach((s, idx) => {
-        if (idx % 2 !== 0) return;
-        const cycle = (this.time * 0.14 + s.phase) % 1;
-        const sx = (((s.slot * 320 + 120 - camX * 0.25 + Math.sin(this.time + s.seed) * 18) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
-        const sy = groundY - 30 - cycle * 240;
-        const rad = 18 + cycle * 42;
-        ctx.fillStyle = `rgba(30, 15, 15, ${(0.32 * (1 - cycle)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.warzoneEmbers.forEach((e, idx) => {
-        const ex = (((e.xFrac * canvasWidth + this.time * 38 * e.sway - camX * 0.3) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ey = groundY - (((e.yFrac * groundY + this.time * 75 * e.speed) % groundY));
-        ctx.fillStyle = (idx % 2 === 0) ? 'rgba(255, 110, 20, 0.85)' : 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ex, ey, e.size, e.size);
-      });
-    }
-
     ctx.restore();
   }
 
@@ -5911,39 +6006,6 @@ class GameRenderer {
       ctx.restore();
     });
 
-    // Living Warzone FX per Map 1 sector (matching Map 2's atmospheric depth)
-    if (region === 'tokyo' || region === 'europe') {
-      ctx.strokeStyle = region === 'tokyo' ? 'rgba(0, 217, 255, 0.22)' : 'rgba(186, 230, 253, 0.24)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 24; r++) {
-        const rx = (((r * 67 + this.time * 180 - camX * 0.35) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ry = ((r * 43 + this.time * 420) % groundY);
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 16);
-        ctx.stroke();
-      }
-    } else if (region === 'newyork') {
-      // Warzone smoke plumes & rising fire embers
-      this.warzoneSmoke.forEach((s, idx) => {
-        if (idx % 2 !== 0) return;
-        const cycle = (this.time * 0.14 + s.phase) % 1;
-        const sx = (((s.slot * 320 + 120 - camX * 0.25 + Math.sin(this.time + s.seed) * 18) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
-        const sy = groundY - 30 - cycle * 240;
-        const rad = 18 + cycle * 42;
-        ctx.fillStyle = `rgba(30, 15, 15, ${(0.32 * (1 - cycle)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.warzoneEmbers.forEach((e, idx) => {
-        const ex = (((e.xFrac * canvasWidth + this.time * 38 * e.sway - camX * 0.3) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ey = groundY - (((e.yFrac * groundY + this.time * 75 * e.speed) % groundY));
-        ctx.fillStyle = (idx % 2 === 0) ? 'rgba(255, 110, 20, 0.85)' : 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ex, ey, e.size, e.size);
-      });
-    }
-
     ctx.restore();
   }
 
@@ -5980,39 +6042,6 @@ class GameRenderer {
       ctx.restore();
     });
 
-    // Living Warzone FX per Map 1 sector (matching Map 2's atmospheric depth)
-    if (region === 'tokyo' || region === 'europe') {
-      ctx.strokeStyle = region === 'tokyo' ? 'rgba(0, 217, 255, 0.22)' : 'rgba(186, 230, 253, 0.24)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 24; r++) {
-        const rx = (((r * 67 + this.time * 180 - camX * 0.35) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ry = ((r * 43 + this.time * 420) % groundY);
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 16);
-        ctx.stroke();
-      }
-    } else if (region === 'newyork') {
-      // Warzone smoke plumes & rising fire embers
-      this.warzoneSmoke.forEach((s, idx) => {
-        if (idx % 2 !== 0) return;
-        const cycle = (this.time * 0.14 + s.phase) % 1;
-        const sx = (((s.slot * 320 + 120 - camX * 0.25 + Math.sin(this.time + s.seed) * 18) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
-        const sy = groundY - 30 - cycle * 240;
-        const rad = 18 + cycle * 42;
-        ctx.fillStyle = `rgba(30, 15, 15, ${(0.32 * (1 - cycle)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.warzoneEmbers.forEach((e, idx) => {
-        const ex = (((e.xFrac * canvasWidth + this.time * 38 * e.sway - camX * 0.3) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ey = groundY - (((e.yFrac * groundY + this.time * 75 * e.speed) % groundY));
-        ctx.fillStyle = (idx % 2 === 0) ? 'rgba(255, 110, 20, 0.85)' : 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ex, ey, e.size, e.size);
-      });
-    }
-
     ctx.restore();
   }
 
@@ -6032,39 +6061,6 @@ class GameRenderer {
       ctx.fillText(t.text, t.x, t.y);
       ctx.restore();
     });
-
-    // Living Warzone FX per Map 1 sector (matching Map 2's atmospheric depth)
-    if (region === 'tokyo' || region === 'europe') {
-      ctx.strokeStyle = region === 'tokyo' ? 'rgba(0, 217, 255, 0.22)' : 'rgba(186, 230, 253, 0.24)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 24; r++) {
-        const rx = (((r * 67 + this.time * 180 - camX * 0.35) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ry = ((r * 43 + this.time * 420) % groundY);
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 6, ry + 16);
-        ctx.stroke();
-      }
-    } else if (region === 'newyork') {
-      // Warzone smoke plumes & rising fire embers
-      this.warzoneSmoke.forEach((s, idx) => {
-        if (idx % 2 !== 0) return;
-        const cycle = (this.time * 0.14 + s.phase) % 1;
-        const sx = (((s.slot * 320 + 120 - camX * 0.25 + Math.sin(this.time + s.seed) * 18) % (canvasWidth + 160)) + (canvasWidth + 160)) % (canvasWidth + 160) - 80;
-        const sy = groundY - 30 - cycle * 240;
-        const rad = 18 + cycle * 42;
-        ctx.fillStyle = `rgba(30, 15, 15, ${(0.32 * (1 - cycle)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.warzoneEmbers.forEach((e, idx) => {
-        const ex = (((e.xFrac * canvasWidth + this.time * 38 * e.sway - camX * 0.3) % canvasWidth) + canvasWidth) % canvasWidth;
-        const ey = groundY - (((e.yFrac * groundY + this.time * 75 * e.speed) % groundY));
-        ctx.fillStyle = (idx % 2 === 0) ? 'rgba(255, 110, 20, 0.85)' : 'rgba(253, 224, 71, 0.75)';
-        ctx.fillRect(ex, ey, e.size, e.size);
-      });
-    }
 
     ctx.restore();
   }
