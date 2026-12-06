@@ -200,7 +200,8 @@ class Game {
       ('ontouchstart' in window)
     );
     this.ctx = this.canvas.getContext('2d', { alpha: false }) || this.canvas.getContext('2d');
-    if (this.isMobile && this.ctx) {
+    if (this.ctx) {
+      // Disable expensive software Gaussian shadowBlur & CSS filter stalls on BOTH PC and Mobile for locked 60 FPS!
       try {
         Object.defineProperty(this.ctx, 'shadowBlur', { get: () => 0, set: () => {}, configurable: true });
         Object.defineProperty(this.ctx, 'filter', { get: () => 'none', set: () => {}, configurable: true });
@@ -233,6 +234,7 @@ class Game {
     this.map = null;
     this.players = [];
     this.students = [];
+    this.orbitalStrikes = [];
     this.windClones = [];
     this.spiritSlashFlashes = [];
     this.enemies = [];
@@ -757,6 +759,7 @@ class Game {
 
     this.player = this.players[0];
     this.students = [];
+    this.orbitalStrikes = [];
     this.windClones = [];
     this.spiritSlashFlashes = [];
 
@@ -817,7 +820,7 @@ class Game {
     const compBtn = document.getElementById('btn-touch-companion');
     if (compBtn) {
       compBtn.innerHTML = this.p1Character === 'jessica'
-        ? '<span class="touch-btn-icon">🎓</span><span class="touch-btn-lbl">TRIO</span>'
+        ? '<span class="touch-btn-icon">🛰️</span><span class="touch-btn-lbl">ORBIT</span>'
         : '<span class="touch-btn-icon">🐾</span><span class="touch-btn-lbl">PETS</span>';
     }
 
@@ -856,6 +859,7 @@ class Game {
     this.players = [];
     this.player = null;
     this.students = [];
+    this.orbitalStrikes = [];
     this.windClones = [];
     this.spiritSlashFlashes = [];
     this.enemies = [];
@@ -1011,6 +1015,7 @@ class Game {
     if (this.students && this.students.length > 0) {
       this.students = this.students.filter(st => st.update(dt, this));
     }
+    this.updateOrbitalStrikes(dt);
 
     if (this.windClones && this.windClones.length > 0) {
       this.windClones = this.windClones.filter(wc => wc.update(dt, this));
@@ -1328,6 +1333,9 @@ class Game {
   }
 
   updateProjectiles(dt) {
+    if (this.projectiles.length > 72) {
+      this.projectiles.splice(0, this.projectiles.length - 72);
+    }
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       
@@ -1754,11 +1762,12 @@ class Game {
 
 
   spawnExplosion(x, y, radius = 40) {
-    if (this.isMobile && this.explosions.length >= 14) {
+    const maxExp = this.isMobile ? 8 : 12;
+    if (this.explosions.length >= maxExp) {
       this.explosions.shift();
     }
     const blobs = [];
-    const count = this.isMobile ? 3 : 6;
+    const count = 3;
     for (let i = 0; i < count; i++) {
       blobs.push({
         x: (Math.random() - 0.5) * radius * 0.8,
@@ -1775,7 +1784,7 @@ class Game {
   }
 
   _pushParticleCapped(p) {
-    const cap = this.isMobile ? 55 : 180;
+    const cap = this.isMobile ? 40 : 65;
     if (this.particles.length >= cap) {
       this.particles.shift();
     }
@@ -2199,7 +2208,70 @@ class Game {
   }
 
   addFloatingText(x, y, text, color = '#ffee00', size = 11) {
+    if (this.floatingTexts.length >= 10) {
+      this.floatingTexts.shift();
+    }
     this.floatingTexts.push({ x, y, text, color, size, alpha: 1.0 });
+  }
+
+  updateOrbitalStrikes(dt) {
+    if (!this.orbitalStrikes || this.orbitalStrikes.length === 0) return;
+    const groundY = this.canvas.height - 80;
+
+    for (let s = this.orbitalStrikes.length - 1; s >= 0; s--) {
+      const strike = this.orbitalStrikes[s];
+      let anyAlive = false;
+
+      for (let b = 0; b < strike.beams.length; b++) {
+        const beam = strike.beams[b];
+        if (beam.delay > 0) {
+          beam.delay -= dt;
+          anyAlive = true;
+          continue;
+        }
+        beam.activeTime += dt;
+        if (beam.activeTime <= beam.duration) {
+          anyAlive = true;
+          if (!beam.hitApplied) {
+            beam.hitApplied = true;
+            this.triggerScreenShake(7, 0.14);
+            this.spawnSpark(beam.x, groundY - 8);
+
+            // Vaporize enemy projectiles inside beam column
+            for (let pi = this.projectiles.length - 1; pi >= 0; pi--) {
+              const pr = this.projectiles[pi];
+              if (!pr.isPlayer && Math.abs(pr.x - beam.x) < 52) {
+                this.projectiles.splice(pi, 1);
+              }
+            }
+
+            // Heavy AOE damage to all enemies in column
+            for (let ei = this.enemies.length - 1; ei >= 0; ei--) {
+              const en = this.enemies[ei];
+              const ecx = en.x + en.width * 0.5;
+              if (Math.abs(ecx - beam.x) <= 56 + en.width * 0.5) {
+                en.takeDamage(520, 0, this);
+              }
+            }
+
+            // Heavy damage to active Boss
+            if (this.boss && !this.boss.isDead) {
+              if (beam.x >= this.boss.x - 44 && beam.x <= this.boss.x + this.boss.width + 44) {
+                if (this.boss.isAnalfabetus) {
+                  this.boss.takeDamage(340, this, true);
+                } else {
+                  this.boss.takeDamage(380, this);
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (!anyAlive) {
+        this.orbitalStrikes.splice(s, 1);
+      }
+    }
   }
 
   getClosestEnemy(x, y) {
@@ -2437,6 +2509,10 @@ class Game {
 
 
     renderer.drawProjectiles(this.ctx, this.camera, this.projectiles);
+
+    if (this.orbitalStrikes && this.orbitalStrikes.length > 0) {
+      renderer.drawOrbitalStrikes(this.ctx, this.camera, this.orbitalStrikes, this.canvas.height);
+    }
 
 
     renderer.drawParticles(this.ctx, this.camera, this.particles);

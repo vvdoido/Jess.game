@@ -33,6 +33,7 @@ class Player {
     this.playerIndex = playerIndex;
     this.hasWarPaint = (this.characterId === 'claudio');
     this.petCooldown = 0;
+    this.orbitalCooldown = 0;
 
     this.speed = 4.2;
     this.fireRateMultiplier = 1.0;
@@ -158,6 +159,7 @@ class Player {
     if (this.meleeTimer > 0) this.meleeTimer -= dt;
     if (this.studentCooldown > 0) this.studentCooldown = Math.max(0, this.studentCooldown - dt);
     if (this.petCooldown > 0) this.petCooldown = Math.max(0, this.petCooldown - dt);
+    if (this.orbitalCooldown > 0) this.orbitalCooldown = Math.max(0, this.orbitalCooldown - dt);
     if (this.cloneCooldown > 0) this.cloneCooldown = Math.max(0, this.cloneCooldown - dt);
     if (this.swordStackTimer > 0) {
       this.swordStackTimer -= dt;
@@ -351,7 +353,7 @@ class Player {
       if ((this.weapon === 'AXE' || this.weapon === 'SWORD') && this.grenades > 0) {
 
         this.tryAxeSpinAttack(game);
-      } else if (this.characterId === 'jessica' && this.playerIndex === 0) {
+      } else if (this.characterId === 'jessica') {
         this.trySummonStudents(game);
       } else if (this.grenades > 0) {
         this.throwGrenade(game);
@@ -368,7 +370,7 @@ class Player {
       if (this.characterId === 'claudio') {
         this.trySummonPets(game);
       } else if (this.characterId === 'jessica') {
-        this.trySummonStudents(game);
+        this.tryJessicaOrbitalStrike(game);
       }
     }
 
@@ -378,8 +380,6 @@ class Player {
           this.tryWindTwinSpirit(game);
         } else if (this.weapon === 'AXE') {
           this.tryAxeExecutionJump(game);
-        } else if (this.characterId === 'jessica' && this.playerIndex === 1) {
-          this.trySummonStudents(game);
         } else if (this.characterId === 'jessica' || this.weapon === 'SNIPER') {
           this.trySniperUltimate(game);
         } else if (this.weapon === 'BOW') {
@@ -977,6 +977,57 @@ class Player {
     else audio.playStudentSummon();
     game.triggerScreenShake(6, 0.18);
     game.addFloatingText(this.x, this.y - 34, '🐾 ESQUADRÃO PET CONVOCADO! (16s) 🐾', '#fbbf24', 13);
+    return true;
+  }
+
+  tryJessicaOrbitalStrike(game) {
+    if (this.orbitalCooldown > 0) {
+      game.addFloatingText(this.x, this.y - 22, `⏳ ORBITAL EM ${Math.ceil(this.orbitalCooldown)}s`, '#94a3b8', 11);
+      return false;
+    }
+    this.orbitalCooldown = 8.5;
+    if (!game.orbitalStrikes) game.orbitalStrikes = [];
+
+    const camLeft = game.camera.x + 90;
+    const camRight = game.camera.x + game.canvas.width - 90;
+    const targets = [];
+
+    if (game.boss && !game.boss.isDead) {
+      const bx = game.boss.x + game.boss.width * 0.5;
+      if (bx >= camLeft - 80 && bx <= camRight + 80) {
+        targets.push(bx - 55, bx, bx + 55);
+      }
+    }
+    for (let i = 0; i < game.enemies.length && targets.length < 5; i++) {
+      const e = game.enemies[i];
+      const ex = e.x + e.width * 0.5;
+      if (ex >= camLeft && ex <= camRight) {
+        targets.push(ex);
+      }
+    }
+    while (targets.length < 5) {
+      const idx = targets.length;
+      const frac = (idx + 0.5) / 5;
+      targets.push(camLeft + frac * (camRight - camLeft));
+    }
+
+    const beams = targets.slice(0, 5).sort((a, b) => (this.facing >= 0 ? a - b : b - a)).map((bx, idx) => ({
+      x: Math.max(40, Math.min((game.map ? game.map.width - 40 : 7160), bx)),
+      delay: 0.16 + idx * 0.10,
+      activeTime: 0,
+      duration: 0.36,
+      hitApplied: false
+    }));
+
+    game.orbitalStrikes.push({
+      ownerIndex: this.playerIndex,
+      beams
+    });
+
+    if (audio.playOrbitalStrike) audio.playOrbitalStrike();
+    else audio.playSniperShot(true);
+    game.triggerScreenShake(10, 0.35);
+    game.addFloatingText(this.x, this.y - 34, '🛰️ TEMPESTADE ORBITAL HEXTECH! 🛰️', '#00d9ff', 13);
     return true;
   }
 

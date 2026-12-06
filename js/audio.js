@@ -1250,6 +1250,37 @@ class SoundSystem {
     meow.stop(now + 0.45);
   }
 
+  playOrbitalStrike() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    // Hextech satellite lock-on chirp
+    [880, 1174.66, 1567.98].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const t = now + i * 0.045;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.20, t);
+      g.gain.linearRampToValueAtTime(0.01, t + 0.11);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    });
+    // Deep ion cannon drop
+    const beam = this.ctx.createOscillator();
+    const bGain = this.ctx.createGain();
+    beam.type = 'sawtooth';
+    beam.frequency.setValueAtTime(420, now + 0.15);
+    beam.frequency.exponentialRampToValueAtTime(58, now + 0.62);
+    bGain.gain.setValueAtTime(0.30, now + 0.15);
+    bGain.gain.linearRampToValueAtTime(0.01, now + 0.65);
+    beam.connect(bGain);
+    bGain.connect(this.sfxGain);
+    beam.start(now + 0.15);
+    beam.stop(now + 0.66);
+  }
+
   playVenomRoar() {
     if (!this.ctx || this.isMuted) return;
     const now = this.ctx.currentTime;

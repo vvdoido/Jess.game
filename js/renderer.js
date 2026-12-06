@@ -4153,7 +4153,7 @@ class GameRenderer {
       if (img && img.complete && img.naturalWidth > 0) {
         ctx.save();
         if (e.flashTimer > 0) {
-          ctx.filter = 'brightness(2.5)';
+          ctx.globalAlpha = 0.6;
         }
 
         const hoverY = e.type === 'drone' ? Math.sin(this.time * 9 + e.id) * 4 - 8 : (Math.abs(e.vx) > 0.3 ? Math.abs(Math.sin(this.time * 14 + e.id)) * -2.5 : 0);
@@ -4205,7 +4205,7 @@ class GameRenderer {
     ctx.scale(e.facing * 1.1, 1.1);
 
     if (e.flashTimer > 0) {
-      ctx.filter = 'brightness(2.5)';
+      ctx.globalAlpha = 0.6;
     }
 
     const biome = e.biome || 'tokyo';
@@ -4655,7 +4655,7 @@ class GameRenderer {
     ctx.ellipse(0, -2, 62, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.2)';
+    if (boss.flashTimer > 0) ctx.globalAlpha = 0.65;
 
     const s = this.cocoSprites;
     let anim = 'idle';
@@ -4750,7 +4750,7 @@ class GameRenderer {
       ctx.restore();
     }
 
-    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.3)';
+    if (boss.flashTimer > 0) ctx.globalAlpha = 0.65;
 
     const s = this.doomSprites;
     let img = s ? s.idle : null;
@@ -4837,7 +4837,7 @@ class GameRenderer {
     ctx.ellipse(0, 10, 68, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (boss.flashTimer > 0) ctx.filter = 'brightness(2.5)';
+    if (boss.flashTimer > 0) ctx.globalAlpha = 0.65;
 
     const s = this.analfabetusSprites;
     let img = s ? s.idle : null;
@@ -4911,7 +4911,7 @@ class GameRenderer {
     ctx.globalAlpha = boss.cinematicOpacity ?? 1;
 
     if (boss.flashTimer > 0) {
-      ctx.filter = 'brightness(2.6)';
+      ctx.globalAlpha *= 0.68;
     }
 
     const hpRatio = boss.hp / boss.maxHp;
@@ -5204,7 +5204,7 @@ class GameRenderer {
     ctx.globalAlpha = boss.cinematicOpacity ?? 1;
 
     if (boss.flashTimer > 0) {
-      ctx.filter = 'brightness(2.8) contrast(1.2)';
+      ctx.globalAlpha *= 0.68;
     }
 
     let currentSprite = null;
@@ -5877,8 +5877,11 @@ class GameRenderer {
   drawProjectiles(ctx, camera, projectiles) {
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
+    const minVisX = camera.x - 90;
+    const maxVisX = camera.x + 1050;
 
     projectiles.forEach(p => {
+      if (p.x < minVisX || p.x > maxVisX) return;
       ctx.save();
       ctx.translate(p.x, p.y);
 
@@ -6303,46 +6306,74 @@ class GameRenderer {
   }
 
 
-  drawParticles(ctx, camera, particles) {
+  drawOrbitalStrikes(ctx, camera, strikes, canvasHeight = 540) {
+    if (!strikes || strikes.length === 0) return;
+    const groundY = canvasHeight - 80;
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
 
-    particles.forEach(p => {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-
-      if (p.type === 'casing') {
-
-        ctx.rotate(p.rotation || 0);
-        ctx.fillStyle = '#ffd700';
-        ctx.fillRect(-2, -1, 4, 2);
-
-      } else if (p.type === 'spark') {
-
-        ctx.fillStyle = '#ffea00';
-        ctx.shadowColor = '#ff7700';
-        ctx.shadowBlur = 4;
-        ctx.fillRect(-1.5, -1.5, 3, 3);
-
-      } else if (p.type === 'smoke') {
-
-        ctx.fillStyle = `rgba(180, 190, 200, ${p.alpha * 0.4})`;
-        ctx.beginPath();
-
-
-        ctx.arc(0, 0, Math.max(0.1, p.radius || 0.1), 0, Math.PI * 2);
-        ctx.fill();
-
-      } else if (p.type === 'blood') {
-
-        ctx.fillStyle = p.color || '#b91c1c';
-        ctx.beginPath();
-        ctx.arc(0, 0, p.radius || 2.5, 0, Math.PI * 2);
-        ctx.fill();
+    for (let s = 0; s < strikes.length; s++) {
+      const beams = strikes[s].beams;
+      for (let b = 0; b < beams.length; b++) {
+        const beam = beams[b];
+        if (beam.delay > 0) {
+          // Hextech lock-on laser sightline & ground reticle
+          ctx.fillStyle = 'rgba(0, 217, 255, 0.55)';
+          ctx.fillRect(beam.x - 1, 0, 2, groundY);
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(beam.x - 24, groundY - 8, 48, 12);
+          continue;
+        }
+        if (beam.activeTime <= beam.duration) {
+          const fade = Math.max(0, 1 - beam.activeTime / beam.duration);
+          const halfW = Math.round(28 * fade + 6);
+          ctx.globalAlpha = fade;
+          // Outer violet Hextech plasma sheath
+          ctx.fillStyle = '#a855f7';
+          ctx.fillRect(beam.x - halfW, 0, halfW * 2, groundY + 4);
+          // Mid cyan Hextech ion beam
+          ctx.fillStyle = '#00d9ff';
+          ctx.fillRect(beam.x - Math.round(halfW * 0.62), 0, Math.round(halfW * 1.24), groundY + 4);
+          // Pure white hyper-core
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(beam.x - Math.round(halfW * 0.28), 0, Math.round(halfW * 0.56), groundY + 4);
+          // Ground shockwave bar
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(beam.x - halfW - 18, groundY - 4, (halfW + 18) * 2, 8);
+          ctx.globalAlpha = 1;
+        }
       }
+    }
+    ctx.restore();
+  }
 
-      ctx.restore();
-    });
+  drawParticles(ctx, camera, particles) {
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
+    const minX = camera.x - 40;
+    const maxX = camera.x + 1000;
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      if (p.x < minX || p.x > maxX) continue;
+
+      if (p.type === 'spark') {
+        ctx.fillStyle = '#ffea00';
+        ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+      } else if (p.type === 'smoke') {
+        const r = Math.max(1, p.radius || 2);
+        ctx.fillStyle = `rgba(180, 190, 200, ${(p.alpha * 0.36).toFixed(2)})`;
+        ctx.fillRect(p.x - r * 0.8, p.y - r * 0.8, r * 1.6, r * 1.6);
+      } else if (p.type === 'blood') {
+        const r = p.radius || 2.5;
+        ctx.fillStyle = p.color || '#b91c1c';
+        ctx.fillRect(p.x - r * 0.7, p.y - r * 0.7, r * 1.4, r * 1.4);
+      } else if (p.type === 'casing') {
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(p.x - 2, p.y - 1, 4, 2);
+      }
+    }
 
     ctx.restore();
   }
@@ -6385,20 +6416,21 @@ class GameRenderer {
 
 
   drawFloatingTexts(ctx, camera, texts) {
+    if (!texts || texts.length === 0) return;
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
+    ctx.textAlign = 'center';
 
-    texts.forEach(t => {
-      ctx.save();
-      ctx.fillStyle = t.color || '#ffee00';
+    for (let i = 0; i < texts.length; i++) {
+      const t = texts[i];
+      if (t.alpha <= 0.02) continue;
+      ctx.globalAlpha = Math.min(1, Math.max(0, t.alpha));
       ctx.font = `${t.size || 11}px "Press Start 2P", monospace`;
-      ctx.textAlign = 'center';
-      ctx.shadowColor = '#000';
-      ctx.shadowBlur = 4;
-      ctx.globalAlpha = Math.max(0, t.alpha);
+      ctx.fillStyle = '#000000';
+      ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+      ctx.fillStyle = t.color || '#ffee00';
       ctx.fillText(t.text, t.x, t.y);
-      ctx.restore();
-    });
+    }
 
     ctx.restore();
   }
