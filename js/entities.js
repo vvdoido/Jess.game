@@ -3467,6 +3467,13 @@ class KingKongBoss {
     this.boulderCooldown = 0;
     this.carThrowCooldown = 0;
     this.leapCooldown = 1.5;
+    this.buildingClimbCooldown = 8.0;
+    this.buildingX = 6840;
+    this.buildingW = 165;
+    this.buildingH = 380;
+    this.diveTargetX = x;
+    this.climbPhase = 'NONE';
+    this.climbPending = false;
 
     this.animTime = 0;
     this.bodyBob = 0;
@@ -3490,6 +3497,7 @@ class KingKongBoss {
     if (this.boulderCooldown > 0) this.boulderCooldown -= dt;
     if (this.carThrowCooldown > 0) this.carThrowCooldown -= dt;
     if (this.leapCooldown > 0) this.leapCooldown -= dt;
+    if (this.buildingClimbCooldown > 0) this.buildingClimbCooldown -= dt;
 
     this.impactTilt += (0 - this.impactTilt) * 7 * dt;
     this.recoilX += (0 - this.recoilX) * 6 * dt;
@@ -3523,7 +3531,7 @@ class KingKongBoss {
     const distToTarget = (targetP.x + targetP.width / 2) - (this.x + this.width / 2);
     const absDist = Math.abs(distToTarget);
 
-    if (this.state !== 'THROW_BOULDER' && this.state !== 'THROW_CAR') {
+    if (this.state !== 'THROW_BOULDER' && this.state !== 'THROW_CAR' && this.state !== 'CLIMB_UP' && this.state !== 'CLIMB_HANG' && this.state !== 'BUILDING_DIVE') {
       this.targetFacing = distToTarget >= 0 ? 1 : -1;
     }
 
@@ -3545,6 +3553,12 @@ class KingKongBoss {
         this.vx = 0;
         this.bodyBob = Math.sin(this.animTime * 6) * 2;
         
+        if (this.climbPending || (this.phase >= 2 && this.buildingClimbCooldown <= 0 && Math.random() < 0.35)) {
+          this.climbPending = false;
+          this.startBuildingClimb(targetP, game);
+          break;
+        }
+
         if (this.attackCooldown <= 0) {
           if (absDist < 190) {
             const rand = Math.random();
@@ -3720,6 +3734,75 @@ class KingKongBoss {
         }
         break;
 
+      case 'CLIMB_UP': {
+        this.onGround = false;
+        const wallTargetX = this.buildingX + (this.facing === 1 ? -this.width * 0.35 : this.buildingW - this.width * 0.65);
+        this.x += (wallTargetX - this.x) * Math.min(1, dt * 8);
+        this.vx = 0;
+        this.vy = -4.2;
+        const topY = this.groundY - 250;
+        if (Math.random() < 0.35) {
+          game.spawnDust(this.x + this.width / 2, this.y + this.height * 0.6);
+        }
+        if (this.y <= topY || this.stateTimer <= 0) {
+          this.y = topY;
+          this.vy = 0;
+          this.diveTargetX = targetP.x + targetP.width / 2;
+          this.facing = (this.diveTargetX >= this.x + this.width / 2) ? 1 : -1;
+          this.targetFacing = this.facing;
+          audio.playKongRoar();
+          game.triggerScreenShake(14, 0.5);
+          game.addFloatingText(this.x + this.width / 2, this.y - 25, '🏙️ KONG NO TOPO DO PRÉDIO! CUIDADO! 🏙️', '#ff3300', 17);
+          this.transition('CLIMB_HANG');
+        }
+        break;
+      }
+
+      case 'CLIMB_HANG': {
+        this.onGround = false;
+        this.vx = 0;
+        this.vy = 0;
+        this.diveTargetX = targetP.x + targetP.width / 2;
+        this.facing = (this.diveTargetX >= this.x + this.width / 2) ? 1 : -1;
+        this.targetFacing = this.facing;
+        if (this.stateTimer <= 0) {
+          this.onGround = false;
+          this.leapDamaged = false;
+          const dx = this.diveTargetX - (this.x + this.width / 2);
+          const airTime = 0.92;
+          this.vx = dx / (airTime * 60);
+          this.vy = -9.5;
+          audio.playKongRoar();
+          this.transition('BUILDING_DIVE');
+        }
+        break;
+      }
+
+      case 'BUILDING_DIVE':
+        if (this.onGround && !this.leapDamaged) {
+          this.leapDamaged = true;
+          this.vx = 0;
+          audio.playKongSlam();
+          game.triggerScreenShake(32, 0.9);
+          game.cinematicFlash = 0.55;
+          game.cinematicFlashColor = '#ff2200';
+          this.damageHalfLifePlayers(this.x + this.width / 2, this.y + this.height, 220, game);
+          for (let i = 0; i < 24; i++) {
+            const spreadDist = (i - 12) * 28;
+            const shockX = this.x + this.width / 2 + spreadDist;
+            const shockY = this.y + this.height - 8;
+            game.spawnExplosion(shockX, shockY, 48 + Math.random() * 24);
+            game.spawnDust(shockX, shockY);
+          }
+          this.stateTimer = Math.min(this.stateTimer, 0.45);
+        }
+        if (this.onGround && this.stateTimer <= 0) {
+          this.buildingClimbCooldown = this.phase === 3 ? 11.0 : 15.0;
+          this.attackCooldown = 1.1;
+          this.transition('IDLE');
+        }
+        break;
+
       case 'GROUND_SLAM':
         if (this.stateTimer > 0.7) {
           this.bodyBob = -18 + (1.4 - this.stateTimer) * 28;
@@ -3869,7 +3952,7 @@ class KingKongBoss {
 
     this.x += this.vx * dt * 60;
     this.x = Math.max(this.minArenaX, Math.min(this.maxArenaX - this.width, this.x));
-    if (!this.onGround) {
+    if (!this.onGround && this.state !== 'CLIMB_UP' && this.state !== 'CLIMB_HANG') {
       this.vy += this.gravity * dt * 60;
       this.y += this.vy * dt * 60;
       if (this.y >= this.groundY) {
@@ -3877,9 +3960,43 @@ class KingKongBoss {
         this.vy = 0;
         this.onGround = true;
       }
-    } else {
+    } else if (this.state === 'CLIMB_UP') {
+      this.y += this.vy * dt * 60;
+    } else if (this.state !== 'CLIMB_HANG') {
       this.y = this.groundY;
     }
+  }
+
+  startBuildingClimb(targetP, game) {
+    const goRight = (this.x + this.width / 2) >= 6150;
+    this.buildingX = goRight ? 6840 : 5320;
+    this.facing = goRight ? 1 : -1;
+    this.targetFacing = this.facing;
+    this.onGround = false;
+    this.vy = -4.2;
+    this.diveTargetX = targetP ? (targetP.x + targetP.width / 2) : (this.x + this.width / 2);
+    audio.playKongRoar();
+    if (game && game.addFloatingText) {
+      game.addFloatingText(this.x + this.width / 2, this.y - 25, '🦍 KONG ESTÁ ESCALANDO O PRÉDIO! 🦍', '#ffaa00', 16);
+    }
+    this.transition('CLIMB_UP');
+  }
+
+  damageHalfLifePlayers(x, y, radius, game) {
+    game.players.forEach(player => {
+      if (player.isDead || player.isInvulnerable) return;
+      const target = player.inSlug && player.slugRef ? player.slugRef : player;
+      const cx = target.x + target.width / 2;
+      const cy = target.y + target.height / 2;
+      if (Math.hypot(cx - x, cy - y) <= radius) {
+        const halfLife = Math.max(1, Math.round((player.maxHp || 100) * 0.5));
+        player.takeDamage(player.inSlug ? 100 : halfLife, game);
+        game.spawnDust(cx, target.y + target.height);
+        if (game.addFloatingText) {
+          game.addFloatingText(cx, target.y - 20, '💥 -50% VIDA! 💥', '#ff2200', 16);
+        }
+      }
+    });
   }
 
   startSeismicLeap(distToTarget, game) {
@@ -3912,6 +4029,9 @@ class KingKongBoss {
       case 'PUNCH_COMBO': return 1.7;
       case 'GROUND_SLAM': return 1.4;
       case 'SEISMIC_LEAP': return 1.8;
+      case 'CLIMB_UP': return 1.6;
+      case 'CLIMB_HANG': return 1.1;
+      case 'BUILDING_DIVE': return 2.2;
       case 'THROW_BOULDER': return 1.1;
       case 'THROW_CAR': return 1.0;
       case 'HURT': return 0.35;
@@ -3940,6 +4060,9 @@ class KingKongBoss {
     this.runSpeed = phase === 3 ? 7.8 : 6.6;
     this.isBerserker = phase === 3;
     this.attackCooldown = 0.4;
+    if (phase === 2) {
+      this.climbPending = true;
+    }
     game.triggerScreenShake(phase === 3 ? 24 : 14, 0.6);
     audio.playKongRoar();
     const label = phase === 3 ? '🦍 APOCALIPSE PRIMORDIAL! 🦍' : '💥 KONG ENFURECIDO! 💥';

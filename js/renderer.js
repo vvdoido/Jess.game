@@ -4990,6 +4990,59 @@ class GameRenderer {
     const airHeight = Math.max(0, (boss.groundY !== undefined ? boss.groundY : boss.y) - boss.y);
     const shadowScale = Math.max(0.45, 1 - airHeight / 320);
 
+    const isClimbingScene = boss.state === 'CLIMB_UP' || boss.state === 'CLIMB_HANG' || boss.state === 'BUILDING_DIVE';
+    if (isClimbingScene && boss.buildingX !== undefined) {
+      const bScreenX = boss.buildingX - camera.x;
+      const bW = boss.buildingW || 165;
+      const bH = boss.buildingH || 380;
+      const bTopY = groundScreenY - bH;
+
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(bScreenX, bTopY, bW, bH);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bScreenX, bTopY, bW, bH);
+
+      // Rooftop spire & ledge
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(bScreenX - 8, bTopY - 10, bW + 16, 12);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(bScreenX + bW / 2 - 4, bTopY - 62, 8, 52);
+      ctx.fillStyle = (Math.floor((boss.animTimer || 0) * 6) % 2 === 0) ? '#ff2200' : '#ffaa00';
+      ctx.beginPath();
+      ctx.arc(bScreenX + bW / 2, bTopY - 65, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lit skyscraper windows
+      for (let wy = bTopY + 18; wy < groundScreenY - 24; wy += 28) {
+        for (let wx = bScreenX + 16; wx < bScreenX + bW - 22; wx += 26) {
+          const lit = ((wx * 7 + wy * 13) % 5) !== 0;
+          ctx.fillStyle = lit ? 'rgba(250, 204, 21, 0.72)' : 'rgba(30, 41, 59, 0.9)';
+          ctx.fillRect(wx, wy, 14, 16);
+        }
+      }
+      ctx.restore();
+    }
+
+    if ((boss.state === 'CLIMB_HANG' || (boss.state === 'BUILDING_DIVE' && !boss.onGround)) && boss.diveTargetX !== undefined) {
+      const targetScreenX = boss.diveTargetX - camera.x;
+      const pulse = 0.55 + Math.sin((boss.animTimer || 0) * 18) * 0.35;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 30, 0, ${(0.28 * pulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(targetScreenX, groundScreenY - 4, 150, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 80, 0, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#ff3300';
+      ctx.font = 'bold 12px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ IMPACTO! ⚠', targetScreenX, groundScreenY - 24);
+      ctx.restore();
+    }
+
     ctx.fillStyle = `rgba(0, 0, 0, ${(0.48 * shadowScale).toFixed(2)})`;
     ctx.beginPath();
     ctx.ellipse(screenX + boss.width / 2, groundScreenY - 2, boss.width * 0.45 * shadowScale, 16 * shadowScale, 0, 0, Math.PI * 2);
@@ -5040,6 +5093,7 @@ class GameRenderer {
           break;
 
         case 'SEISMIC_LEAP':
+        case 'BUILDING_DIVE':
           if (!boss.onGround && boss.vy < 0) {
             spriteArray = this.kongSprites.jump;
             frameIndex = Math.floor((boss.animTimer || 0) * 10) % spriteArray.length;
@@ -5050,6 +5104,16 @@ class GameRenderer {
             spriteArray = this.kongSprites.slam;
             frameIndex = spriteArray.length - 1;
           }
+          break;
+
+        case 'CLIMB_UP':
+          spriteArray = this.kongSprites.climb;
+          frameIndex = Math.floor((boss.animTimer || 0) * 9) % spriteArray.length;
+          break;
+
+        case 'CLIMB_HANG':
+          spriteArray = this.kongSprites.hang;
+          frameIndex = Math.floor((boss.animTimer || 0) * 6) % spriteArray.length;
           break;
         
         case 'THROW_BOULDER':
