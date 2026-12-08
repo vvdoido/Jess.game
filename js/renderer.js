@@ -10,7 +10,43 @@ class GameRenderer {
       ('ontouchstart' in window)
     );
     this._bgCacheOrder = [];
+    this._map1BossesRequested = false;
+    this._map2BossesRequested = false;
 
+    this.mapSectorKeys = {
+      1: ['tokyo', 'brazil', 'europe', 'egypt', 'newyork'],
+      2: ['symbiote_city', 'latveria', 'ruined_library']
+    };
+
+    const createLazySpriteSet = (basePath, keys) => {
+      const set = { loaded: false, _requested: false, _images: [] };
+      keys.forEach(k => {
+        const img = new Image();
+        img.decoding = 'async';
+        set[k] = img;
+        set._images.push({ key: k, img, src: `${basePath}/${k}.png` });
+      });
+      set._load = () => {
+        if (set._requested) return;
+        set._requested = true;
+        let count = 0;
+        const total = set._images.length;
+        if (total === 0) {
+          set.loaded = true;
+          return;
+        }
+        const onDone = () => {
+          count++;
+          if (count >= total) set.loaded = true;
+        };
+        set._images.forEach(entry => {
+          entry.img.onload = onDone;
+          entry.img.onerror = onDone;
+          entry.img.src = entry.src;
+        });
+      };
+      return set;
+    };
 
     this.mechaSprites = {
       idle: new Image(),
@@ -19,18 +55,9 @@ class GameRenderer {
       stance: new Image(),
       aim: new Image(),
       laser: new Image(),
-      loaded: false
+      loaded: false,
+      _requested: false
     };
-    this.mechaSprites.idle.src = 'assets/mecha_idle.png';
-    this.mechaSprites.walk1.src = 'assets/mecha_walk1.png';
-    this.mechaSprites.walk2.src = 'assets/mecha_walk2.png';
-    this.mechaSprites.stance.src = 'assets/mecha_stance.png';
-    this.mechaSprites.aim.src = 'assets/mecha_aim.png';
-    this.mechaSprites.laser.src = 'assets/mecha_laser.png';
-    this.mechaSprites.laser.onload = () => {
-      this.mechaSprites.loaded = true;
-    };
-
 
     this.ghidorahSprites = {
       roaring_stand: new Image(),
@@ -53,20 +80,9 @@ class GameRenderer {
       crouch_hurt: new Image(),
       dead: new Image(),
       ascend_blast: new Image(),
-      loaded: false
+      loaded: false,
+      _requested: false
     };
-    const ghidorahKeys = Object.keys(this.ghidorahSprites).filter(k => k !== 'loaded');
-    let loadedGhidorahCount = 0;
-    ghidorahKeys.forEach(k => {
-      this.ghidorahSprites[k].src = `assets/ghidorah/${k}.png`;
-      this.ghidorahSprites[k].onload = () => {
-        loadedGhidorahCount++;
-        if (loadedGhidorahCount >= ghidorahKeys.length) {
-          this.ghidorahSprites.loaded = true;
-        }
-      };
-    });
-
 
     this.kongSprites = {
       idle: [],
@@ -83,12 +99,11 @@ class GameRenderer {
       hang: [],
       climb: [],
       fall: [],
-      boulder: null,
-      loaded: false
+      boulder: new Image(),
+      loaded: false,
+      _requested: false
     };
-    
-
-    const kongAnimations = {
+    this._kongAnimations = {
       idle: 4,
       walk: 6,
       run: 3,
@@ -104,49 +119,14 @@ class GameRenderer {
       climb: 3,
       fall: 4
     };
-    
-    let kongLoadCount = 0;
-    const totalKongFrames = Object.values(kongAnimations).reduce((a, b) => a + b, 0) + 1;
-
-    const boulderImg = new Image();
-    boulderImg.onload = () => {
-      kongLoadCount++;
-      if (kongLoadCount === totalKongFrames) {
-        this.kongSprites.loaded = true;
-      }
-    };
-    boulderImg.onerror = () => {
-      kongLoadCount++;
-      if (kongLoadCount === totalKongFrames) {
-        this.kongSprites.loaded = true;
-      }
-    };
-    boulderImg.src = 'assets/kong/boulder.png';
-    this.kongSprites.boulder = boulderImg;
-    
-    Object.keys(kongAnimations).forEach(animName => {
-      const frameCount = kongAnimations[animName];
+    Object.keys(this._kongAnimations).forEach(animName => {
+      const frameCount = this._kongAnimations[animName];
       for (let i = 1; i <= frameCount; i++) {
         const img = new Image();
-        img.onload = () => {
-          kongLoadCount++;
-          if (kongLoadCount === totalKongFrames) {
-            this.kongSprites.loaded = true;
-            console.log('✅ King Kong sprites carregados! Total:', totalKongFrames);
-          }
-        };
-        img.onerror = () => {
-          console.warn(`⚠️ Erro ao carregar kong/${animName}_${i}.png`);
-          kongLoadCount++;
-          if (kongLoadCount === totalKongFrames) {
-            this.kongSprites.loaded = true;
-          }
-        };
-        img.src = `assets/kong/${animName}_${i}.png`;
+        img.decoding = 'async';
         this.kongSprites[animName].push(img);
       }
     });
-
 
     this.ambientParticles = [];
     for (let i = 0; i < 40; i++) {
@@ -160,38 +140,33 @@ class GameRenderer {
       });
     }
 
-    const loadSpriteSet = (basePath, keys) => {
-      const set = { loaded: false };
-      let count = 0;
-      keys.forEach(k => {
-        const img = new Image();
-        img.onload = () => {
-          count++;
-          if (count >= keys.length) set.loaded = true;
-        };
-        img.onerror = () => {
-          count++;
-          if (count >= keys.length) set.loaded = true;
-        };
-        img.src = `${basePath}/${k}.png`;
-        set[k] = img;
-      });
-      return set;
-    };
+    // Core gameplay sprites (small footprint, needed immediately across both maps)
+    this.claudioSprites = createLazySpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
+    this.jessicaSprites = createLazySpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
+    this.studentSprites = createLazySpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
+    this.petSprites = createLazySpriteSet('assets/pets', ['persa_1', 'persa_2', 'poodle_1', 'poodle_2', 'laranja_1', 'laranja_2']);
+    this.enemySprites = createLazySpriteSet('assets/enemies', [
+      'soldier_1', 'soldier_2',
+      'shield_1', 'shield_2',
+      'rocket_1', 'rocket_2',
+      'drone_1', 'drone_2',
+      'beast_1', 'beast_2'
+    ]);
+    this.claudioSprites._load();
+    this.jessicaSprites._load();
+    this.studentSprites._load();
+    this.petSprites._load();
+    this.enemySprites._load();
 
-    this.claudioSprites = loadSpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
-    this.jessicaSprites = loadSpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
-    this.studentSprites = loadSpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
-    this.petSprites = loadSpriteSet('assets/pets', ['persa_1', 'persa_2', 'poodle_1', 'poodle_2', 'laranja_1', 'laranja_2']);
-
+    // Map 2 bosses (loaded on demand when Map 2 is selected/prepared)
     const cocoCounts = { idle: 4, walk: 7, run: 5, jump: 4, bite: 4, smash: 4, fall: 4, death: 5, rotten: 6 };
     const cocoKeys = [];
     Object.entries(cocoCounts).forEach(([k, n]) => {
       for (let i = 1; i <= n; i++) cocoKeys.push(`${k}_${i}`);
     });
-    this.cocoSprites = loadSpriteSet('assets/coco', cocoKeys);
+    this.cocoSprites = createLazySpriteSet('assets/coco', cocoKeys);
     this.cocoCounts = cocoCounts;
-    this.doomSprites = loadSpriteSet('assets/doom', [
+    this.doomSprites = createLazySpriteSet('assets/doom', [
       'idle', 'walk1', 'walk2', 'walk3',
       'hover', 'fly_dash', 'dive',
       'beam_charge', 'beam_fire', 'beam',
@@ -199,19 +174,12 @@ class GameRenderer {
       'shield1', 'shield',
       'hurt', 'kneel', 'dead'
     ]);
-    this.analfabetusSprites = loadSpriteSet('assets/analfabetus', ['idle', 'idle2', 'attack', 'storm', 'hurt', 'dead']);
-    this.enemySprites = loadSpriteSet('assets/enemies', [
-      'soldier_1', 'soldier_2',
-      'shield_1', 'shield_2',
-      'rocket_1', 'rocket_2',
-      'drone_1', 'drone_2',
-      'beast_1', 'beast_2'
-    ]);
+    this.analfabetusSprites = createLazySpriteSet('assets/analfabetus', ['idle', 'idle2', 'attack', 'storm', 'hurt', 'dead']);
 
     this.stageBackgrounds = {};
     this._seamlessBgCache = {};
     this._seamlessRoadCache = {};
-    const bgSources = {
+    this._bgSources = {
       map1_preview: 'assets/backgrounds/map1_preview.jpg',
       tokyo: 'assets/backgrounds/map1_tokyo.jpg',
       brazil: 'assets/backgrounds/map1_brazil.jpg',
@@ -222,12 +190,24 @@ class GameRenderer {
       latveria: 'assets/backgrounds/map2_doom_future.jpg',
       ruined_library: 'assets/backgrounds/map2_library_hall.jpg'
     };
-    Object.entries(bgSources).forEach(([key, src]) => {
+    Object.keys(this._bgSources).forEach(key => {
       const img = new Image();
       img.decoding = 'async';
-      img.src = src;
       this.stageBackgrounds[key] = img;
     });
+    // Load initial visible menu sectors first so startup doesn't choke mobile bandwidth
+    ['tokyo', 'symbiote_city'].forEach(k => this.ensureSectorBackgroundImage(k));
+
+    if (typeof window !== 'undefined') {
+      if (!this.isMobile) {
+        // Desktop has plenty of RAM/bandwidth: gently warm all backgrounds & bosses after first paint
+        setTimeout(() => {
+          Object.keys(this._bgSources).forEach(k => this.ensureSectorBackgroundImage(k));
+          this.ensureMapBossSprites(1);
+          this.ensureMapBossSprites(2);
+        }, 900);
+      }
+    }
 
     this.stageVideos = {};
     window.setStageVideo = (sectorKey, videoUrl) => this.registerStageVideo(sectorKey, videoUrl);
@@ -265,51 +245,231 @@ class GameRenderer {
     return vid;
   }
 
+  ensureSectorBackgroundImage(key) {
+    const img = this.stageBackgrounds && this.stageBackgrounds[key];
+    if (!img) return null;
+    if (!img.getAttribute('src') && this._bgSources && this._bgSources[key]) {
+      img.src = this._bgSources[key];
+    }
+    return img;
+  }
+
+  ensureMapBossSprites(mapId) {
+    if (mapId === 2) {
+      if (this._map2BossesRequested) return;
+      this._map2BossesRequested = true;
+      if (this.cocoSprites && this.cocoSprites._load) this.cocoSprites._load();
+      if (this.doomSprites && this.doomSprites._load) this.doomSprites._load();
+      if (this.analfabetusSprites && this.analfabetusSprites._load) this.analfabetusSprites._load();
+      return;
+    }
+
+    if (this._map1BossesRequested) return;
+    this._map1BossesRequested = true;
+
+    if (this.mechaSprites && !this.mechaSprites._requested) {
+      this.mechaSprites._requested = true;
+      const mechaFiles = {
+        idle: 'assets/mecha_idle.png',
+        walk1: 'assets/mecha_walk1.png',
+        walk2: 'assets/mecha_walk2.png',
+        stance: 'assets/mecha_stance.png',
+        aim: 'assets/mecha_aim.png',
+        laser: 'assets/mecha_laser.png'
+      };
+      let mCount = 0;
+      const mKeys = Object.keys(mechaFiles);
+      const onMechaDone = () => {
+        mCount++;
+        if (mCount >= mKeys.length) this.mechaSprites.loaded = true;
+      };
+      mKeys.forEach(k => {
+        const img = this.mechaSprites[k];
+        img.decoding = 'async';
+        img.onload = onMechaDone;
+        img.onerror = onMechaDone;
+        img.src = mechaFiles[k];
+      });
+    }
+
+    if (this.ghidorahSprites && !this.ghidorahSprites._requested) {
+      this.ghidorahSprites._requested = true;
+      const ghidorahKeys = Object.keys(this.ghidorahSprites).filter(k => k !== 'loaded' && k !== '_requested');
+      let gCount = 0;
+      const onGhidorahDone = () => {
+        gCount++;
+        if (gCount >= ghidorahKeys.length) this.ghidorahSprites.loaded = true;
+      };
+      ghidorahKeys.forEach(k => {
+        const img = this.ghidorahSprites[k];
+        img.decoding = 'async';
+        img.onload = onGhidorahDone;
+        img.onerror = onGhidorahDone;
+        img.src = `assets/ghidorah/${k}.png`;
+      });
+    }
+
+    if (this.kongSprites && !this.kongSprites._requested) {
+      this.kongSprites._requested = true;
+      const anims = this._kongAnimations || {};
+      const totalKongFrames = Object.values(anims).reduce((a, b) => a + b, 0) + 1;
+      let kCount = 0;
+      const onKongDone = () => {
+        kCount++;
+        if (kCount >= totalKongFrames) this.kongSprites.loaded = true;
+      };
+      const bImg = this.kongSprites.boulder;
+      if (bImg) {
+        bImg.decoding = 'async';
+        bImg.onload = onKongDone;
+        bImg.onerror = onKongDone;
+        bImg.src = 'assets/kong/boulder.png';
+      } else {
+        onKongDone();
+      }
+      Object.keys(anims).forEach(animName => {
+        const arr = this.kongSprites[animName] || [];
+        for (let i = 0; i < arr.length; i++) {
+          const img = arr[i];
+          img.onload = onKongDone;
+          img.onerror = onKongDone;
+          img.src = `assets/kong/${animName}_${i + 1}.png`;
+        }
+      });
+    }
+  }
+
+  _internalBgHeight(targetH = 540) {
+    return (this.isMobile && targetH >= 480) ? 360 : targetH;
+  }
+
+  isMapReady(mapId) {
+    const sectors = this.mapSectorKeys[mapId === 2 ? 2 : 1] || [];
+    const internalH = this._internalBgHeight(540);
+    return sectors.every(k => Boolean(this._seamlessBgCache[`${k}_${internalH}`]));
+  }
+
+  evictUnusedMapCaches(activeMapId) {
+    const keepSectors = new Set(this.mapSectorKeys[activeMapId === 2 ? 2 : 1] || []);
+    Object.keys(this._seamlessBgCache).forEach(cacheKey => {
+      const sepIdx = cacheKey.lastIndexOf('_');
+      const sectorKey = sepIdx > 0 ? cacheKey.slice(0, sepIdx) : cacheKey;
+      if (!keepSectors.has(sectorKey)) {
+        const c = this._seamlessBgCache[cacheKey];
+        if (c) {
+          c.width = 1;
+          c.height = 1;
+        }
+        delete this._seamlessBgCache[cacheKey];
+      }
+    });
+    this._bgCacheOrder = this._bgCacheOrder.filter(k => Boolean(this._seamlessBgCache[k]));
+  }
+
+  async prepareForMap(mapId, onProgress = null) {
+    const targetMap = mapId === 2 ? 2 : 1;
+    const sectors = this.mapSectorKeys[targetMap] || [];
+    this.evictUnusedMapCaches(targetMap);
+    this.ensureMapBossSprites(targetMap);
+
+    // Kick off downloads for all sectors of the selected map in parallel
+    sectors.forEach(k => this.ensureSectorBackgroundImage(k));
+
+    const nextFrame = () => new Promise(resolve => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => resolve());
+      } else {
+        setTimeout(resolve, 16);
+      }
+    });
+
+    const waitImageReady = (img, timeoutMs = 2400) => new Promise(resolve => {
+      if (!img) return resolve();
+      if (img.complete && img.naturalWidth > 0) return resolve();
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      img.addEventListener('load', finish, { once: true });
+      img.addEventListener('error', finish, { once: true });
+    });
+
+    const internalH = this._internalBgHeight(540);
+    for (let i = 0; i < sectors.length; i++) {
+      const key = sectors[i];
+      const cacheKey = `${key}_${internalH}`;
+      if (!this._seamlessBgCache[cacheKey]) {
+        const img = this.ensureSectorBackgroundImage(key);
+        await waitImageReady(img);
+        if (img && img.complete && img.naturalWidth > 0 && typeof img.decode === 'function') {
+          try { await img.decode(); } catch (_) {}
+        }
+        await nextFrame();
+        this._getSeamlessBgCanvas(key, 540);
+      }
+      if (typeof onProgress === 'function') {
+        onProgress((i + 1) / sectors.length, key);
+      }
+    }
+
+    // Warm decode on already-fetched hero sprites off the main thread
+    const warmDecodeSet = (set) => {
+      if (!set || !set._images) return;
+      set._images.forEach(entry => {
+        if (entry.img && entry.img.complete && entry.img.naturalWidth > 0 && typeof entry.img.decode === 'function') {
+          entry.img.decode().catch(() => {});
+        }
+      });
+    };
+    warmDecodeSet(this.claudioSprites);
+    warmDecodeSet(this.jessicaSprites);
+    warmDecodeSet(this.enemySprites);
+  }
+
   _getSeamlessBgCanvas(key, targetH = 540) {
-    const cacheKey = `${key}_${targetH}`;
+    const internalH = this._internalBgHeight(targetH);
+    const cacheKey = `${key}_${internalH}`;
     const cached = this._seamlessBgCache[cacheKey];
     if (cached) return cached;
-    const img = this.stageBackgrounds && this.stageBackgrounds[key];
+    const img = this.ensureSectorBackgroundImage(key);
     if (!img || !img.complete || !img.naturalWidth) return null;
 
-    const tileW = Math.round((img.naturalWidth / img.naturalHeight) * targetH);
+    const tileW = Math.round((img.naturalWidth / img.naturalHeight) * internalH);
     const off = document.createElement('canvas');
     off.width = tileW * 2;
-    off.height = targetH;
+    off.height = internalH;
     const octx = off.getContext('2d');
     octx.imageSmoothingEnabled = false;
 
-    octx.drawImage(img, 0, 0, tileW, targetH);
+    octx.drawImage(img, 0, 0, tileW, internalH);
     octx.save();
     octx.translate(tileW * 2, 0);
     octx.scale(-1, 1);
-    octx.drawImage(img, 0, 0, tileW, targetH);
+    octx.drawImage(img, 0, 0, tileW, internalH);
     octx.restore();
 
-    if (this.isMobile) {
-      this._bgCacheOrder.push(cacheKey);
-      while (this._bgCacheOrder.length > 3) {
-        const evict = this._bgCacheOrder.shift();
-        if (evict && evict !== cacheKey) delete this._seamlessBgCache[evict];
+    const existingIdx = this._bgCacheOrder.indexOf(cacheKey);
+    if (existingIdx !== -1) this._bgCacheOrder.splice(existingIdx, 1);
+    this._bgCacheOrder.push(cacheKey);
+
+    // Map 1 has 5 sectors and Map 2 has 3 sectors: cap >= 6 holds an entire map without mid-stage eviction!
+    const maxCached = this.isMobile ? 6 : 12;
+    while (this._bgCacheOrder.length > maxCached) {
+      const evict = this._bgCacheOrder.shift();
+      if (evict && evict !== cacheKey) {
+        const oldCanvas = this._seamlessBgCache[evict];
+        if (oldCanvas) {
+          oldCanvas.width = 1;
+          oldCanvas.height = 1;
+        }
+        delete this._seamlessBgCache[evict];
       }
     }
     this._seamlessBgCache[cacheKey] = off;
-    return off;
-  }
-
-  _getSeamlessRoadCanvas(key) {
-    if (this._seamlessRoadCache[key]) return this._seamlessRoadCache[key];
-    const bgCanvas = this._getSeamlessBgCanvas(key, 540);
-    if (!bgCanvas) return null;
-
-    const roadH = 82;
-    const off = document.createElement('canvas');
-    off.width = bgCanvas.width;
-    off.height = roadH;
-    const octx = off.getContext('2d');
-    octx.imageSmoothingEnabled = false;
-    octx.drawImage(bgCanvas, 0, 540 - roadH, bgCanvas.width, roadH, 0, 0, bgCanvas.width, roadH);
-    this._seamlessRoadCache[key] = off;
     return off;
   }
 
@@ -1264,15 +1424,49 @@ class GameRenderer {
       return;
     }
 
+    // Lightweight direct draw for small preview monitors (#map-select-screen 384x216):
+    // avoids creating/evicting 120 offscreen canvases/sec during dual-map crossfades!
+    if (canvasHeight <= 260) {
+      const img = this.ensureSectorBackgroundImage(sectorKey);
+      if (img && img.complete && img.naturalWidth > 0) {
+        const tileW = Math.max(1, Math.round((img.naturalWidth / img.naturalHeight) * canvasHeight));
+        const spanW = tileW * 2;
+        const breathX = Math.sin(t * 0.55) * 3;
+        const offset = (((scrollX * 0.22 + breathX) % spanW) + spanW) % spanW;
+        ctx.imageSmoothingEnabled = false;
+        const drawPairAt = (baseX) => {
+          if (baseX + tileW > 0 && baseX < canvasWidth) {
+            ctx.drawImage(img, baseX, 0, tileW, canvasHeight);
+          }
+          const mX = baseX + tileW;
+          if (mX + tileW > 0 && mX < canvasWidth) {
+            ctx.save();
+            ctx.translate(mX + tileW, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, 0, 0, tileW, canvasHeight);
+            ctx.restore();
+          }
+        };
+        drawPairAt(-offset);
+        if (spanW - offset < canvasWidth) {
+          drawPairAt(spanW - offset);
+        }
+        this.drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, true);
+        ctx.restore();
+        return;
+      }
+    }
+
     const strip = this._getSeamlessBgCanvas(sectorKey, canvasHeight);
     if (strip) {
-      const spanW = strip.width;
+      const scale = canvasHeight / strip.height;
+      const spanW = Math.round(strip.width * scale);
       const breathX = Math.sin(t * 0.55) * 6;
-      const offset = (((scrollX * 0.22 + breathX) % spanW) + spanW) % spanW;
+      const offset = Math.round((((scrollX * 0.22 + breathX) % spanW) + spanW) % spanW);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(strip, -offset, 0);
+      ctx.drawImage(strip, -offset, 0, spanW, canvasHeight);
       if (spanW - offset < canvasWidth) {
-        ctx.drawImage(strip, spanW - offset, 0);
+        ctx.drawImage(strip, spanW - offset, 0, spanW, canvasHeight);
       }
       this.drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, true);
     } else {
@@ -1665,6 +1859,9 @@ class GameRenderer {
       sectorLabel = cur.label;
 
       this.drawSectorLivingBackdrop(ctx, cur.key, panX, canvasWidth, canvasHeight, 1, t);
+      if (localT > segDur - fadeDur - 1.2) {
+        this.ensureSectorBackgroundImage(next.key);
+      }
       if (localT > segDur - fadeDur) {
         const blend = (localT - (segDur - fadeDur)) / fadeDur;
         this.drawSectorLivingBackdrop(ctx, next.key, panX, canvasWidth, canvasHeight, blend, t);
@@ -1688,6 +1885,9 @@ class GameRenderer {
       sectorLabel = cur.label;
 
       this.drawSectorLivingBackdrop(ctx, cur.key, panX, canvasWidth, canvasHeight, 1, t);
+      if (localT > segDur - fadeDur - 1.2) {
+        this.ensureSectorBackgroundImage(next.key);
+      }
       if (localT > segDur - fadeDur) {
         const blend = (localT - (segDur - fadeDur)) / fadeDur;
         this.drawSectorLivingBackdrop(ctx, next.key, panX, canvasWidth, canvasHeight, blend, t);
@@ -2073,20 +2273,23 @@ class GameRenderer {
 
       if (plat.isGround) {
         if (isMap2Biome) {
-          const roadStrip = this._getSeamlessRoadCanvas(biome);
+          const bgStrip = this._getSeamlessBgCanvas(biome, 540);
           const visStart = Math.max(plat.x, Math.floor(camera.x - 40));
           const visEnd = Math.min(plat.x + plat.width, Math.ceil(camera.x + 1000));
 
-          if (roadStrip) {
+          if (bgStrip) {
             ctx.save();
             ctx.beginPath();
             ctx.rect(visStart, plat.y - 2, visEnd - visStart, plat.height + 4);
             ctx.clip();
             ctx.imageSmoothingEnabled = false;
-            const rw = roadStrip.width;
+            const scale = 540 / bgStrip.height;
+            const rw = Math.max(1, Math.round(bgStrip.width * scale));
+            const srcY = Math.max(0, Math.round(bgStrip.height * ((540 - 82) / 540)));
+            const srcH = Math.max(1, bgStrip.height - srcY);
             const firstTile = Math.floor(visStart / rw) * rw;
             for (let tx = firstTile; tx < visEnd; tx += rw) {
-              ctx.drawImage(roadStrip, tx, plat.y - 2, rw, plat.height + 2);
+              ctx.drawImage(bgStrip, 0, srcY, bgStrip.width, srcH, tx, plat.y - 2, rw, plat.height + 2);
             }
             ctx.restore();
           } else {

@@ -362,6 +362,7 @@ class Game {
         const homeScreen = document.getElementById('home-screen');
         const startScreen = document.getElementById('start-screen');
         if (homeScreen) homeScreen.style.display = 'none';
+        this.releaseHomeCoverMemory();
         if (startScreen) startScreen.style.display = 'flex';
         if (audio && audio.stopHomeAmbient) audio.stopHomeAmbient(500);
         audio.init();
@@ -616,18 +617,31 @@ class Game {
 
   renderHomeAnimatedCover() {
     if (typeof renderer === 'undefined' || !renderer.drawAnimatedHomeCover) return;
-    if (!this._homeCanvasCtx) {
-      const hc = document.getElementById('home-live-canvas');
-      if (hc) {
-        this._homeCanvasEl = hc;
-        this._homeCanvasCtx = hc.getContext('2d', { alpha: false }) || hc.getContext('2d');
+    if (!this._homeCanvasEl) {
+      this._homeCanvasEl = document.getElementById('home-live-canvas');
+    }
+    if (this._homeCanvasEl && (this._homeCanvasEl.width !== 1672 || !this._homeCanvasCtx)) {
+      if (this._homeCanvasEl.width !== 1672) {
+        this._homeCanvasEl.width = 1672;
+        this._homeCanvasEl.height = 941;
       }
+      this._homeCanvasCtx = this._homeCanvasEl.getContext('2d', { alpha: false }) || this._homeCanvasEl.getContext('2d');
     }
     if (!this._homeImgEl) {
       this._homeImgEl = document.getElementById('home-cover-img') || document.querySelector('#home-screen .home-cover-image');
     }
     if (this._homeCanvasCtx && this._homeImgEl && this._homeImgEl.complete && this._homeImgEl.naturalWidth > 0) {
       renderer.drawAnimatedHomeCover(this._homeCanvasCtx, this._homeImgEl, this.time);
+    }
+  }
+
+  releaseHomeCoverMemory() {
+    const hc = this._homeCanvasEl || document.getElementById('home-live-canvas');
+    if (hc && hc.width > 1) {
+      hc.width = 1;
+      hc.height = 1;
+      this._homeCanvasEl = hc;
+      this._homeCanvasCtx = null;
     }
   }
 
@@ -696,43 +710,36 @@ class Game {
     }
   }
 
-  startGame(mapOverride = null) {
+  async startGame(mapOverride = null) {
     if (mapOverride === 1 || mapOverride === 2) {
       this.selectedMap = mapOverride;
     }
-    this.runId++;
+    const currentRunId = ++this.runId;
     this.runtimeError = null;
+    this._hudState = {};
 
-
+    // Free the 1672x941 (~6.3 MB) home canvas backing store before gameplay
+    this.releaseHomeCoverMemory();
 
     if (this.isMobileDevice() && !this.isFullscreen()) {
       this.requestFullscreenForGame();
     }
 
-
     if (this.activeTimers && this.activeTimers.length > 0) {
       this.activeTimers.forEach(timerId => clearTimeout(timerId));
       this.activeTimers = [];
     }
-    
 
     this.isPaused = false;
     const pauseScreen = document.getElementById('pause-screen');
     if (pauseScreen) pauseScreen.style.display = 'none';
-    
+
     audio.init();
     audio.resume();
     if (audio.stopHomeAmbient) audio.stopHomeAmbient(0);
-    audio.startBGM();
 
     const charAnnounce1 = this.p1Character.toUpperCase();
     const charAnnounce2 = this.p2Character.toUpperCase();
-    
-    if (this.gameMode === '2P') {
-      audio.announce(`2 PLAYERS MISSION START! ${charAnnounce1} AND ${charAnnounce2}!`);
-    } else {
-      audio.announce(`${charAnnounce1}! MISSION 1 START`);
-    }
 
     document.getElementById('start-screen').style.display = 'none';
     const mapScreen = document.getElementById('map-select-screen');
@@ -740,8 +747,11 @@ class Game {
     document.getElementById('gameover-screen').style.display = 'none';
     document.getElementById('victory-screen').style.display = 'none';
 
+    this.camera.x = 0;
+    this.camera.y = 0;
+    this.shakePower = 0;
+    this.shakeDuration = 0;
     this.map = new LevelMap(this.canvas.width, this.canvas.height, this.selectedMap);
-    
 
     if (this.gameMode === '2P') {
       this.players = [
@@ -804,16 +814,13 @@ class Game {
       gate.enemiesRequired = this.map.enemySpawners.filter(spawner => spawner.biome === biome).length;
     });
 
-
     this.map.powSpawns.forEach(p => {
       this.pows.push(new POW(p.x, p.y, p.reward));
     });
 
-
     this.map.slugSpawns.forEach(s => {
       this.slugs.push(new SlugVehicle(s.x, s.y));
     });
-
 
     this.updateHUDCharacter(this.p1Character, charAnnounce1, 0);
 
@@ -824,15 +831,58 @@ class Game {
         : '<span class="touch-btn-icon">🐾</span><span class="touch-btn-lbl">PETS</span>';
     }
 
-
     this.players.forEach(p => {
-      const badge = p.characterId === 'claudio' ? '⚔️ CLAUDIO — KATANA DO VENTO ⚔️' : 
+      const badge = p.characterId === 'claudio' ? '⚔️ CLAUDIO — KATANA DO VENTO ⚔️' :
                    (p.characterId === 'jessica' ? '🎯 JESSICA — HEXTECH SNIPER 🎯' : `${p.characterId.toUpperCase()} READY!`);
       this.addFloatingText(p.x + 10, p.y - 35, badge, p.playerIndex === 0 ? '#ffcc00' : '#00d9ff', 13);
     });
 
     this.announcedRegions = {};
+    this.updateHUD();
 
+    // Pre-decode & pre-build all sector canvases for the chosen map BEFORE starting gameplay
+    // so walking from one sector to the next or switching maps has ZERO mid-game freezes!
+    const loadingScreen = document.getElementById('stage-loading-screen');
+    const loadingFill = document.getElementById('stage-loading-fill');
+    const loadingLabel = document.getElementById('stage-loading-label');
+    const mapAlreadyWarm = (typeof renderer !== 'undefined' && renderer.isMapReady && renderer.isMapReady(this.selectedMap));
+
+    if (!mapAlreadyWarm && typeof renderer !== 'undefined' && renderer.prepareForMap) {
+      this.state = 'LOADING';
+      if (loadingScreen) {
+        if (loadingFill) loadingFill.style.width = '12%';
+        if (loadingLabel) {
+          loadingLabel.textContent = this.selectedMap === 2
+            ? 'PREPARANDO MAPA 02 · DOMÍNIO DO CAOS...'
+            : 'PREPARANDO MAPA 01 · FRONTEIRA NEON...';
+        }
+        loadingScreen.style.display = 'flex';
+      }
+
+      try {
+        await renderer.prepareForMap(this.selectedMap, (ratio) => {
+          if (loadingFill) {
+            loadingFill.style.width = `${Math.round(12 + ratio * 88)}%`;
+          }
+        });
+      } catch (_) {}
+
+      if (loadingScreen) loadingScreen.style.display = 'none';
+      if (this.runId !== currentRunId) return;
+    } else if (typeof renderer !== 'undefined' && renderer.evictUnusedMapCaches) {
+      renderer.evictUnusedMapCaches(this.selectedMap);
+      renderer.ensureMapBossSprites(this.selectedMap);
+      if (loadingScreen) loadingScreen.style.display = 'none';
+    }
+
+    audio.startBGM();
+    if (this.gameMode === '2P') {
+      audio.announce(`2 PLAYERS MISSION START! ${charAnnounce1} AND ${charAnnounce2}!`);
+    } else {
+      audio.announce(`${charAnnounce1}! MISSION ${this.selectedMap} START`);
+    }
+
+    this.input.reset();
     this.state = 'PLAYING';
     this.accumulator = 0;
     this.lastTime = performance.now();
@@ -903,8 +953,9 @@ class Game {
       }
 
       if (this.state === 'PLAYING' && !this.isPaused) {
+        const maxSteps = this.isMobile ? 2 : 3;
         let steps = 0;
-        while (this.accumulator >= FIXED_DT && steps < 3) {
+        while (this.accumulator >= FIXED_DT && steps < maxSteps) {
           this.time += FIXED_DT;
           this.update(FIXED_DT);
           this.input.clearPressed();
@@ -912,8 +963,11 @@ class Game {
           stepped = true;
           steps++;
         }
-        if (steps >= 3) this.accumulator = 0;
+        if (steps >= maxSteps) this.accumulator = 0;
         if (stepped) this.render();
+      } else if (this.state === 'LOADING') {
+        this.accumulator = 0;
+        this.input.clearPressed();
       } else {
         this.menuAccum = (this.menuAccum || 0) + rawDt;
         this.accumulator = 0;
@@ -2292,17 +2346,30 @@ class Game {
 
 
   updateHUD() {
+    const hs = this._hudState || (this._hudState = {});
+    const setText = (el, key, val) => {
+      if (el && hs[key] !== val) {
+        hs[key] = val;
+        el.textContent = val;
+      }
+    };
+    const setStyle = (el, prop, key, val) => {
+      if (el && hs[key] !== val) {
+        hs[key] = val;
+        el.style[prop] = val;
+      }
+    };
+    const weaponIconFor = (w) => w === 'SWORD' ? '⚔️' : (w === 'SNIPER' ? '🎯' : (w === 'AXE' ? '🪓' : (w === 'BOW' ? '🏹' : w[0])));
 
     const p1 = this.players[0] || this.player;
     if (p1) {
-      const hpPct1 = Math.max(0, Math.min(100, (p1.hp / p1.maxHp) * 100));
-      this.hudHpFill.style.width = `${hpPct1}%`;
-      this.hudScore.textContent = String(p1.score).padStart(6, '0');
-      this.hudWeaponName.textContent = p1.weapon;
-      this.hudWeaponAmmo.textContent = p1.ammo === Infinity ? '∞' : p1.ammo;
-      const weaponIconFor = (w) => w === 'SWORD' ? '⚔️' : (w === 'SNIPER' ? '🎯' : (w === 'AXE' ? '🪓' : (w === 'BOW' ? '🏹' : w[0])));
-      this.hudWeaponIcon.textContent = weaponIconFor(p1.weapon);
-      this.hudGrenades.textContent = `x${p1.grenades}`;
+      const hpPct1 = `${Math.round(Math.max(0, Math.min(100, (p1.hp / p1.maxHp) * 100)) * 10) / 10}%`;
+      setStyle(this.hudHpFill, 'width', 'p1Hp', hpPct1);
+      setText(this.hudScore, 'p1Score', String(p1.score).padStart(6, '0'));
+      setText(this.hudWeaponName, 'p1Wep', p1.weapon);
+      setText(this.hudWeaponAmmo, 'p1Ammo', p1.ammo === Infinity ? '∞' : String(p1.ammo));
+      setText(this.hudWeaponIcon, 'p1Icon', weaponIconFor(p1.weapon));
+      setText(this.hudGrenades, 'p1Gren', `x${p1.grenades}`);
       const curLives1 = Math.max(0, p1.lives);
       if (this._lastP1Lives !== curLives1) {
         this._lastP1Lives = curLives1;
@@ -2315,17 +2382,14 @@ class Game {
       }
     }
 
-
     if (this.gameMode === '2P' && this.players[1]) {
       const p2 = this.players[1];
-      if (this.hudP2HpFill) {
-        const hpPct2 = Math.max(0, Math.min(100, (p2.hp / p2.maxHp) * 100));
-        this.hudP2HpFill.style.width = `${hpPct2}%`;
-      }
-      if (this.hudP2WeaponName) this.hudP2WeaponName.textContent = p2.weapon;
-      if (this.hudP2WeaponAmmo) this.hudP2WeaponAmmo.textContent = p2.ammo === Infinity ? '∞' : p2.ammo;
-      if (this.hudP2WeaponIcon) this.hudP2WeaponIcon.textContent = p2.weapon === 'SWORD' ? '⚔️' : (p2.weapon === 'SNIPER' ? '🎯' : (p2.weapon === 'AXE' ? '🪓' : (p2.weapon === 'BOW' ? '🏹' : p2.weapon[0])));
-      if (this.hudP2Grenades) this.hudP2Grenades.textContent = `x${p2.grenades}`;
+      const hpPct2 = `${Math.round(Math.max(0, Math.min(100, (p2.hp / p2.maxHp) * 100)) * 10) / 10}%`;
+      setStyle(this.hudP2HpFill, 'width', 'p2Hp', hpPct2);
+      setText(this.hudP2WeaponName, 'p2Wep', p2.weapon);
+      setText(this.hudP2WeaponAmmo, 'p2Ammo', p2.ammo === Infinity ? '∞' : String(p2.ammo));
+      setText(this.hudP2WeaponIcon, 'p2Icon', weaponIconFor(p2.weapon));
+      setText(this.hudP2Grenades, 'p2Gren', `x${p2.grenades}`);
       if (this.hudP2LivesContainer) {
         const curLives2 = Math.max(0, p2.lives);
         if (this._lastP2Lives !== curLives2) {
@@ -2340,71 +2404,57 @@ class Game {
       }
     }
 
-
     const pInSlug = this.players.find(p => p.inSlug && p.slugRef);
     if (pInSlug && pInSlug.slugRef) {
-      this.slugHud.style.display = 'flex';
-      this.slugCannonCount.textContent = `HP: ${pInSlug.slugRef.hp} | CANNON: x${pInSlug.slugRef.cannons}`;
+      setStyle(this.slugHud, 'display', 'slugDisp', 'flex');
+      setText(this.slugCannonCount, 'slugTxt', `HP: ${pInSlug.slugRef.hp} | CANNON: x${pInSlug.slugRef.cannons}`);
     } else {
-      this.slugHud.style.display = 'none';
+      setStyle(this.slugHud, 'display', 'slugDisp', 'none');
     }
 
-
     if (this.boss && !this.boss.isDead) {
-      this.bossHud.style.display = 'flex';
-      const bossHpPct = Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100));
-      this.bossHpFill.style.width = `${bossHpPct}%`;
+      setStyle(this.bossHud, 'display', 'bossDisp', 'flex');
+      const bossHpPct = `${Math.round(Math.max(0, Math.min(100, (this.boss.hp / this.boss.maxHp) * 100)) * 10) / 10}%`;
+      setStyle(this.bossHpFill, 'width', 'bossHp', bossHpPct);
+
+      let bTitle = '⚠️ APEX TITAN: MECHAGODZILLA ⚠️';
+      let bBg = 'linear-gradient(90deg, #ff0033, #ff6600, #ffee00)';
+      let bShadow = '0 0 12px #ff0033';
+      let bLabels = ['SISTEMAS ONLINE', 'PROTOCOLO DE CAÇA', 'NÚCLEO EM FUSÃO'];
+
       if (this.boss.isVenom) {
-        if (this.bossTitle) this.bossTitle.textContent = '🥥 FERA TROPICAL: COCO RALADO 🥥';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #78350f, #d97706, #fef3c7)';
-        this.bossHpFill.style.boxShadow = '0 0 15px #f59e0b';
-        if (this.bossPhase) {
-          const labels = this.boss.phaseLabels || ['COCO FRESCO FEROZ', 'CHUVA DE COCO RALADO', 'COCO PODRE DECOMPOSTO'];
-          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
-        }
+        bTitle = '🥥 FERA TROPICAL: COCO RALADO 🥥';
+        bBg = 'linear-gradient(90deg, #78350f, #d97706, #fef3c7)';
+        bShadow = '0 0 15px #f59e0b';
+        bLabels = this.boss.phaseLabels || ['COCO FRESCO FEROZ', 'CHUVA DE COCO RALADO', 'COCO PODRE DECOMPOSTO'];
       } else if (this.boss.isDoctorDoom) {
-        if (this.bossTitle) this.bossTitle.textContent = '⚡ SOBERANO DE LATVÉRIA: DOCTOR DOOM ⚡';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #065f46, #10b981, #22ff66)';
-        this.bossHpFill.style.boxShadow = '0 0 16px #22ff66';
-        if (this.bossPhase) {
-          const labels = this.boss.phaseLabels || ['SOBERANO DE LATVÉRIA', 'FÚRIA ARCANA', 'PODER ABSOLUTO DE DOOM'];
-          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
-        }
+        bTitle = '⚡ SOBERANO DE LATVÉRIA: DOCTOR DOOM ⚡';
+        bBg = 'linear-gradient(90deg, #065f46, #10b981, #22ff66)';
+        bShadow = '0 0 16px #22ff66';
+        bLabels = this.boss.phaseLabels || ['SOBERANO DE LATVÉRIA', 'FÚRIA ARCANA', 'PODER ABSOLUTO DE DOOM'];
       } else if (this.boss.isAnalfabetus) {
-        if (this.bossTitle) this.bossTitle.textContent = '❌ BOSS FINAL: ANALFABETUS (NÃO-ALFABETIZAÇÃO) ❌';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #9f1239, #f43f5e, #fde047)';
-        this.bossHpFill.style.boxShadow = '0 0 18px #f43f5e';
-        if (this.bossPhase) {
-          const labels = this.boss.phaseLabels || ['BORRÃO DE TINTA', 'CHUVA DE RASURAS', 'APAGÃO DO CONHECIMENTO'];
-          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${labels[this.boss.phase - 1]}`;
-        }
+        bTitle = '❌ BOSS FINAL: ANALFABETUS (NÃO-ALFABETIZAÇÃO) ❌';
+        bBg = 'linear-gradient(90deg, #9f1239, #f43f5e, #fde047)';
+        bShadow = '0 0 18px #f43f5e';
+        bLabels = this.boss.phaseLabels || ['BORRÃO DE TINTA', 'CHUVA DE RASURAS', 'APAGÃO DO CONHECIMENTO'];
       } else if (this.boss.isKingKong) {
-        if (this.bossTitle) this.bossTitle.textContent = '👑 TITÃ SUPREMO: KING KONG 👑';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #ff2200, #ff7700, #ffcc00)';
-        this.bossHpFill.style.boxShadow = '0 0 16px #ff4400';
-        if (this.bossPhase) {
-          const kongLabels = this.boss.phaseLabels || ['FÚRIA URBANA', 'DESTRUIÇÃO TOTAL', 'APOCALIPSE PRIMORDIAL'];
-          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${kongLabels[this.boss.phase - 1] || 'BATALHA FINAL'}`;
-        }
+        bTitle = '👑 TITÃ SUPREMO: KING KONG 👑';
+        bBg = 'linear-gradient(90deg, #ff2200, #ff7700, #ffcc00)';
+        bShadow = '0 0 16px #ff4400';
+        bLabels = this.boss.phaseLabels || ['FÚRIA URBANA', 'DESTRUIÇÃO TOTAL', 'APOCALIPSE PRIMORDIAL'];
       } else if (this.boss.isGhidorah) {
-        if (this.bossTitle) this.bossTitle.textContent = '👑 TITÃ ANCESTRAL: KING GHIDORAH 👑';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #ffd700, #ff9900, #fff580)';
-        this.bossHpFill.style.boxShadow = '0 0 15px #ffd700';
-        if (this.bossPhase) {
-          const ghidorahLabels = this.boss.phaseLabels || ['TEMPESTADE DOURADA', 'SOBRECARGA GRAVITACIONAL', 'APOCALIPSE ANCESTRAL'];
-          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${ghidorahLabels[this.boss.phase - 1] || 'BATALHA FINAL'}`;
-        }
-      } else {
-        if (this.bossTitle) this.bossTitle.textContent = '⚠️ APEX TITAN: MECHAGODZILLA ⚠️';
-        this.bossHpFill.style.background = 'linear-gradient(90deg, #ff0033, #ff6600, #ffee00)';
-        this.bossHpFill.style.boxShadow = '0 0 12px #ff0033';
-        if (this.bossPhase) {
-          const phaseLabels = ['SISTEMAS ONLINE', 'PROTOCOLO DE CAÇA', 'NÚCLEO EM FUSÃO'];
-          this.bossPhase.textContent = `FASE ${this.boss.phase} · ${phaseLabels[this.boss.phase - 1]}`;
-        }
+        bTitle = '👑 TITÃ ANCESTRAL: KING GHIDORAH 👑';
+        bBg = 'linear-gradient(90deg, #ffd700, #ff9900, #fff580)';
+        bShadow = '0 0 15px #ffd700';
+        bLabels = this.boss.phaseLabels || ['TEMPESTADE DOURADA', 'SOBRECARGA GRAVITACIONAL', 'APOCALIPSE ANCESTRAL'];
       }
+
+      setText(this.bossTitle, 'bossTitle', bTitle);
+      setStyle(this.bossHpFill, 'background', 'bossBg', bBg);
+      setStyle(this.bossHpFill, 'boxShadow', 'bossShadow', bShadow);
+      setText(this.bossPhase, 'bossPhase', `FASE ${this.boss.phase} · ${bLabels[this.boss.phase - 1] || 'BATALHA FINAL'}`);
     } else {
-      this.bossHud.style.display = 'none';
+      setStyle(this.bossHud, 'display', 'bossDisp', 'none');
     }
   }
 
@@ -2439,9 +2489,9 @@ class Game {
   render() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-    if (this.state === 'START') {
+    if (this.state === 'START' || this.state === 'LOADING' || !this.map) {
 
-      renderer.drawParallaxBackground(this.ctx, { x: this.time * 20, y: 0 }, this.canvas.width, this.canvas.height, 4000, this.selectedMap);
+      renderer.drawParallaxBackground(this.ctx, { x: (this.time * 20) % 900, y: 0 }, this.canvas.width, this.canvas.height, 4000, this.selectedMap);
       renderer.drawMenuEasterEggs(this.ctx, this.canvas.width, this.canvas.height, this.time);
       return;
     }

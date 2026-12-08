@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="2.4.6">
+  <meta name="version" content="2.4.7">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,7 +21,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.4.6">
+  <link rel="stylesheet" href="css/style.css?v=2.4.7">
 </head>
 <body>
 
@@ -98,7 +98,7 @@
         <div id="hud-p2-group" class="hud-group hud-p2-group" style="display: none;">
           <div class="hud-player-badge hud-p2-badge">
             <div id="hud-p2-char-avatar" class="hud-char-avatar">
-              <img id="hud-p2-char-img" src="assets/claudio.png" alt="Player 2">
+              <img id="hud-p2-char-img" src="assets/jessica_card_v2_sm.png" decoding="async" alt="Player 2">
             </div>
             <div class="hud-player-text">
               <div class="hud-player-header">
@@ -384,6 +384,14 @@
       </div>
     </div>
 
+    <div id="stage-loading-screen" class="stage-loading-screen" style="display: none;">
+      <span class="stage-loading-kicker">SINCRONIZANDO SETORES</span>
+      <div id="stage-loading-label" class="stage-loading-label">PREPARANDO MAPA...</div>
+      <div class="stage-loading-bar">
+        <div id="stage-loading-fill" class="stage-loading-fill"></div>
+      </div>
+    </div>
+
     
     <div id="touch-controls">
       <div class="dpad">
@@ -453,15 +461,15 @@
   </div>
 
   
-  <script src="js/audio.js?v=2.4.6"></script>
-  <script src="js/renderer.js?v=2.4.6"></script>
-  <script src="js/entities.js?v=2.4.6"></script>
-  <script src="js/map.js?v=2.4.6"></script>
-  <script src="js/game.js?v=2.4.6"></script>
+  <script src="js/audio.js?v=2.4.7"></script>
+  <script src="js/renderer.js?v=2.4.7"></script>
+  <script src="js/entities.js?v=2.4.7"></script>
+  <script src="js/map.js?v=2.4.7"></script>
+  <script src="js/game.js?v=2.4.7"></script>
 
   
   <script>
-    const CURRENT_VERSION = '2.4.6';
+    const CURRENT_VERSION = '2.4.7';
     
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
