@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="2.4.7">
+  <meta name="version" content="2.5.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cyber Classica">
   <title>Cyber Classica: Neon Front - Arcade Action</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Teko:wght@600;700&display=swap">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180x180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192x192.png">
@@ -21,7 +24,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.4.7">
+  <link rel="stylesheet" href="css/style.css?v=2.5.0">
 </head>
 <body>
 
@@ -34,6 +37,7 @@
     <div class="crt-vignette"></div>
 
     
+    <button id="btn-toggle-pause" class="pause-btn" title="Pausar (ESC / P)" style="display: none;">⏸ PAUSE</button>
     <button id="btn-toggle-fullscreen" class="fullscreen-btn" title="Tela Cheia">⛶ FULLSCREEN</button>
     <button id="btn-toggle-audio" class="audio-btn">🔊 SOUND: ON</button>
 
@@ -92,6 +96,7 @@
         <div class="hud-score-center">
           <span class="score-title">SCORE</span>
           <span id="hud-score" class="score-value">000000</span>
+          <span id="hud-highscore" class="highscore-value">HI 000000</span>
         </div>
 
         
@@ -148,7 +153,7 @@
 
     
     <div id="home-screen" class="home-screen">
-      <img id="home-cover-img" src="assets/cyber-classica-home.png" alt="Cyber Classica: capa arcade neon com referências culturais" class="home-cover-image">
+      <img id="home-cover-img" src="assets/cyber-classica-home.jpg" alt="Cyber Classica: capa arcade neon com referências culturais" class="home-cover-image">
       <canvas id="home-live-canvas" class="home-cover-canvas" width="1672" height="941" aria-hidden="true"></canvas>
       <div class="home-cover-shade"></div>
       <div class="home-launch-panel">
@@ -266,8 +271,8 @@
       <div class="menu-card">
         <h3 style="color: #ffcc00; font-size: 10px; margin-bottom: 6px;">🎮 CONTROLES TÁTICOS (100% NO MESMO TECLADO)</h3>
         <div class="controls-grid">
-          <div><strong style="color: #00d9ff;">1P (WASD):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes | <span class="key-badge">R</span> Espírito Gêmeo / Ás na Manga | <span class="key-badge">Ç</span> 3 Pets / Orbital Hextech | <span class="key-badge">E</span> Slug</div>
-          <div><strong style="color: #ffaa00;">2P (Setas + Num 1–5):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">Num 1</span> Pular | <span class="key-badge">Num 2</span> Espada/Rifle | <span class="key-badge">Num 3</span> Spin / 3 Estudantes | <span class="key-badge">Num 4</span> Espírito Gêmeo / Ás na Manga | <span class="key-badge">Num 5</span> 3 Pets / Orbital Hextech | <span class="key-badge">Num 0</span> Slug</div>
+          <div><strong style="color: #00d9ff;">1P (WASD / Setas no Solo):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes | <span class="key-badge">R</span> Espírito Gêmeo / Ás na Manga | <span class="key-badge">Ç</span> 3 Pets / Orbital Hextech | <span class="key-badge">E</span> Slug</div>
+          <div><strong style="color: #ffaa00;">2P (Setas + Num 1–5 ou M , . U I O):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">Num1</span>/<span class="key-badge">M</span> Pular | <span class="key-badge">Num2</span>/<span class="key-badge">,</span> Atacar | <span class="key-badge">Num3</span>/<span class="key-badge">.</span> Spin/Estudantes | <span class="key-badge">Num4</span>/<span class="key-badge">U</span> Ult | <span class="key-badge">Num5</span>/<span class="key-badge">I</span> Pets/Orbital | <span class="key-badge">Num0</span>/<span class="key-badge">O</span> Slug</div>
         </div>
       </div>
 
@@ -348,6 +353,7 @@
       <div class="menu-card" style="text-align: center;">
         <p style="color: #88a0c7; font-size: 10px; margin-bottom: 8px;">PONTUAÇÃO FINAL:</p>
         <h2 id="final-score-gameover" style="color: #ffcc00; font-size: 24px;">000000</h2>
+        <p id="highscore-gameover" style="color: #00d9ff; font-size: 10px; margin-top: 8px;">RECORDE DO MAPA: 000000</p>
       </div>
       <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
         <button id="btn-restart-game" class="btn-arcade">🔄 JOGAR NOVAMENTE</button>
@@ -376,6 +382,7 @@
       <div class="menu-card" style="text-align: center;">
         <p style="color: #88a0c7; font-size: 10px; margin-bottom: 8px;">PONTUAÇÃO DA VITÓRIA:</p>
         <h2 id="final-score-victory" style="color: #00ff66; font-size: 24px;">000000</h2>
+        <p id="highscore-victory" style="color: #ffcc00; font-size: 10px; margin-top: 8px;">RECORDE DO MAPA: 000000</p>
       </div>
       <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
         <button id="btn-next-map" class="btn-arcade" style="background: linear-gradient(180deg, #a855f7, #6b21a8); display: none;">🔥 PRÓXIMO MAPA: DOMÍNIO DO CAOS</button>
@@ -407,6 +414,10 @@
       </div>
       <div class="action-buttons">
         <div class="action-row action-row-skills">
+          <button id="btn-touch-enter" class="touch-btn action-btn btn-slug" type="button" aria-label="Entrar ou sair do Slug">
+            <span class="touch-btn-icon">🚜</span>
+            <span class="touch-btn-lbl">SLUG</span>
+          </button>
           <button id="btn-touch-companion" class="touch-btn action-btn btn-companion" type="button" aria-label="Invocar Pets">
             <span class="touch-btn-icon">🐾</span>
             <span class="touch-btn-lbl">PETS</span>
@@ -461,40 +472,56 @@
   </div>
 
   
-  <script src="js/audio.js?v=2.4.7"></script>
-  <script src="js/renderer.js?v=2.4.7"></script>
-  <script src="js/entities.js?v=2.4.7"></script>
-  <script src="js/map.js?v=2.4.7"></script>
-  <script src="js/game.js?v=2.4.7"></script>
+  <script src="js/audio.js?v=2.5.0"></script>
+  <script src="js/renderer.js?v=2.5.0"></script>
+  <script src="js/entities.js?v=2.5.0"></script>
+  <script src="js/map.js?v=2.5.0"></script>
+  <script src="js/game.js?v=2.5.0"></script>
 
-  
+  <div id="sw-update-toast" class="sw-update-toast" style="display: none;">
+    <span>🔄 Nova versão disponível!</span>
+    <button id="btn-sw-reload" type="button">ATUALIZAR</button>
+  </div>
+
   <script>
-    const CURRENT_VERSION = '2.4.7';
-    
+    const CURRENT_VERSION = '2.5.0';
+
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
+        const showUpdateToast = () => {
+          const toast = document.getElementById('sw-update-toast');
+          const btn = document.getElementById('btn-sw-reload');
+          if (toast && btn) {
+            toast.style.display = 'flex';
+            btn.onclick = () => window.location.reload();
+          }
+        };
+
         navigator.serviceWorker.register('./service-worker.js')
           .then(registration => {
             console.log('✅ Service Worker registrado:', registration.scope);
-            
+
             registration.addEventListener('updatefound', () => {
               const newWorker = registration.installing;
+              if (!newWorker) return;
               newWorker.addEventListener('statechange', () => {
                 if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  console.log('🔄 Nova versão disponível! Atualizando...');
+                  console.log('🔄 Nova versão disponível!');
+                  const isPlaying = window.gameEngine && window.gameEngine.state === 'PLAYING';
                   if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-                    if (confirm('🎮 Nova versão disponível!\n\nPara atualizar no iOS:\n1. Remova o jogo da tela inicial\n2. Adicione novamente pelo Safari\n\nAtualizar agora abrindo no Safari?')) {
-                      window.location.href = 'https://vvdoido.github.io/Jess.game/';
-                    }
+                    showUpdateToast();
+                  } else if (isPlaying) {
+                    // Never interrupt an active run mid-boss; show non-intrusive toast instead
+                    showUpdateToast();
                   } else {
                     window.location.reload();
                   }
                 }
               });
             });
-            
+
             setInterval(() => {
-              registration.update();
+              if (!document.hidden) registration.update();
             }, 60000);
           })
           .catch(error => {

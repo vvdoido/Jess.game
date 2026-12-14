@@ -13,6 +13,7 @@ class InputManager {
     this.keys = {};
     this.pressed = {};
     this.gamepadKeys = {};
+    this.isSoloMode = true;
 
     window.addEventListener('keydown', (e) => {
 
@@ -65,31 +66,32 @@ class InputManager {
   }
 
   isDown(action) {
+    const soloArrows = this.isSoloMode;
     switch (action) {
 
-      case 'left': return !!(this.keys['KeyA'] || this.keys['TouchLeft'] || this.gamepadKeys.left);
-      case 'right': return !!(this.keys['KeyD'] || this.keys['TouchRight'] || this.gamepadKeys.right);
-      case 'up': return !!(this.keys['KeyW'] || this.keys['TouchUp'] || this.gamepadKeys.up);
-      case 'down': return !!(this.keys['KeyS'] || this.keys['TouchDown'] || this.gamepadKeys.down);
+      case 'left': return !!(this.keys['KeyA'] || (soloArrows && this.keys['ArrowLeft']) || this.keys['TouchLeft'] || this.gamepadKeys.left);
+      case 'right': return !!(this.keys['KeyD'] || (soloArrows && this.keys['ArrowRight']) || this.keys['TouchRight'] || this.gamepadKeys.right);
+      case 'up': return !!(this.keys['KeyW'] || (soloArrows && this.keys['ArrowUp']) || this.keys['TouchUp'] || this.gamepadKeys.up);
+      case 'down': return !!(this.keys['KeyS'] || (soloArrows && this.keys['ArrowDown']) || this.keys['TouchDown'] || this.gamepadKeys.down);
       case 'jump': return !!(this.keys['Space'] || this.keys['KeyJ'] || this.keys['TouchJump'] || this.gamepadKeys.jump);
       case 'shoot': return !!(this.keys['KeyK'] || this.keys['KeyZ'] || this.keys['TouchShoot'] || this.gamepadKeys.shoot);
       case 'bomb': return !!(this.keys['KeyL'] || this.keys['KeyX'] || this.keys['TouchBomb'] || this.gamepadKeys.bomb);
-      case 'enter': return !!(this.keys['KeyE'] || this.keys['KeyC'] || this.gamepadKeys.enter);
-      case 'execution': return !!(this.keys['KeyR'] || this.keys['TouchSpecial']);
-      case 'companion': return !!(this.keys['KeyCedilla'] || this.keys['Semicolon'] || this.keys['TouchCompanion']);
-      case 'pause': return !!(this.keys['Escape'] || this.keys['KeyP']);
+      case 'enter': return !!(this.keys['KeyE'] || this.keys['KeyC'] || this.keys['TouchEnter'] || this.gamepadKeys.enter);
+      case 'execution': return !!(this.keys['KeyR'] || this.keys['TouchSpecial'] || this.gamepadKeys.execution);
+      case 'companion': return !!(this.keys['KeyCedilla'] || this.keys['Semicolon'] || this.keys['TouchCompanion'] || this.gamepadKeys.companion);
+      case 'pause': return !!(this.keys['Escape'] || this.keys['KeyP'] || this.gamepadKeys.pause);
 
 
       case 'p2_left': return !!this.keys['ArrowLeft'];
       case 'p2_right': return !!this.keys['ArrowRight'];
       case 'p2_up': return !!this.keys['ArrowUp'];
       case 'p2_down': return !!this.keys['ArrowDown'];
-      case 'p2_jump': return !!this.keys['Numpad1'];
-      case 'p2_shoot': return !!this.keys['Numpad2'];
-      case 'p2_bomb': return !!this.keys['Numpad3'];
-      case 'p2_execution': return !!this.keys['Numpad4'];
-      case 'p2_companion': return !!this.keys['Numpad5'];
-      case 'p2_enter': return !!this.keys['Numpad0'];
+      case 'p2_jump': return !!(this.keys['Numpad1'] || this.keys['KeyM']);
+      case 'p2_shoot': return !!(this.keys['Numpad2'] || this.keys['Comma']);
+      case 'p2_bomb': return !!(this.keys['Numpad3'] || this.keys['Period']);
+      case 'p2_execution': return !!(this.keys['Numpad4'] || this.keys['KeyU']);
+      case 'p2_companion': return !!(this.keys['Numpad5'] || this.keys['KeyI']);
+      case 'p2_enter': return !!(this.keys['Numpad0'] || this.keys['KeyO']);
       default: return false;
     }
   }
@@ -100,18 +102,18 @@ class InputManager {
       case 'jump': return !!(this.pressed['Space'] || this.pressed['KeyJ'] || this.pressed['TouchJump'] || this.pressed['GamepadJump']);
       case 'shoot': return !!(this.pressed['KeyK'] || this.pressed['KeyZ'] || this.pressed['TouchShoot'] || this.pressed['GamepadShoot']);
       case 'bomb': return !!(this.pressed['KeyL'] || this.pressed['KeyX'] || this.pressed['TouchBomb'] || this.pressed['GamepadBomb']);
-      case 'enter': return !!(this.pressed['KeyE'] || this.pressed['KeyC'] || this.pressed['GamepadEnter']);
-      case 'execution': return !!(this.pressed['KeyR'] || this.pressed['TouchSpecial']);
-      case 'companion': return !!(this.pressed['KeyCedilla'] || this.pressed['Semicolon'] || this.pressed['TouchCompanion']);
-      case 'pause': return !!(this.pressed['Escape'] || this.pressed['KeyP']);
+      case 'enter': return !!(this.pressed['KeyE'] || this.pressed['KeyC'] || this.pressed['TouchEnter'] || this.pressed['GamepadEnter']);
+      case 'execution': return !!(this.pressed['KeyR'] || this.pressed['TouchSpecial'] || this.pressed['GamepadExecution']);
+      case 'companion': return !!(this.pressed['KeyCedilla'] || this.pressed['Semicolon'] || this.pressed['TouchCompanion'] || this.pressed['GamepadCompanion']);
+      case 'pause': return !!(this.pressed['Escape'] || this.pressed['KeyP'] || this.pressed['GamepadPause']);
 
 
-      case 'p2_jump': return !!this.pressed['Numpad1'];
-      case 'p2_shoot': return !!this.pressed['Numpad2'];
-      case 'p2_bomb': return !!this.pressed['Numpad3'];
-      case 'p2_execution': return !!this.pressed['Numpad4'];
-      case 'p2_companion': return !!this.pressed['Numpad5'];
-      case 'p2_enter': return !!this.pressed['Numpad0'];
+      case 'p2_jump': return !!(this.pressed['Numpad1'] || this.pressed['KeyM']);
+      case 'p2_shoot': return !!(this.pressed['Numpad2'] || this.pressed['Comma']);
+      case 'p2_bomb': return !!(this.pressed['Numpad3'] || this.pressed['Period']);
+      case 'p2_execution': return !!(this.pressed['Numpad4'] || this.pressed['KeyU']);
+      case 'p2_companion': return !!(this.pressed['Numpad5'] || this.pressed['KeyI']);
+      case 'p2_enter': return !!(this.pressed['Numpad0'] || this.pressed['KeyO']);
       default: return false;
     }
   }
@@ -162,6 +164,7 @@ class InputManager {
     bindTouch('btn-touch-bomb', 'TouchBomb');
     bindTouch('btn-touch-special', 'TouchSpecial');
     bindTouch('btn-touch-companion', 'TouchCompanion');
+    bindTouch('btn-touch-enter', 'TouchEnter');
   }
 
   updateGamepad() {
@@ -173,8 +176,8 @@ class InputManager {
     const gp = gamepads[0];
 
 
-    const axX = gp.axes[0];
-    const axY = gp.axes[1];
+    const axX = gp.axes[0] || 0;
+    const axY = gp.axes[1] || 0;
     this.gamepadKeys.left = axX < -0.3 || gp.buttons[14]?.pressed;
     this.gamepadKeys.right = axX > 0.3 || gp.buttons[15]?.pressed;
     this.gamepadKeys.up = axY < -0.3 || gp.buttons[12]?.pressed;
@@ -189,6 +192,9 @@ class InputManager {
     updateGamepadAction('shoot', gp.buttons[2]?.pressed, 'GamepadShoot');
     updateGamepadAction('bomb', gp.buttons[1]?.pressed, 'GamepadBomb');
     updateGamepadAction('enter', gp.buttons[3]?.pressed, 'GamepadEnter');
+    updateGamepadAction('execution', gp.buttons[4]?.pressed || gp.buttons[6]?.pressed, 'GamepadExecution');
+    updateGamepadAction('companion', gp.buttons[5]?.pressed || gp.buttons[7]?.pressed, 'GamepadCompanion');
+    updateGamepadAction('pause', gp.buttons[9]?.pressed, 'GamepadPause');
   }
 }
 
@@ -214,8 +220,12 @@ class Game {
     this.canvas.height = 540;
 
     this.camera = { x: 0, y: 0 };
+    this.prevCamera = { x: 0, y: 0 };
+    this.renderCamera = { x: 0, y: 0 };
+    this.cameraLookAhead = 0;
     this.shakePower = 0;
     this.shakeDuration = 0;
+    this.shakeMaxDuration = 0;
 
     this.time = 0;
     this.lastTime = 0;
@@ -273,6 +283,7 @@ class Game {
 
     this.hudHpFill = document.getElementById('hud-hp-fill');
     this.hudScore = document.getElementById('hud-score');
+    this.hudHighScore = document.getElementById('hud-highscore');
     this.hudWeaponName = document.getElementById('hud-weapon-name');
     this.hudWeaponAmmo = document.getElementById('hud-weapon-ammo');
     this.hudWeaponIcon = document.getElementById('hud-weapon-icon');
@@ -280,6 +291,8 @@ class Game {
     this.hudLivesContainer = document.getElementById('hud-lives-icons');
     this.hudCharImg = document.getElementById('hud-char-img');
     this.hudCharName = document.getElementById('hud-char-name');
+    this.pauseBtn = document.getElementById('btn-toggle-pause');
+    this.touchEnterBtn = document.getElementById('btn-touch-enter');
     
 
     this.hudP2Group = document.getElementById('hud-p2-group');
@@ -457,8 +470,37 @@ class Game {
       });
     }
 
+    if (this.pauseBtn) {
+      this.pauseBtn.addEventListener('click', () => {
+        if (this.state === 'PLAYING') {
+          this.togglePause();
+        }
+      });
+    }
+
 
     requestAnimationFrame((t) => this.gameLoop(t));
+  }
+
+  getHighScore(mapId = this.selectedMap) {
+    try {
+      const val = parseInt(localStorage.getItem(`cyber_classica_hi_map${mapId === 2 ? 2 : 1}`), 10);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  saveHighScore(mapId, score) {
+    const cleanScore = Math.max(0, Math.floor(score || 0));
+    const prev = this.getHighScore(mapId);
+    if (cleanScore > prev) {
+      try {
+        localStorage.setItem(`cyber_classica_hi_map${mapId === 2 ? 2 : 1}`, String(cleanScore));
+      } catch (_) {}
+      return { best: cleanScore, isNew: true };
+    }
+    return { best: prev, isNew: false };
   }
 
   toggleFullscreen() {
@@ -545,6 +587,7 @@ class Game {
     if (mode1PBtn) {
       mode1PBtn.addEventListener('click', () => {
         this.gameMode = '1P';
+        this.input.isSoloMode = true;
         mode1PBtn.classList.add('active');
         mode2PBtn.classList.remove('active');
         if (p2SelectSection) p2SelectSection.style.display = 'none';
@@ -554,6 +597,7 @@ class Game {
     if (mode2PBtn) {
       mode2PBtn.addEventListener('click', () => {
         this.gameMode = '2P';
+        this.input.isSoloMode = false;
         mode2PBtn.classList.add('active');
         mode1PBtn.classList.remove('active');
         if (p2SelectSection) p2SelectSection.style.display = 'block';
@@ -564,23 +608,6 @@ class Game {
   }
 
   setupMapSelection() {
-    const map1Btn = document.getElementById('btn-map-1');
-    const map2Btn = document.getElementById('btn-map-2');
-    if (map1Btn) {
-      map1Btn.addEventListener('click', () => {
-        this.selectedMap = 1;
-        this.syncMapSelectorButtons();
-      });
-    }
-    if (map2Btn) {
-      map2Btn.addEventListener('click', () => {
-        this.selectedMap = 2;
-        this.syncMapSelectorButtons();
-        audio.init();
-        audio.announce('MAP TWO CHAOS DOMAIN');
-      });
-    }
-
     document.querySelectorAll('.map-card[data-map]').forEach(card => {
       card.addEventListener('click', () => {
         const mapId = parseInt(card.dataset.map, 10) || 1;
@@ -646,11 +673,6 @@ class Game {
   }
 
   syncMapSelectorButtons() {
-    const map1Btn = document.getElementById('btn-map-1');
-    const map2Btn = document.getElementById('btn-map-2');
-    if (map1Btn) map1Btn.classList.toggle('active', this.selectedMap === 1);
-    if (map2Btn) map2Btn.classList.toggle('active', this.selectedMap === 2);
-
     document.querySelectorAll('.map-card[data-map]').forEach(card => {
       const mapId = parseInt(card.dataset.map, 10) || 1;
       card.classList.toggle('active', mapId === this.selectedMap);
@@ -749,8 +771,16 @@ class Game {
 
     this.camera.x = 0;
     this.camera.y = 0;
+    this.prevCamera.x = 0;
+    this.prevCamera.y = 0;
+    this.renderCamera.x = 0;
+    this.renderCamera.y = 0;
+    this.cameraLookAhead = 0;
     this.shakePower = 0;
     this.shakeDuration = 0;
+    this.shakeMaxDuration = 0;
+    this._currentMapHighScore = this.getHighScore(this.selectedMap);
+    this.input.isSoloMode = (this.gameMode !== '2P');
     this.map = new LevelMap(this.canvas.width, this.canvas.height, this.selectedMap);
 
     if (this.gameMode === '2P') {
@@ -884,6 +914,7 @@ class Game {
 
     this.input.reset();
     this.state = 'PLAYING';
+    if (this.pauseBtn) this.pauseBtn.style.display = 'flex';
     this.accumulator = 0;
     this.lastTime = performance.now();
   }
@@ -898,6 +929,7 @@ class Game {
   returnToCharacterSelection() {
     this.state = 'START';
     this.isPaused = false;
+    if (this.pauseBtn) this.pauseBtn.style.display = 'none';
 
     document.getElementById('pause-screen').style.display = 'none';
     document.getElementById('gameover-screen').style.display = 'none';
@@ -916,9 +948,6 @@ class Game {
     this.projectiles = [];
     this.particles = [];
     this.boss = null;
-    this.enemies.length = 0;
-    this.projectiles.length = 0;
-    this.particles.length = 0;
 
     if (this.bossHud) {
       this.bossHud.style.display = 'none';
@@ -927,7 +956,7 @@ class Game {
     this.clearAllTimers();
 
     audio.stopAnnounce();
-    audio.stopBossMusic();
+    audio.stopBGM();
   }
 
   gameLoop(currentTime) {
@@ -937,10 +966,14 @@ class Game {
     }
 
     if (!this.lastTime) this.lastTime = currentTime;
-    const rawDt = Math.min(Math.max(0, (currentTime - this.lastTime) / 1000), 0.1);
+    let rawDt = Math.min(Math.max(0, (currentTime - this.lastTime) / 1000), 0.1);
     this.lastTime = currentTime;
 
     const FIXED_DT = 1 / 60;
+    // Snap near-60Hz display jitter (59.94Hz / 60Hz) to exact FIXED_DT so we never skip or double-step frames!
+    if (rawDt >= 0.0145 && rawDt <= 0.0185) {
+      rawDt = FIXED_DT;
+    }
     this.accumulator = (this.accumulator || 0) + rawDt;
     let stepped = false;
 
@@ -955,16 +988,20 @@ class Game {
       if (this.state === 'PLAYING' && !this.isPaused) {
         const maxSteps = this.isMobile ? 2 : 3;
         let steps = 0;
-        while (this.accumulator >= FIXED_DT && steps < maxSteps) {
+        while (this.accumulator >= FIXED_DT - 0.0001 && steps < maxSteps) {
+          this.prevCamera.x = this.camera.x;
+          this.prevCamera.y = this.camera.y;
           this.time += FIXED_DT;
           this.update(FIXED_DT);
           this.input.clearPressed();
-          this.accumulator -= FIXED_DT;
+          this.accumulator = Math.max(0, this.accumulator - FIXED_DT);
           stepped = true;
           steps++;
         }
         if (steps >= maxSteps) this.accumulator = 0;
-        if (stepped) this.render();
+        // Render every rAF frame with smooth camera interpolation (silky on 60Hz, 120Hz, 144Hz+)
+        const alpha = Math.max(0, Math.min(1, this.accumulator / FIXED_DT));
+        this.render(alpha);
       } else if (this.state === 'LOADING') {
         this.accumulator = 0;
         this.input.clearPressed();
@@ -976,7 +1013,7 @@ class Game {
         const mapScreen = this._mapScreenEl || (this._mapScreenEl = document.getElementById('map-select-screen'));
         const homeVisible = homeScreen && homeScreen.style.display !== 'none';
         const mapVisible = mapScreen && mapScreen.style.display !== 'none';
-        const menuStep = (homeVisible && !this.isMobile) ? (1 / 45) : (1 / 30);
+        const menuStep = this.isMobile ? (1 / 30) : (1 / 60);
         if (this.menuAccum >= menuStep) {
           renderer.update(this.menuAccum);
           this.time += this.menuAccum;
@@ -986,7 +1023,7 @@ class Game {
           } else if (homeVisible) {
             this.renderHomeAnimatedCover();
           } else {
-            this.render();
+            this.render(1);
           }
         }
       }
@@ -994,6 +1031,7 @@ class Game {
       this.runtimeError = error;
       this.isPaused = true;
       this.input.reset();
+      if (this.pauseBtn) this.pauseBtn.style.display = 'none';
       
 
       debugError('=== ERRO CRÍTICO NO LOOP DO JOGO ===');
@@ -1015,12 +1053,14 @@ class Game {
       if (pauseScreen) {
         pauseScreen.innerHTML = `
           <h1 class="game-title-logo" style="color: #ff3333;">⚠️ ERRO NO JOGO</h1>
-          <p class="subtitle" style="color: #ffcc00;">Ocorreu um erro: ${error.message}</p>
+          <p id="runtime-error-msg" class="subtitle" style="color: #ffcc00;"></p>
           <div class="menu-card">
             <p style="color: #88a0c7; font-size: 10px;">Aperte F12 e veja o Console para mais detalhes</p>
           </div>
           <button onclick="location.reload()" class="btn-arcade">🔄 RECARREGAR PÁGINA</button>
         `;
+        const errMsgEl = document.getElementById('runtime-error-msg');
+        if (errMsgEl) errMsgEl.textContent = `Ocorreu um erro: ${error && error.message ? error.message : 'Erro desconhecido'}`;
         pauseScreen.style.display = 'flex';
       }
     } finally {
@@ -1248,22 +1288,6 @@ class Game {
     }
 
 
-
-    if (this.cinematicActive && this.dragon && this.dragon.state !== 'DONE' && this.dragon.update) {
-      try {
-
-        this.dragon.update(dt, this);
-      } catch (dragonError) {
-        debugError('Erro ao atualizar dragão durante cinemática:', dragonError);
-        this.dragon = null;
-        this.cinematicActive = false;
-        if (!this.boss || !this.boss.isGhidorah) {
-          this.spawnGhidorahBoss();
-        }
-      }
-    }
-
-
     this.pows.forEach(pow => {
       const targetP = this.getClosestPlayer(pow.x, pow.y);
       pow.update(dt, targetP, this);
@@ -1341,20 +1365,23 @@ class Game {
           gate.cleared = true;
           return;
         }
-        const remainingSpawners = this.map.enemySpawners.some(sp => sp.biome === biome);
+        const remainingSpawners = this.map.enemySpawners.some(sp => !sp.spawned && sp.biome === biome);
         const remainingAlive = this.enemies.some(en => en.biome === biome && !en.isSummon);
         if (!remainingSpawners && !remainingAlive) {
           gate.cleared = true;
+          gate.active = false;
           return;
         }
 
         this.players.forEach(p => {
           if (p && !p.isDead) {
-
-            if (p.x > gate.x) {
-              p.x = gate.x;
-              p.vx = Math.min(0, p.vx);
-              
+            const mover = (p.inSlug && p.slugRef && !p.slugRef.destroyed) ? p.slugRef : p;
+            if (mover.x > gate.x) {
+              mover.x = gate.x;
+              mover.vx = Math.min(0, mover.vx);
+              if (mover !== p) {
+                p.x = mover.x + 20;
+              }
 
               if (Math.random() < 0.05) {
                 this.addFloatingText(gate.x + 50, 250, `⚠️ CLEAR ALL ENEMIES! ${gate.enemiesKilled}/${gate.enemiesRequired} ⚠️`, '#ff3300', 12);
@@ -1745,16 +1772,24 @@ class Game {
   updateCamera(dt) {
     const activeTargets = this.players
       .filter(p => !p.isDead)
-      .map(p => (p.inSlug && p.slugRef) ? p.slugRef : p);
+      .map(p => (p.inSlug && p.slugRef && !p.slugRef.destroyed) ? p.slugRef : p);
     
     let avgX = 0;
+    let avgFacing = 1;
     if (activeTargets.length > 0) {
       avgX = activeTargets.reduce((sum, t) => sum + t.x, 0) / activeTargets.length;
+      avgFacing = activeTargets.reduce((sum, t) => sum + (t.facing || 1), 0) / activeTargets.length;
     } else if (this.player) {
       avgX = this.player.x;
+      avgFacing = this.player.facing || 1;
     }
 
-    let targetX = avgX - this.canvas.width * 0.35;
+    // Subtle smooth lookahead in facing direction so upcoming threats are always readable
+    const desiredLookAhead = (this.boss && !this.boss.isDead) ? 0 : Math.sign(avgFacing) * 44;
+    const lookSmooth = 1 - Math.exp(-3.5 * dt);
+    this.cameraLookAhead += (desiredLookAhead - this.cameraLookAhead) * lookSmooth;
+
+    let targetX = avgX + this.cameraLookAhead - this.canvas.width * 0.35;
     const maxCamX = Math.max(0, this.map.width - this.canvas.width);
 
 
@@ -1770,21 +1805,22 @@ class Game {
       targetX = Math.max(0, Math.min(maxCamX, targetX));
     }
 
-
-    this.camera.x += (targetX - this.camera.x) * 0.1;
+    // Frame-rate independent exponential damping for silky smooth camera tracking
+    const camSmooth = 1 - Math.exp(-7.5 * dt);
+    this.camera.x += (targetX - this.camera.x) * camSmooth;
     this.camera.y = 0;
 
-
+    // Decay screen shake without corrupting camera.x
     if (this.shakeDuration > 0) {
-      this.shakeDuration -= dt;
-      this.camera.x += (Math.random() - 0.5) * this.shakePower * 2;
-      this.camera.y += (Math.random() - 0.5) * this.shakePower * 2;
+      this.shakeDuration = Math.max(0, this.shakeDuration - dt);
     }
   }
 
   triggerScreenShake(power, duration) {
-    this.shakePower = power;
-    this.shakeDuration = duration;
+    if (duration <= 0) return;
+    this.shakePower = Math.max(this.shakePower * (this.shakeDuration > 0 ? 0.7 : 0), power);
+    this.shakeDuration = Math.max(this.shakeDuration, duration);
+    this.shakeMaxDuration = Math.max(this.shakeMaxDuration, this.shakeDuration);
   }
 
 
@@ -2027,20 +2063,24 @@ class Game {
 
     const currentRunId = this.runId;
     for (let i = 0; i < 6; i++) {
-      setTimeout(() => {
+      const boltTimer = setTimeout(() => {
+        this.activeTimers = this.activeTimers.filter(id => id !== boltTimer);
         if (this.runId !== currentRunId || this.state !== 'PLAYING') return;
         const lx = this.camera.x + 80 + Math.random() * (this.canvas.width - 160);
         this.addLightningBolt(lx, 0, lx + (Math.random() - 0.5) * 80, 440);
         this.spawnExplosion(lx, 440, 30);
         audio.playExplosion(false);
       }, i * 180);
+      this.activeTimers.push(boltTimer);
     }
 
-    setTimeout(() => {
+    const spawnTimer = setTimeout(() => {
+      this.activeTimers = this.activeTimers.filter(id => id !== spawnTimer);
       if (this.runId === currentRunId && this.state === 'PLAYING') {
         this.spawnGhidorahBoss();
       }
     }, 1400);
+    this.activeTimers.push(spawnTimer);
   }
 
   spawnGhidorahBoss() {
@@ -2362,10 +2402,14 @@ class Game {
     const weaponIconFor = (w) => w === 'SWORD' ? '⚔️' : (w === 'SNIPER' ? '🎯' : (w === 'AXE' ? '🪓' : (w === 'BOW' ? '🏹' : w[0])));
 
     const p1 = this.players[0] || this.player;
+    const totalScore = this.players.reduce((sum, pl) => sum + (pl.score || 0), 0);
+    const liveBest = Math.max(this._currentMapHighScore || 0, totalScore);
+    setText(this.hudScore, 'totalScore', String(totalScore).padStart(6, '0'));
+    setText(this.hudHighScore, 'hiScore', `HI ${String(liveBest).padStart(6, '0')}`);
+
     if (p1) {
       const hpPct1 = `${Math.round(Math.max(0, Math.min(100, (p1.hp / p1.maxHp) * 100)) * 10) / 10}%`;
       setStyle(this.hudHpFill, 'width', 'p1Hp', hpPct1);
-      setText(this.hudScore, 'p1Score', String(p1.score).padStart(6, '0'));
       setText(this.hudWeaponName, 'p1Wep', p1.weapon);
       setText(this.hudWeaponAmmo, 'p1Ammo', p1.ammo === Infinity ? '∞' : String(p1.ammo));
       setText(this.hudWeaponIcon, 'p1Icon', weaponIconFor(p1.weapon));
@@ -2378,6 +2422,17 @@ class Game {
           const lifeIcon = document.createElement('span');
           lifeIcon.className = 'life-icon';
           this.hudLivesContainer.appendChild(lifeIcon);
+        }
+      }
+
+      if (this.touchEnterBtn) {
+        const nearSlug = !p1.isDead && (p1.inSlug || this.slugs.some(s =>
+          s && !s.destroyed && !s.isOccupied &&
+          Math.hypot((s.x + s.width / 2) - (p1.x + p1.width / 2), (s.y + s.height / 2) - (p1.y + p1.height / 2)) < 95
+        ));
+        if (hs.nearSlug !== nearSlug) {
+          hs.nearSlug = nearSlug;
+          this.touchEnterBtn.classList.toggle('slug-ready', nearSlug);
         }
       }
     }
@@ -2461,18 +2516,42 @@ class Game {
 
   gameOver() {
     this.state = 'GAMEOVER';
+    this.isPaused = false;
+    if (this.pauseBtn) this.pauseBtn.style.display = 'none';
+    this.clearAllTimers();
+    audio.stopBGM();
     audio.announce("GAME OVER");
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
-    document.getElementById('final-score-gameover').textContent = totalScore;
+    const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
+    this._currentMapHighScore = best;
+    document.getElementById('final-score-gameover').textContent = String(totalScore).padStart(6, '0');
+    const hiEl = document.getElementById('highscore-gameover');
+    if (hiEl) {
+      hiEl.textContent = isNew
+        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}!`
+        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')}`;
+    }
     document.getElementById('gameover-screen').style.display = 'flex';
   }
 
   missionComplete() {
     this.state = 'VICTORY';
+    this.isPaused = false;
+    if (this.pauseBtn) this.pauseBtn.style.display = 'none';
+    this.clearAllTimers();
+    audio.stopBGM();
     audio.playMissionComplete();
     audio.announce("MISSION ALL OVER");
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
-    document.getElementById('final-score-victory').textContent = totalScore;
+    const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
+    this._currentMapHighScore = best;
+    document.getElementById('final-score-victory').textContent = String(totalScore).padStart(6, '0');
+    const hiEl = document.getElementById('highscore-victory');
+    if (hiEl) {
+      hiEl.textContent = isNew
+        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}!`
+        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')}`;
+    }
     const sub = document.getElementById('victory-subtitle');
     const nextMapBtn = document.getElementById('btn-next-map');
     if (this.selectedMap === 2) {
@@ -2486,7 +2565,7 @@ class Game {
   }
 
 
-  render() {
+  render(alpha = 1) {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     if (this.state === 'START' || this.state === 'LOADING' || !this.map) {
@@ -2496,43 +2575,57 @@ class Game {
       return;
     }
 
+    // Smooth camera interpolation between simulation ticks + decoupled eased screen shake
+    const interpX = this.prevCamera.x + (this.camera.x - this.prevCamera.x) * alpha;
+    const interpY = this.prevCamera.y + (this.camera.y - this.prevCamera.y) * alpha;
+    let shakeX = 0;
+    let shakeY = 0;
+    if (this.shakeDuration > 0 && this.shakeMaxDuration > 0) {
+      const decay = Math.min(1, this.shakeDuration / this.shakeMaxDuration);
+      const amp = this.shakePower * decay * decay;
+      shakeX = (Math.random() - 0.5) * amp * 2;
+      shakeY = (Math.random() - 0.5) * amp * 2;
+    }
+    this.renderCamera.x = interpX + shakeX;
+    this.renderCamera.y = interpY + shakeY;
+    const cam = this.renderCamera;
 
-    renderer.drawParallaxBackground(this.ctx, this.camera, this.canvas.width, this.canvas.height, this.map.width, this.map.mapId || this.selectedMap);
+    renderer.drawParallaxBackground(this.ctx, cam, this.canvas.width, this.canvas.height, this.map.width, this.map.mapId || this.selectedMap);
 
 
-    renderer.drawMapElements(this.ctx, this.camera, this.map);
+    renderer.drawMapElements(this.ctx, cam, this.map);
 
 
     this.slugs.forEach(s => {
-      if (!s.destroyed) renderer.drawSlug(this.ctx, this.camera, s, (s.driverCharacterId || 'claudio'));
+      if (!s.destroyed) renderer.drawSlug(this.ctx, cam, s, (s.driverCharacterId || 'claudio'));
     });
 
 
     this.pows.forEach(pow => {
-      renderer.drawPOW(this.ctx, this.camera, pow);
+      renderer.drawPOW(this.ctx, cam, pow);
     });
 
 
     this.enemies.forEach(e => {
-      renderer.drawEnemy(this.ctx, this.camera, e);
+      renderer.drawEnemy(this.ctx, cam, e);
     });
 
 
 
-    renderer.drawExecutionEffects(this.ctx, this.camera, this.executionEffects);
+    renderer.drawExecutionEffects(this.ctx, cam, this.executionEffects);
 
 
     if (this.boss && !this.boss.hiddenByDragon) {
-      renderer.drawBoss(this.ctx, this.camera, this.boss);
+      renderer.drawBoss(this.ctx, cam, this.boss);
     }
 
     if (this.dragon && this.dragon.state !== 'DONE') {
-      renderer.drawDragon(this.ctx, this.camera, this.dragon);
+      renderer.drawDragon(this.ctx, cam, this.dragon);
     }
 
     if (this.students && this.students.length > 0) {
       this.students.forEach(st => {
-        if (!st.isDead) renderer.drawStudent(this.ctx, this.camera, st);
+        if (!st.isDead) renderer.drawStudent(this.ctx, cam, st);
       });
     }
 
@@ -2540,42 +2633,42 @@ class Game {
       this.windClones.forEach(wc => {
         if (!wc.isDead) {
           const owner = this.players[wc.ownerIndex] || this.player;
-          renderer.drawWindClone(this.ctx, this.camera, wc, owner);
+          renderer.drawWindClone(this.ctx, cam, wc, owner);
         }
       });
     }
 
     if (this.spiritSlashFlashes && this.spiritSlashFlashes.length > 0) {
-      renderer.drawSpiritSlashFlashes(this.ctx, this.camera, this.spiritSlashFlashes);
+      renderer.drawSpiritSlashFlashes(this.ctx, cam, this.spiritSlashFlashes);
     }
 
     this.players.forEach(p => {
       if (!p.inSlug && !p.isDead) {
-        renderer.drawPlayer(this.ctx, this.camera, p);
+        renderer.drawPlayer(this.ctx, cam, p);
       }
     });
 
-    renderer.drawPickups(this.ctx, this.camera, this.pickups);
+    renderer.drawPickups(this.ctx, cam, this.pickups);
 
 
-    renderer.drawProjectiles(this.ctx, this.camera, this.projectiles);
+    renderer.drawProjectiles(this.ctx, cam, this.projectiles);
 
     if (this.orbitalStrikes && this.orbitalStrikes.length > 0) {
-      renderer.drawOrbitalStrikes(this.ctx, this.camera, this.orbitalStrikes, this.canvas.height);
+      renderer.drawOrbitalStrikes(this.ctx, cam, this.orbitalStrikes, this.canvas.height);
     }
 
 
-    renderer.drawParticles(this.ctx, this.camera, this.particles);
+    renderer.drawParticles(this.ctx, cam, this.particles);
 
-    renderer.drawLightningEffects(this.ctx, this.camera, this.lightningEffects);
+    renderer.drawLightningEffects(this.ctx, cam, this.lightningEffects);
 
 
-    renderer.drawExplosions(this.ctx, this.camera, this.explosions);
+    renderer.drawExplosions(this.ctx, cam, this.explosions);
 
     renderer.drawCinematicFlash(this.ctx, this.cinematicFlash, this.cinematicFlashColor);
 
 
-    renderer.drawFloatingTexts(this.ctx, this.camera, this.floatingTexts);
+    renderer.drawFloatingTexts(this.ctx, cam, this.floatingTexts);
   }
 }
 

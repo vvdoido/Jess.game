@@ -1,0 +1,2189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CYBER CLASSICA: NEON FRONT — Comercial Oficial 3D 4K</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cyan: #00f0ff;
+      --magenta: #ff1e8e;
+      --crimson: #ff2a4b;
+      --gold: #ffd166;
+      --bg: #04050c;
+      --panel: rgba(8, 12, 26, 0.86);
+      --border: rgba(0, 240, 255, 0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 30%, #0d1229 0%, #04050c 72%);
+      color: #eef6ff;
+      font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #studio-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #020308;
+    }
+
+    #stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #master-canvas {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      box-shadow: 0 0 80px rgba(0, 240, 255, 0.14), 0 0 140px rgba(255, 30, 142, 0.10);
+      background: #000;
+      display: block;
+    }
+
+    /* Intro Hero Overlay */
+    #intro-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(6, 10, 24, 0.35) 0%, rgba(2, 4, 12, 0.82) 100%);
+      backdrop-filter: blur(4px);
+      z-index: 20;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #intro-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .badge-4k {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 240, 255, 0.5);
+      background: rgba(0, 240, 255, 0.12);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 18px;
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.25);
+    }
+
+    .badge-4k .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--magenta);
+      box-shadow: 0 0 12px var(--magenta);
+      animation: pulse 1.3s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.6; }
+    }
+
+    .intro-title {
+      font-family: 'Orbitron', 'Impact', sans-serif;
+      font-weight: 900;
+      font-size: clamp(34px, 6vw, 76px);
+      letter-spacing: 4px;
+      line-height: 1.05;
+      background: linear-gradient(180deg, #ffffff 0%, #8bf5ff 42%, #ff36a3 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 26px rgba(0, 240, 255, 0.45));
+      margin-bottom: 8px;
+    }
+
+    .intro-sub {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(13px, 1.8vw, 20px);
+      letter-spacing: 6px;
+      color: #cfe8ff;
+      opacity: 0.9;
+      margin-bottom: 28px;
+    }
+
+    .intro-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid rgba(0, 240, 255, 0.85);
+      background: linear-gradient(135deg, rgba(0, 212, 255, 0.28), rgba(255, 30, 142, 0.35));
+      color: #fff;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 2px;
+      padding: 15px 34px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.35), inset 0 0 18px rgba(255, 255, 255, 0.14);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 46px rgba(0, 240, 255, 0.6), 0 0 28px rgba(255, 30, 142, 0.45);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid rgba(255, 209, 102, 0.65);
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.18), rgba(255, 42, 75, 0.22));
+      color: #fff4d2;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 1.5px;
+      padding: 15px 26px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(255, 209, 102, 0.22);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 36px rgba(255, 209, 102, 0.45);
+    }
+
+    .intro-meta {
+      font-size: 14px;
+      letter-spacing: 1.2px;
+      color: rgba(215, 232, 255, 0.72);
+      max-width: 640px;
+    }
+
+    #loading-status {
+      margin-top: 14px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+    }
+
+    /* Top Live HUD Badge (only visible when hovering or recording) */
+    #top-bar {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 15;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      letter-spacing: 1.8px;
+      color: #d8f4ff;
+    }
+
+    #rec-pill {
+      display: none;
+      border-color: rgba(255, 42, 75, 0.85);
+      background: rgba(65, 8, 20, 0.9);
+      color: #ffd6de;
+      box-shadow: 0 0 24px rgba(255, 42, 75, 0.5);
+    }
+
+    #rec-pill.active {
+      display: inline-flex;
+    }
+
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ff2a4b;
+      box-shadow: 0 0 10px #ff2a4b;
+      animation: pulse 0.9s infinite;
+    }
+
+    /* Bottom Studio Controls */
+    #controls-dock {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: min(1060px, calc(100vw - 28px));
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(14px);
+      padding: 12px 16px 14px;
+      z-index: 16;
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(0, 240, 255, 0.12);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    body.cinema-hide #controls-dock,
+    body.cinema-hide #top-bar {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.cinema-hide #top-bar #rec-pill.active {
+      opacity: 1;
+    }
+
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .time-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 12px;
+      color: var(--cyan);
+      min-width: 96px;
+      text-align: center;
+    }
+
+    .scrubber-wrap {
+      position: relative;
+      flex: 1;
+      height: 22px;
+      display: flex;
+      align-items: center;
+    }
+
+    #timeline-slider {
+      width: 100%;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(0,240,255,0.35), rgba(255,30,142,0.45));
+      outline: none;
+      cursor: pointer;
+    }
+
+    #timeline-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      cursor: pointer;
+    }
+
+    .acts-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .act-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(215, 232, 255, 0.78);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.9px;
+      padding: 5px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .act-btn:hover {
+      border-color: rgba(0, 240, 255, 0.5);
+      color: #fff;
+    }
+
+    .act-btn.active {
+      background: linear-gradient(90deg, rgba(0, 240, 255, 0.24), rgba(255, 30, 142, 0.26));
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn, .ctrl-select {
+      background: rgba(14, 22, 46, 0.9);
+      border: 1px solid rgba(0, 240, 255, 0.32);
+      color: #ebf7ff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      letter-spacing: 1px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .ctrl-btn:hover, .ctrl-select:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.14);
+    }
+
+    .ctrl-btn.export-btn {
+      border-color: rgba(255, 209, 102, 0.8);
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.22), rgba(255, 30, 142, 0.28));
+      color: #fff6db;
+      font-weight: 800;
+    }
+
+    .ctrl-btn.export-btn:hover {
+      box-shadow: 0 0 22px rgba(255, 209, 102, 0.45);
+    }
+
+    .ctrl-btn.export-btn.recording {
+      border-color: #ff2a4b;
+      background: rgba(255, 42, 75, 0.35);
+      color: #fff;
+    }
+
+    #export-toast {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(7, 15, 32, 0.95);
+      border: 1px solid var(--cyan);
+      color: #e9fbff;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      z-index: 30;
+      box-shadow: 0 0 30px rgba(0, 240, 255, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      text-align: center;
+      max-width: 90vw;
+    }
+
+    #export-toast.show {
+      opacity: 1;
+    }
+
+    @media (max-width: 720px) {
+      .acts-strip { grid-template-columns: repeat(3, 1fr); }
+      .time-label { min-width: 78px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="studio-root">
+    <div id="stage-wrap">
+      <canvas id="master-canvas" width="1920" height="1080"></canvas>
+    </div>
+
+    <div id="top-bar">
+      <div class="pill">
+        <span>CYBER CLASSICA: NEON FRONT</span>
+        <span style="color:var(--cyan)" id="res-indicator">4K UHD ENGINE · READY</span>
+      </div>
+      <div class="pill" id="rec-pill">
+        <span class="rec-dot"></span>
+        <span id="rec-status-text">GRAVANDO 4K 00%</span>
+      </div>
+    </div>
+
+    <div id="export-toast"></div>
+
+    <div id="intro-overlay">
+      <div class="badge-4k"><span class="dot"></span> TRAILER OFICIAL 3D · 4K UHD ENGINE</div>
+      <h1 class="intro-title">CYBER CLASSICA</h1>
+      <div class="intro-sub">NEON FRONT // COMERCIAL CINEMATOGRÁFICO 3D</div>
+      <div class="intro-actions">
+        <button class="btn-primary" id="btn-start-trailer" disabled>▶ ASSISTIR COMERCIAL 3D</button>
+        <button class="btn-secondary" id="btn-quick-export" disabled>🎬 EXPORTAR VÍDEO 4K COM ÁUDIO</button>
+      </div>
+      <p class="intro-meta">
+        Renderização WebGL 3D em tempo real com paralaxe de profundidade, chuva volumétrica, efeitos especiais de Odachi &amp; Hextech,
+        título 3D cromado neon e trilha sonora oficial (<strong>Sound game.m4a</strong>) + efeitos sonoros de cinema.
+      </p>
+      <div id="loading-status">CARREGANDO CENAS 3D CGI...</div>
+    </div>
+
+    <div id="controls-dock">
+      <div class="acts-strip" id="acts-strip">
+        <button class="act-btn active" data-t="0">I. CIDADE NEON</button>
+        <button class="act-btn" data-t="4.8">II. CLAUDIO</button>
+        <button class="act-btn" data-t="10.6">III. JESSICA</button>
+        <button class="act-btn" data-t="16.4">IV. MECHAGODZILLA</button>
+        <button class="act-btn" data-t="22.0">V. CO-OP CLÍMAX</button>
+        <button class="act-btn" data-t="26.8">VI. LOGO 3D 4K</button>
+      </div>
+
+      <div class="timeline-row">
+        <span class="time-label" id="time-display">00.0s / 32.0s</span>
+        <div class="scrubber-wrap">
+          <input type="range" id="timeline-slider" min="0" max="32" step="0.02" value="0">
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="btn-group">
+          <button class="ctrl-btn" id="btn-play">▶ PLAY</button>
+          <button class="ctrl-btn" id="btn-replay">↺ REINICIAR</button>
+          <button class="ctrl-btn" id="btn-mute">🔊 SOM: ON</button>
+          <button class="ctrl-btn" id="btn-back-game" title="Abrir o jogo">🎮 JOGAR</button>
+        </div>
+        <div class="btn-group">
+          <select class="ctrl-select" id="select-preset" title="Resolução de renderização">
+            <option value="1080p">PREVIEW HD 16:9 (1920×1080)</option>
+            <option value="4k" selected>CINEMA 4K 16:9 (3840×2160)</option>
+            <option value="reels4k">REELS / TIKTOK 4K 9:16 (2160×3840)</option>
+          </select>
+          <button class="ctrl-btn export-btn" id="btn-export">🎬 EXPORTAR VÍDEO 4K</button>
+          <button class="ctrl-btn" id="btn-fullscreen">⛶ TELA CHEIA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <audio id="bgm-audio" src="Sound game.m4a" preload="auto" crossorigin="anonymous"></audio>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // CONFIG & STORYBOARD TIMELINE (32.0 SECONDS)
+    // =========================================================================
+    const TOTAL_DURATION = 32.0;
+
+    const PRESETS = {
+      '1080p':   { w: 1920, h: 1080, label: 'FULL HD 1920×1080', vertical: false },
+      '4k':      { w: 3840, h: 2160, label: '4K UHD 3840×2160',  vertical: false },
+      'reels4k': { w: 2160, h: 3840, label: '4K VERTICAL 2160×3840', vertical: true }
+    };
+
+    const SCENE_URLS = [
+      'commercial_assets/scene1_metropolis.jpg',
+      'commercial_assets/scene2_claudio.jpg',
+      'commercial_assets/scene3_jessica.jpg',
+      'commercial_assets/scene4_mechagodzilla.jpg',
+      'commercial_assets/scene5_climax.jpg'
+    ];
+
+    const ACTS = [
+      { id: 0, start: 0.0,  end: 4.8,  scene: 0, name: 'CIDADE NEON',     accent: [0.0, 0.94, 1.0] },
+      { id: 1, start: 4.8,  end: 10.6, scene: 1, name: 'CLAUDIO',         accent: [0.0, 0.95, 1.0] },
+      { id: 2, start: 10.6, end: 16.4, scene: 2, name: 'JESSICA',         accent: [0.22, 0.85, 1.0] },
+      { id: 3, start: 16.4, end: 22.0, scene: 3, name: 'MECHAGODZILLA',   accent: [1.0, 0.16, 0.28] },
+      { id: 4, start: 22.0, end: 26.8, scene: 4, name: 'CO-OP SHOWDOWN',  accent: [1.0, 0.72, 0.25] },
+      { id: 5, start: 26.8, end: 32.0, scene: 0, name: 'LOGO 3D 4K',      accent: [1.0, 0.12, 0.56] }
+    ];
+
+    // DOM refs
+    const masterCanvas = document.getElementById('master-canvas');
+    const ctx = masterCanvas.getContext('2d', { alpha: false });
+    const glCanvas = document.createElement('canvas');
+
+    const introOverlay = document.getElementById('intro-overlay');
+    const loadingStatus = document.getElementById('loading-status');
+    const btnStartTrailer = document.getElementById('btn-start-trailer');
+    const btnQuickExport = document.getElementById('btn-quick-export');
+    const btnPlay = document.getElementById('btn-play');
+    const btnReplay = document.getElementById('btn-replay');
+    const btnMute = document.getElementById('btn-mute');
+    const btnExport = document.getElementById('btn-export');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const btnBackGame = document.getElementById('btn-back-game');
+    const selectPreset = document.getElementById('select-preset');
+    const timelineSlider = document.getElementById('timeline-slider');
+    const timeDisplay = document.getElementById('time-display');
+    const resIndicator = document.getElementById('res-indicator');
+    const recPill = document.getElementById('rec-pill');
+    const recStatusText = document.getElementById('rec-status-text');
+    const exportToast = document.getElementById('export-toast');
+    const actButtons = Array.from(document.querySelectorAll('.act-btn'));
+    const bgmAudio = document.getElementById('bgm-audio');
+
+    // Playback state
+    let currentPresetKey = '1080p'; // Live preview defaults to 1080p for locked 60fps; 4K dropdown or Export uses full 3840x2160!
+    // Wait: reflect selected preset clearly on UI
+    selectPreset.value = '1080p';
+    let W = 1920, H = 1080, isVertical = false;
+
+    let currentTime = 0;
+    let isPlaying = false;
+    let isMuted = false;
+    let isRecording = false;
+    let assetsReady = false;
+    let lastFrameTS = performance.now();
+    let uiIdleTimer = null;
+    let triggeredCues = new Set();
+
+    // Hero card images for finale holographic panels
+    const heroCards = { claudio: null, jessica: null };
+
+    function showToast(msg, duration = 4200) {
+      exportToast.textContent = msg;
+      exportToast.classList.add('show');
+      clearTimeout(exportToast._timer);
+      exportToast._timer = setTimeout(() => exportToast.classList.remove('show'), duration);
+    }
+
+    // =========================================================================
+    // MATH HELPERS (MAT4 3D CAMERA)
+    // =========================================================================
+    function mat4Perspective(fovRad, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovRad / 2);
+      const nf = 1 / (near - far);
+      return new Float32Array([
+        f / aspect, 0, 0, 0,
+        0, f, 0, 0,
+        0, 0, (far + near) * nf, -1,
+        0, 0, (2 * far * near) * nf, 0
+      ]);
+    }
+
+    function mat4LookAt(eye, center, up) {
+      let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+      let len = Math.hypot(zx, zy, zz) || 1;
+      zx /= len; zy /= len; zz /= len;
+
+      let xx = up[1] * zz - up[2] * zy;
+      let xy = up[2] * zx - up[0] * zz;
+      let xz = up[0] * zy - up[1] * zx;
+      len = Math.hypot(xx, xy, xz) || 1;
+      xx /= len; xy /= len; xz /= len;
+
+      let yx = zy * xz - zz * xy;
+      let yy = zz * xx - zx * xz;
+      let yz = zx * xy - zy * xx;
+
+      return new Float32Array([
+        xx, yx, zx, 0,
+        xy, yy, zy, 0,
+        xz, yz, zz, 0,
+        -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+        -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+        -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+        1
+      ]);
+    }
+
+    function mat4Multiply(a, b) {
+      const out = new Float32Array(16);
+      for (let i = 0; i < 4; i++) {
+        const ai0 = a[i], ai1 = a[i + 4], ai2 = a[i + 8], ai3 = a[i + 12];
+        out[i]      = ai0 * b[0]  + ai1 * b[1]  + ai2 * b[2]  + ai3 * b[3];
+        out[i + 4]  = ai0 * b[4]  + ai1 * b[5]  + ai2 * b[6]  + ai3 * b[7];
+        out[i + 8]  = ai0 * b[8]  + ai1 * b[9]  + ai2 * b[10] + ai3 * b[11];
+        out[i + 12] = ai0 * b[12] + ai1 * b[13] + ai2 * b[14] + ai3 * b[15];
+      }
+      return out;
+    }
+
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    function smoothstep(a, b, x) {
+      const t = clamp01((x - a) / (b - a));
+      return t * t * (3 - 2 * t);
+    }
+    function easeOutCubic(t) { return 1 - Math.pow(1 - clamp01(t), 3); }
+    function easeInOutQuad(t) {
+      t = clamp01(t);
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    }
+
+    // =========================================================================
+    // WEBGL 3D ENGINE (DEPTH-DISPLACED 3D MESH + 3D GRID + 3D GPU PARTICLES)
+    // =========================================================================
+    const gl = glCanvas.getContext('webgl', {
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+
+    if (!gl) {
+      loadingStatus.textContent = 'ERRO: WebGL não suportado neste navegador.';
+      return;
+    }
+
+    function compileShader(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+        throw new Error(gl.getShaderInfoLog(sh));
+      }
+      return sh;
+    }
+
+    function createProgram(vsSrc, fsSrc) {
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error('Program link error:', gl.getProgramInfoLog(prog));
+        throw new Error(gl.getProgramInfoLog(prog));
+      }
+      return prog;
+    }
+
+    // 1) 3D Depth-Displaced Cinema Mesh Shader
+    const sceneVS = `
+      precision highp float;
+      attribute vec3 aPos;
+      attribute vec2 aUv;
+      uniform mat4 uMVP;
+      uniform float uTime;
+      uniform float uDepthAmp;
+      uniform float uCurveAmp;
+      uniform vec2 uFocusCenter;
+      varying vec2 vUv;
+      varying float vElev;
+
+      void main() {
+        vUv = aUv;
+        vec2 centered = aUv - 0.5;
+        float distFocus = length(aUv - uFocusCenter);
+        // Sculpted 3D relief dome: pulls foreground hero closer & curves backdrop around camera
+        float heroBulge = exp(-distFocus * distFocus * 5.2) * uDepthAmp;
+        float cinemaCurve = -(centered.x * centered.x * 1.4 + centered.y * centered.y * 0.45) * uCurveAmp;
+        float microWave = sin(aUv.x * 9.0 + uTime * 1.7) * cos(aUv.y * 6.0 - uTime * 1.2) * 0.015;
+        vec3 p = aPos;
+        p.z += heroBulge + cinemaCurve + microWave;
+        vElev = heroBulge;
+        gl_Position = uMVP * vec4(p, 1.0);
+      }
+    `;
+
+    const sceneFS = `
+      precision highp float;
+      varying vec2 vUv;
+      varying float vElev;
+
+      uniform sampler2D uTexA;
+      uniform sampler2D uTexB;
+      uniform float uBlend;
+      uniform float uTime;
+      uniform float uGlitch;
+      uniform float uFlash;
+      uniform float uLightning;
+      uniform float uDesat;
+      uniform float uDarken;
+      uniform vec3 uAccent;
+      uniform vec2 uParallax;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      vec3 sampleRich(sampler2D tex, vec2 uv, float ca) {
+        // Pseudo-3D luminance parallax offset so foreground highlights drift smoothly in depth
+        vec3 base = texture2D(tex, uv).rgb;
+        float lum = dot(base, vec3(0.299, 0.587, 0.114));
+        vec2 pUv = clamp(uv + uParallax * (lum - 0.35) * 0.032, 0.002, 0.998);
+        float r = texture2D(tex, clamp(pUv + vec2(ca, 0.0), 0.002, 0.998)).r;
+        float g = texture2D(tex, pUv).g;
+        float b = texture2D(tex, clamp(pUv - vec2(ca, 0.0), 0.002, 0.998)).b;
+        return vec3(r, g, b);
+      }
+
+      void main() {
+        vec2 uv = vUv;
+
+        // Horizontal cyber-glitch slicing on impact transitions
+        if (uGlitch > 0.01) {
+          float slice = floor(uv.y * 36.0);
+          float rnd = hash(vec2(slice, floor(uTime * 35.0)));
+          if (rnd > 0.55) {
+            uv.x += (rnd - 0.77) * uGlitch * 0.14;
+          }
+        }
+
+        float ca = 0.0014 + uGlitch * 0.014;
+        vec3 colA = sampleRich(uTexA, uv, ca);
+        vec3 colB = sampleRich(uTexB, uv, ca);
+        vec3 col = mix(colA, colB, uBlend);
+
+        // Neon emissive glow pulse & horizontal anamorphic lens flare
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 glowL = texture2D(uTexA, clamp(uv - vec2(0.016, 0.0), 0.002, 0.998)).rgb;
+        vec3 glowR = texture2D(uTexA, clamp(uv + vec2(0.016, 0.0), 0.002, 0.998)).rgb;
+        vec3 flare = max(vec3(0.0), (glowL + glowR) * 0.5 - 0.58) * 1.45;
+        col += flare * (0.5 + 0.5 * uAccent);
+
+        // Subtle wet-neon shimmer
+        float pulse = 0.92 + 0.10 * sin(uTime * 4.2 + uv.x * 6.0);
+        col += smoothstep(0.62, 1.0, luma) * uAccent * 0.14 * pulse;
+
+        // Lightning flash across upper sky
+        float skyMask = smoothstep(0.68, 0.08, uv.y);
+        col += uLightning * skyMask * vec3(0.62, 0.78, 1.0) * 0.65;
+
+        // Dramatic flash on cuts
+        col += uFlash * mix(vec3(1.0), uAccent, 0.45);
+
+        // Filmic contrast + S-curve punch
+        col = pow(max(col, vec3(0.0)), vec3(1.06)) * 1.08;
+        float gray = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(gray), uDesat);
+
+        // Vignette + optional darkening for Finale 3D Logo readability
+        vec2 vigPos = (vUv - 0.5) * vec2(1.15, 1.25);
+        float vig = 1.0 - smoothstep(0.38, 0.96, length(vigPos)) * 0.48;
+        col *= vig * (1.0 - uDarken);
+
+        // Subtle cinema film grain
+        float grain = (hash(vUv * 900.0 + fract(uTime * 17.0)) - 0.5) * 0.025;
+        col += grain;
+
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    // 2) 3D Volumetric Neon Grid & Rings Shader
+    const lineVS = `
+      precision highp float;
+      attribute vec3 aPos;
+      attribute vec3 aCol;
+      uniform mat4 uMVP;
+      varying vec3 vCol;
+      varying float vZ;
+      void main() {
+        vCol = aCol;
+        vec4 p = uMVP * vec4(aPos, 1.0);
+        vZ = p.z;
+        gl_Position = p;
+      }
+    `;
+
+    const lineFS = `
+      precision highp float;
+      varying vec3 vCol;
+      varying float vZ;
+      uniform float uAlpha;
+      void main() {
+        float fog = clamp(1.0 - vZ / 26.0, 0.0, 1.0);
+        gl_FragColor = vec4(vCol, uAlpha * fog * fog);
+      }
+    `;
+
+    // 3) 3D GPU Particles (Rain + Glowing Embers + Cyan Wind Vortex)
+    const partVS = `
+      precision highp float;
+      attribute vec3 aSeed;
+      attribute float aKind;
+      uniform mat4 uMVP;
+      uniform float uTime;
+      uniform float uPointScale;
+      uniform float uVortex;
+      uniform vec3 uAccent;
+      varying vec3 vCol;
+      varying float vAlpha;
+      varying float vKind;
+
+      void main() {
+        vec3 p;
+        vKind = aKind;
+        if (aKind < 0.5) {
+          // 3D Rain falling through camera frustum
+          float x = (aSeed.x - 0.5) * 14.0;
+          float y = mod(aSeed.y * 9.0 - uTime * (6.5 + aSeed.z * 3.0), 9.0) - 4.5;
+          float z = -aSeed.z * 9.0 + 1.8;
+          x += y * 0.14;
+          p = vec3(x, y, z);
+          vCol = mix(vec3(0.55, 0.92, 1.0), vec3(1.0, 0.45, 0.88), step(0.65, aSeed.x));
+          vAlpha = 0.34 * (1.0 - aSeed.z * 0.55);
+        } else {
+          // 3D Glowing sparks, embers & swirling vortex energy
+          float ang = aSeed.x * 6.28318 + uTime * (1.2 + aSeed.z * 2.4) * (1.0 + uVortex * 2.2);
+          float rad = mix(0.9 + aSeed.y * 5.8, 0.45 + aSeed.y * 3.4, uVortex);
+          float x = cos(ang) * rad;
+          float y = mod(aSeed.y * 6.4 + uTime * (0.65 + aSeed.z * 1.1) - 3.2, 6.4) - 3.2;
+          float z = sin(ang) * rad * 0.65 - 2.2;
+          p = vec3(x, y, z);
+          vCol = mix(uAccent, vec3(1.0, 0.88, 0.55), step(0.62, aSeed.z));
+          vAlpha = 0.72 * (0.5 + 0.5 * sin(uTime * 5.0 + aSeed.x * 20.0));
+        }
+        vec4 clip = uMVP * vec4(p, 1.0);
+        gl_Position = clip;
+        float dist = max(1.2, clip.w);
+        gl_PointSize = clamp((aKind < 0.5 ? 6.0 : 14.0) * uPointScale / dist, 1.5, 42.0);
+      }
+    `;
+
+    const partFS = `
+      precision highp float;
+      varying vec3 vCol;
+      varying float vAlpha;
+      varying float vKind;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float a;
+        if (vKind < 0.5) {
+          // Elongated rain streak
+          float sx = abs(c.x - c.y * 0.22);
+          a = smoothstep(0.16, 0.02, sx) * smoothstep(0.5, 0.08, abs(c.y));
+        } else {
+          // Soft glowing 3D orb spark
+          float d = length(c);
+          a = exp(-d * d * 14.0);
+        }
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(vCol, a * vAlpha);
+      }
+    `;
+
+    const progScene = createProgram(sceneVS, sceneFS);
+    const progLine  = createProgram(lineVS, lineFS);
+    const progPart  = createProgram(partVS, partFS);
+
+    // Build dense 3D subdivided cinema plane (aspect 16:9, world size 8.0 x 4.5)
+    function buildCinemaMesh(cols = 96, rows = 54) {
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const mw = 8.4, mh = 4.725;
+      for (let r = 0; r <= rows; r++) {
+        const v = r / rows;
+        const y = (0.5 - v) * mh;
+        for (let c = 0; c <= cols; c++) {
+          const u = c / cols;
+          const x = (u - 0.5) * mw;
+          positions.push(x, y, -3.1);
+          uvs.push(u, v);
+        }
+      }
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i0 = r * (cols + 1) + c;
+          const i1 = i0 + 1;
+          const i2 = i0 + (cols + 1);
+          const i3 = i2 + 1;
+          indices.push(i0, i2, i1, i1, i2, i3);
+        }
+      }
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+      const uvBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvs), gl.STATIC_DRAW);
+
+      const idxBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+      return { posBuf, uvBuf, idxBuf, count: indices.length };
+    }
+
+    // Build 3D Synthwave Grid + Neon Tunnel Rings
+    function buildNeon3DGeometry() {
+      const pos = [];
+      const col = [];
+      const pushLine = (x1,y1,z1, x2,y2,z2, r,g,b) => {
+        pos.push(x1,y1,z1, x2,y2,z2);
+        col.push(r,g,b, r,g,b);
+      };
+      // Floor perspective grid
+      const yFloor = -1.75;
+      for (let i = -14; i <= 14; i++) {
+        const x = i * 0.75;
+        const isCenter = Math.abs(i) <= 2;
+        pushLine(x, yFloor, 2.0, x, yFloor, -24.0, isCenter ? 0.0 : 0.85, isCenter ? 0.95 : 0.15, isCenter ? 1.0 : 0.72);
+      }
+      for (let j = 0; j < 28; j++) {
+        const z = 2.0 - j * 0.95;
+        pushLine(-10.5, yFloor, z, 10.5, yFloor, z, 0.0, 0.92, 1.0);
+      }
+      // 3D Octagonal Cyber Tunnel Rings
+      const segs = 24;
+      for (let k = 0; k < 10; k++) {
+        const z = -1.5 - k * 2.2;
+        const rad = 3.6 + (k % 2) * 0.45;
+        const isCyan = k % 2 === 0;
+        for (let s = 0; s < segs; s++) {
+          const a1 = (s / segs) * Math.PI * 2;
+          const a2 = ((s + 1) / segs) * Math.PI * 2;
+          pushLine(
+            Math.cos(a1) * rad, Math.sin(a1) * rad * 0.65, z,
+            Math.cos(a2) * rad, Math.sin(a2) * rad * 0.65, z,
+            isCyan ? 0.0 : 1.0, isCyan ? 0.94 : 0.15, isCyan ? 1.0 : 0.58
+          );
+        }
+      }
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+
+      const colBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(col), gl.STATIC_DRAW);
+
+      return { posBuf, colBuf, count: pos.length / 3 };
+    }
+
+    // Build 3D GPU Particle Cloud (1600 rain + 700 sparks/vortex)
+    function buildParticles() {
+      const total = 2300;
+      const seeds = new Float32Array(total * 3);
+      const kinds = new Float32Array(total);
+      for (let i = 0; i < total; i++) {
+        seeds[i * 3 + 0] = Math.random();
+        seeds[i * 3 + 1] = Math.random();
+        seeds[i * 3 + 2] = Math.random();
+        kinds[i] = i < 1600 ? 0.0 : 1.0;
+      }
+      const seedBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, seedBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.STATIC_DRAW);
+
+      const kindBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, kindBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, kinds, gl.STATIC_DRAW);
+
+      return { seedBuf, kindBuf, count: total };
+    }
+
+    const cinemaMesh = buildCinemaMesh();
+    const neon3D = buildNeon3DGeometry();
+    const particles = buildParticles();
+    const sceneTextures = [];
+
+    function createGLTexture(img) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      return tex;
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = (e) => reject(new Error('Falha ao carregar ' + url));
+        img.src = url;
+      });
+    }
+
+    // =========================================================================
+    // AUDIO ENGINE (OFFICIAL SOUNDTRACK + HOLLYWOOD TRAILER SFX + RECORDING BUS)
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let bgmSource = null;
+    let bgmGain = null;
+    let audioDest = null;
+
+    function ensureAudioContext() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = isMuted ? 0 : 0.92;
+
+      bgmGain = audioCtx.createGain();
+      bgmGain.gain.value = 0.62;
+
+      audioDest = audioCtx.createMediaStreamDestination();
+      masterGain.connect(audioCtx.destination);
+      masterGain.connect(audioDest);
+      bgmGain.connect(masterGain);
+
+      try {
+        bgmSource = audioCtx.createMediaElementSource(bgmAudio);
+        bgmSource.connect(bgmGain);
+      } catch (e) {
+        console.warn('BGM AudioNode setup:', e);
+      }
+    }
+
+    function playBraaam(freq = 55, dur = 2.4, gainAmt = 0.36) {
+      if (!audioCtx || isMuted) return;
+      const now = audioCtx.currentTime;
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc1.frequency.exponentialRampToValueAtTime(freq * 0.72, now + dur);
+      osc2.frequency.setValueAtTime(freq * 2.01, now);
+      osc2.frequency.exponentialRampToValueAtTime(freq * 1.48, now + dur);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(820, now);
+      filter.frequency.exponentialRampToValueAtTime(140, now + dur);
+      filter.Q.value = 3.5;
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gainAmt, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(g);
+      g.connect(masterGain);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + dur + 0.05);
+      osc2.stop(now + dur + 0.05);
+    }
+
+    function playSwordSlash() {
+      if (!audioCtx || isMuted) return;
+      const now = audioCtx.currentTime;
+      // Filtered noise whoosh + metallic ring
+      const bufSize = audioCtx.sampleRate * 0.7;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1);
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2800, now);
+      bp.frequency.exponentialRampToValueAtTime(340, now + 0.55);
+      bp.Q.value = 2.4;
+
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.32, now + 0.05);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+
+      noise.connect(bp); bp.connect(ng); ng.connect(masterGain);
+      noise.start(now); noise.stop(now + 0.65);
+
+      const ring = audioCtx.createOscillator();
+      const rg = audioCtx.createGain();
+      ring.type = 'sine';
+      ring.frequency.setValueAtTime(1480, now);
+      ring.frequency.exponentialRampToValueAtTime(620, now + 0.48);
+      rg.gain.setValueAtTime(0.18, now);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      ring.connect(rg); rg.connect(masterGain);
+      ring.start(now); ring.stop(now + 0.52);
+    }
+
+    function playHextechShot() {
+      if (!audioCtx || isMuted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(1760, now + 0.35);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 1.05);
+
+      const flt = audioCtx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(1400, now);
+      flt.Q.value = 3.0;
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.32);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+
+      osc.connect(flt); flt.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + 1.2);
+      playBraaam(68, 1.4, 0.25);
+    }
+
+    function playFinaleChord() {
+      if (!audioCtx || isMuted) return;
+      const now = audioCtx.currentTime;
+      const freqs = [110, 164.81, 220, 329.63, 440];
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = idx < 2 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        const flt = audioCtx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(2200, now);
+        flt.frequency.exponentialRampToValueAtTime(360, now + 4.2);
+
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.085, now + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + 4.5);
+
+        osc.connect(flt); flt.connect(g); g.connect(masterGain);
+        osc.start(now); osc.stop(now + 4.6);
+      });
+      playBraaam(48, 3.0, 0.42);
+    }
+
+    const AUDIO_CUES = [
+      { id: 'intro',   t: 0.15, fn: () => playBraaam(52, 2.6, 0.34) },
+      { id: 'claudio', t: 4.82, fn: () => { playSwordSlash(); playBraaam(62, 1.6, 0.26); } },
+      { id: 'jessica', t: 10.62, fn: () => playHextechShot() },
+      { id: 'titan',   t: 16.42, fn: () => playBraaam(42, 2.8, 0.45) },
+      { id: 'coop',    t: 22.02, fn: () => { playSwordSlash(); playBraaam(58, 2.0, 0.32); } },
+      { id: 'finale',  t: 26.82, fn: () => playFinaleChord() }
+    ];
+
+    function checkAudioCues(t) {
+      if (!isPlaying) return;
+      for (const cue of AUDIO_CUES) {
+        if (!triggeredCues.has(cue.id) && t >= cue.t && t < cue.t + 0.35) {
+          triggeredCues.add(cue.id);
+          cue.fn();
+        }
+      }
+      // Smooth BGM cinema volume envelope
+      if (bgmGain && audioCtx) {
+        let env = 0.65;
+        if (t < 1.2) env = 0.2 + 0.45 * (t / 1.2);
+        else if (t > 29.8) env = 0.65 * Math.max(0, 1 - (t - 29.8) / 2.2);
+        bgmGain.gain.setTargetAtTime(env, audioCtx.currentTime, 0.08);
+      }
+    }
+
+    // =========================================================================
+    // RESOLUTION MANAGEMENT
+    // =========================================================================
+    function applyPreset(key) {
+      const p = PRESETS[key] || PRESETS['1080p'];
+      currentPresetKey = key;
+      W = p.w;
+      H = p.h;
+      isVertical = p.vertical;
+      masterCanvas.width = W;
+      masterCanvas.height = H;
+      glCanvas.width = W;
+      glCanvas.height = H;
+      gl.viewport(0, 0, W, H);
+      resIndicator.textContent = p.label + ' · 3D WEBGL';
+      selectPreset.value = key;
+    }
+
+    // =========================================================================
+    // 3D CAMERA CHOREOGRAPHY PER ACT
+    // =========================================================================
+    function getActAt(t) {
+      for (let i = ACTS.length - 1; i >= 0; i--) {
+        if (t >= ACTS[i].start) return ACTS[i];
+      }
+      return ACTS[0];
+    }
+
+    function render3DScene(t) {
+      const act = getActAt(t);
+      const localT = clamp01((t - act.start) / (act.end - act.start));
+
+      // Compute transition crossfade & glitch spikes right at act cuts
+      let sceneA = act.scene;
+      let sceneB = act.scene;
+      let blend = 0.0;
+      let glitch = 0.0;
+      let flash = 0.0;
+      let lightning = 0.0;
+      let vortex = 0.0;
+      let gridAlpha = 0.0;
+      let darken = 0.0;
+      let focusCenter = [0.5, 0.5];
+
+      // Cut transitions (first 0.45s of each act)
+      const sinceStart = t - act.start;
+      if (act.id > 0 && sinceStart < 0.48) {
+        const p = sinceStart / 0.48;
+        sceneA = ACTS[act.id - 1].scene;
+        sceneB = act.scene;
+        blend = easeOutCubic(p);
+        glitch = Math.pow(1 - p, 2) * 0.95;
+        flash = Math.pow(1 - p, 2.5) * 0.65;
+      }
+
+      // Per-act 3D camera flight choreography
+      let eye = [0, 0, 2.6];
+      let target = [0, 0, -3.1];
+      let depthAmp = 0.65;
+      let curveAmp = 0.55;
+      let parallax = [0, 0];
+
+      if (act.id === 0) {
+        // ACT I: Metropolis establishing push-in + subtle crane sweep
+        const e = easeInOutQuad(localT);
+        eye = [Math.sin(t * 0.5) * 0.35, -0.15 + e * 0.25, 3.05 - e * 0.95];
+        target = [0.15 - e * 0.25, 0.05, -3.1];
+        focusCenter = [0.58, 0.52];
+        parallax = [Math.sin(t * 0.6) * 0.7, e * 0.4];
+        lightning = Math.max(0, Math.sin(t * 9.5) * Math.sin(t * 23.0)) > 0.72 ? 0.9 : 0.0;
+        gridAlpha = Math.max(0, 1 - localT * 1.4) * 0.42;
+      } else if (act.id === 1) {
+        // ACT II: CLAUDIO — dynamic slow-mo 3D orbit around the blade-master
+        const e = easeOutCubic(localT);
+        const orbit = (localT - 0.5) * 1.1;
+        eye = [Math.sin(orbit) * 0.95, 0.12 - e * 0.22, 2.55 - e * 0.55];
+        target = [0.02, 0.06, -3.1];
+        focusCenter = [0.50, 0.44];
+        depthAmp = 0.92;
+        parallax = [Math.sin(orbit) * 1.15, (0.5 - localT) * 0.5];
+        vortex = 1.0;
+      } else if (act.id === 2) {
+        // ACT III: JESSICA — rooftop dolly pan from sniper rifle to orbital beam
+        const e = easeInOutQuad(localT);
+        eye = [-0.65 + e * 1.15, 0.22 - e * 0.18, 2.62 - Math.sin(localT * Math.PI) * 0.45];
+        target = [0.12 * (e - 0.5), 0.04, -3.1];
+        focusCenter = [0.38, 0.42];
+        depthAmp = 0.88;
+        parallax = [(-0.7 + e * 1.4), 0.25];
+        vortex = 0.45;
+      } else if (act.id === 3) {
+        // ACT IV: MECHAGODZILLA — low-angle intimidating rise + earth-shattering camera shake
+        const shake = Math.exp(-sinceStart * 1.6) * 0.18 + 0.032 * Math.sin(t * 36.0);
+        eye = [
+          Math.sin(t * 2.2) * 0.28 + Math.sin(t * 53.0) * shake,
+          -0.42 + localT * 0.58 + Math.cos(t * 47.0) * shake,
+          2.75 - localT * 0.72
+        ];
+        target = [0.05, 0.12, -3.1];
+        focusCenter = [0.54, 0.45];
+        depthAmp = 1.05;
+        parallax = [Math.sin(t * 1.4) * 0.85, -0.5 + localT];
+        lightning = Math.sin(t * 13.0) > 0.82 ? 1.0 : 0.0;
+      } else if (act.id === 4) {
+        // ACT V: CO-OP SHOWDOWN — epic heroic zoom-out reveal showing both heroes + Ghidorah + Slug Tank
+        const e = easeOutCubic(localT);
+        eye = [Math.cos(localT * Math.PI) * 0.42, 0.05 + e * 0.12, 1.98 + e * 0.68];
+        target = [0, 0.02, -3.1];
+        focusCenter = [0.50, 0.50];
+        depthAmp = 0.85;
+        parallax = [Math.cos(localT * Math.PI) * 0.9, 0.2];
+        lightning = Math.sin(t * 11.0) > 0.86 ? 0.8 : 0.0;
+        vortex = 0.55;
+      } else {
+        // ACT VI: GRAND FINALE — rocket forward into 3D Synthwave Neon Tunnel + 3D Title Stage
+        const e = easeOutCubic(localT);
+        eye = [Math.sin(t * 0.9) * 0.25, -0.05 + Math.sin(t * 0.6) * 0.08, 2.85 - e * 0.9];
+        target = [0, 0, -5.0];
+        darken = 0.66;
+        gridAlpha = 0.92;
+        vortex = 0.85;
+      }
+
+      // Vertical Reels FOV adjustment so 16:9 scenes fill 9:16 cleanly with hero centered
+      const aspect = W / H;
+      const fov = isVertical ? (34 * Math.PI / 180) : (48 * Math.PI / 180);
+      const proj = mat4Perspective(fov, aspect, 0.1, 60.0);
+      const view = mat4LookAt(eye, target, [0, 1, 0]);
+      const mvp = mat4Multiply(proj, view);
+
+      gl.clearColor(0.015, 0.02, 0.055, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+
+      // --- PASS 1: 3D Displaced Scene Mesh ---
+      gl.useProgram(progScene);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progScene, 'uMVP'), false, mvp);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uTime'), t);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uDepthAmp'), depthAmp);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uCurveAmp'), curveAmp);
+      gl.uniform2f(gl.getUniformLocation(progScene, 'uFocusCenter'), focusCenter[0], focusCenter[1]);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uBlend'), blend);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uGlitch'), glitch);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uFlash'), flash);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uLightning'), lightning);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uDesat'), act.id === 5 ? 0.25 : 0.0);
+      gl.uniform1f(gl.getUniformLocation(progScene, 'uDarken'), darken);
+      gl.uniform3f(gl.getUniformLocation(progScene, 'uAccent'), act.accent[0], act.accent[1], act.accent[2]);
+      gl.uniform2f(gl.getUniformLocation(progScene, 'uParallax'), parallax[0], parallax[1]);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTextures[sceneA]);
+      gl.uniform1i(gl.getUniformLocation(progScene, 'uTexA'), 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTextures[sceneB]);
+      gl.uniform1i(gl.getUniformLocation(progScene, 'uTexB'), 1);
+
+      const locPos = gl.getAttribLocation(progScene, 'aPos');
+      gl.bindBuffer(gl.ARRAY_BUFFER, cinemaMesh.posBuf);
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
+
+      const locUv = gl.getAttribLocation(progScene, 'aUv');
+      gl.bindBuffer(gl.ARRAY_BUFFER, cinemaMesh.uvBuf);
+      gl.enableVertexAttribArray(locUv);
+      gl.vertexAttribPointer(locUv, 2, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, cinemaMesh.idxBuf);
+      gl.drawElements(gl.TRIANGLES, cinemaMesh.count, gl.UNSIGNED_SHORT, 0);
+
+      // --- PASS 2: 3D Synthwave Grid & Neon Tunnel Rings ---
+      if (gridAlpha > 0.01) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.disable(gl.DEPTH_TEST);
+
+        const tunnelZ = (t * 4.4) % 2.2;
+        const gridView = mat4LookAt([eye[0], eye[1] + 0.1, eye[2] - tunnelZ], [0, -0.1, -18.0 - tunnelZ], [0, 1, 0]);
+        const gridMVP = mat4Multiply(proj, gridView);
+
+        gl.useProgram(progLine);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progLine, 'uMVP'), false, gridMVP);
+        gl.uniform1f(gl.getUniformLocation(progLine, 'uAlpha'), gridAlpha);
+
+        const lPos = gl.getAttribLocation(progLine, 'aPos');
+        gl.bindBuffer(gl.ARRAY_BUFFER, neon3D.posBuf);
+        gl.enableVertexAttribArray(lPos);
+        gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 0, 0);
+
+        const lCol = gl.getAttribLocation(progLine, 'aCol');
+        gl.bindBuffer(gl.ARRAY_BUFFER, neon3D.colBuf);
+        gl.enableVertexAttribArray(lCol);
+        gl.vertexAttribPointer(lCol, 3, gl.FLOAT, false, 0, 0);
+
+        gl.drawArrays(gl.LINES, 0, neon3D.count);
+      }
+
+      // --- PASS 3: 3D Volumetric Rain & Glowing Embers/Vortex Particles ---
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.disable(gl.DEPTH_TEST);
+
+      gl.useProgram(progPart);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progPart, 'uMVP'), false, mvp);
+      gl.uniform1f(gl.getUniformLocation(progPart, 'uTime'), t);
+      gl.uniform1f(gl.getUniformLocation(progPart, 'uPointScale'), H / 1080.0);
+      gl.uniform1f(gl.getUniformLocation(progPart, 'uVortex'), vortex);
+      gl.uniform3f(gl.getUniformLocation(progPart, 'uAccent'), act.accent[0], act.accent[1], act.accent[2]);
+
+      const pSeed = gl.getAttribLocation(progPart, 'aSeed');
+      gl.bindBuffer(gl.ARRAY_BUFFER, particles.seedBuf);
+      gl.enableVertexAttribArray(pSeed);
+      gl.vertexAttribPointer(pSeed, 3, gl.FLOAT, false, 0, 0);
+
+      const pKind = gl.getAttribLocation(progPart, 'aKind');
+      gl.bindBuffer(gl.ARRAY_BUFFER, particles.kindBuf);
+      gl.enableVertexAttribArray(pKind);
+      gl.vertexAttribPointer(pKind, 1, gl.FLOAT, false, 0, 0);
+
+      gl.drawArrays(gl.POINTS, 0, particles.count);
+    }
+
+    // =========================================================================
+    // 4K CINEMA TYPOGRAPHY, 3D EXTRUDED CHROME LOGO & VOLUMETRIC OVERLAYS
+    // =========================================================================
+    function drawExtruded3DText(text, cx, cy, fontSize, depthLayers, topGrad, glowColor, sweepPos) {
+      ctx.save();
+      ctx.font = `900 ${fontSize}px 'Orbitron', 'Impact', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // 3D stepped extrusion layers receding along Z
+      for (let i = depthLayers; i >= 1; i--) {
+        const ratio = i / depthLayers;
+        const ox = (i * fontSize * 0.0042);
+        const oy = (i * fontSize * 0.0085);
+        const r = Math.round(12 + (1 - ratio) * 40);
+        const g = Math.round(18 + (1 - ratio) * 85);
+        const b = Math.round(48 + (1 - ratio) * 140);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillText(text, cx + ox, cy + oy);
+      }
+
+      // Outer Neon Glow
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = fontSize * 0.42;
+      ctx.fillStyle = topGrad;
+      ctx.fillText(text, cx, cy);
+
+      // Metallic Rim Stroke
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(2, fontSize * 0.024);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.strokeText(text, cx, cy);
+
+      // Sweeping Chrome Specular Light Band
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const sw = fontSize * 2.2;
+      const sx = cx - fontSize * 4.5 + sweepPos * fontSize * 9.0;
+      const sweepGrad = ctx.createLinearGradient(sx - sw, cy - fontSize, sx + sw, cy + fontSize);
+      sweepGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+      sweepGrad.addColorStop(0.45, 'rgba(255,255,255,0)');
+      sweepGrad.addColorStop(0.50, 'rgba(255,255,255,0.65)');
+      sweepGrad.addColorStop(0.55, 'rgba(255,255,255,0)');
+      sweepGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sweepGrad;
+      ctx.fillText(text, cx, cy);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawCinemaOverlays(t) {
+      const S = Math.min(W, H) / 1080; // Unified scale factor (1.0 in 1080p, 2.0 in 4K!)
+      const act = getActAt(t);
+      const localT = clamp01((t - act.start) / (act.end - act.start));
+
+      // Subtle CRT/Cyber Hologram scanlines (very fine so 4K detail shines)
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 10, 22, 0.09)';
+      const step = Math.max(4, Math.round(5 * S));
+      for (let y = 0; y < H; y += step) {
+        ctx.fillRect(0, y, W, Math.max(1, Math.round(1.5 * S)));
+      }
+      ctx.restore();
+
+      // ACT-SPECIFIC VOLUMETRIC FX & KINETIC TITLES
+      if (act.id === 0) {
+        // ACT I: A CIDADE CAIU NO CAOS
+        const fadeIn = smoothstep(0.08, 0.25, localT) * (1 - smoothstep(0.84, 0.98, localT));
+        ctx.save();
+        ctx.globalAlpha = fadeIn;
+
+        // Top HUD Coordinates
+        ctx.font = `700 ${20 * S}px 'Orbitron', sans-serif`;
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.85)';
+        ctx.textAlign = 'center';
+        ctx.fillText('// SETOR 09 · NEON METROPOLIS · 4K CGI', W * 0.5, H * 0.19);
+
+        // Main Opening Tagline
+        const phrase1 = localT < 0.52;
+        const pAlpha = phrase1
+          ? smoothstep(0.10, 0.24, localT) * (1 - smoothstep(0.42, 0.52, localT))
+          : smoothstep(0.52, 0.64, localT) * (1 - smoothstep(0.86, 0.98, localT));
+        ctx.globalAlpha = pAlpha;
+        const txt = phrase1 ? 'A CIDADE CAIU NO CAOS' : 'DOIS HERÓIS SE ERGUEM';
+        const grad = ctx.createLinearGradient(0, H * 0.44, 0, H * 0.56);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.55, '#92f6ff');
+        grad.addColorStop(1, '#ff3ca6');
+        drawExtruded3DText(txt, W * 0.5, H * 0.50, (isVertical ? 54 : 68) * S, 12, grad, '#00f0ff', localT);
+        ctx.restore();
+      }
+
+      if (act.id === 1) {
+        // ACT II: CLAUDIO — BLADE MASTER + Cyan Odachi Wind Slash Arc
+        ctx.save();
+        // Sweeping luminous cyan katana slash arc across frame at act entry
+        if (localT < 0.32) {
+          const sp = localT / 0.32;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `rgba(0, 245, 255, ${(1 - sp) * 0.9})`;
+          ctx.lineWidth = (28 * (1 - sp) + 4) * S;
+          ctx.shadowColor = '#00f0ff';
+          ctx.shadowBlur = 45 * S;
+          ctx.beginPath();
+          ctx.arc(W * 0.52, H * 0.58, W * (0.28 + sp * 0.14), -2.4 + sp * 1.4, -0.5 + sp * 1.8);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        const alpha = smoothstep(0.08, 0.22, localT) * (1 - smoothstep(0.86, 0.98, localT));
+        const slide = (1 - easeOutCubic(Math.min(1, localT * 3.5))) * 80 * S;
+        drawHeroCallout({
+          side: 'left',
+          alpha,
+          slide,
+          S,
+          tag: 'PLAYER 1 // ESPADACHIM LV. 13',
+          name: 'CLAUDIO',
+          role: 'BLADE MASTER · ODACHI DO VENTO',
+          specs: 'CORTA PROJÉTEIS  •  FURACÃO CIANO  •  3 PETS',
+          primary: '#00f0ff',
+          secondary: '#52ffe8'
+        });
+      }
+
+      if (act.id === 2) {
+        // ACT III: JESSICA — HEXTECH SNIPER + Tactical Lock-On Reticle
+        ctx.save();
+        const lockP = easeOutCubic(Math.min(1, localT * 2.4));
+        const rAlpha = smoothstep(0.02, 0.14, localT) * (1 - smoothstep(0.45, 0.65, localT));
+        if (rAlpha > 0.01) {
+          const rx = W * 0.72, ry = H * 0.42;
+          const rad = (170 - lockP * 75) * S;
+          ctx.globalAlpha = rAlpha * 0.85;
+          ctx.strokeStyle = '#00f0ff';
+          ctx.lineWidth = 3 * S;
+          ctx.shadowColor = '#00f0ff';
+          ctx.shadowBlur = 22 * S;
+          ctx.beginPath();
+          ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(rx, ry, rad * 0.62, t * 2.5, t * 2.5 + Math.PI * 1.35);
+          ctx.stroke();
+          // Crosshair ticks
+          ctx.beginPath();
+          ctx.moveTo(rx - rad * 1.35, ry); ctx.lineTo(rx - rad * 0.4, ry);
+          ctx.moveTo(rx + rad * 0.4, ry);  ctx.lineTo(rx + rad * 1.35, ry);
+          ctx.moveTo(rx, ry - rad * 1.35); ctx.lineTo(rx, ry - rad * 0.4);
+          ctx.moveTo(rx, ry + rad * 0.4);  ctx.lineTo(rx, ry + rad * 1.35);
+          ctx.stroke();
+          ctx.font = `700 ${16 * S}px 'Orbitron', sans-serif`;
+          ctx.fillStyle = '#aef9ff';
+          ctx.fillText('HEXTECH LOCK // ORBITAL READY', rx + rad * 0.7, ry - rad * 0.85);
+        }
+        ctx.restore();
+
+        const alpha = smoothstep(0.08, 0.22, localT) * (1 - smoothstep(0.86, 0.98, localT));
+        const slide = (1 - easeOutCubic(Math.min(1, localT * 3.5))) * 80 * S;
+        drawHeroCallout({
+          side: 'right',
+          alpha,
+          slide,
+          S,
+          tag: 'PLAYER 2 // ATIRADORA LV. 13',
+          name: 'JESSICA',
+          role: 'HEXTECH SNIPER · TEMPESTADE ORBITAL',
+          specs: 'HEADSHOT CRÍTICO  •  ÁS NA MANGA  •  3 ESTUDANTES',
+          primary: '#00d9ff',
+          secondary: '#d977ff'
+        });
+      }
+
+      if (act.id === 3) {
+        // ACT IV: APEX TITAN MECHAGODZILLA — Red Alert Warning HUD
+        const alpha = smoothstep(0.06, 0.20, localT) * (1 - smoothstep(0.86, 0.98, localT));
+        const blink = 0.65 + 0.35 * Math.sin(t * 16.0);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Top Red Alert Strip
+        const barY = H * 0.14;
+        ctx.fillStyle = `rgba(180, 10, 32, ${0.42 * blink})`;
+        ctx.fillRect(0, barY - 26 * S, W, 52 * S);
+        ctx.fillStyle = '#ff2a4b';
+        ctx.fillRect(0, barY - 26 * S, W, 3 * S);
+        ctx.fillRect(0, barY + 23 * S, W, 3 * S);
+
+        ctx.font = `900 ${24 * S}px 'Orbitron', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffe5e9';
+        ctx.shadowColor = '#ff2a4b';
+        ctx.shadowBlur = 18 * S;
+        ctx.fillText('⚠ ALERTA NÍVEL APEX · TITAN DETECTADO ⚠', W * 0.5, barY);
+
+        // Lower Boss Title
+        const grad = ctx.createLinearGradient(0, H * 0.72, 0, H * 0.84);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.45, '#ff8f9f');
+        grad.addColorStop(1, '#ff1738');
+        drawExtruded3DText('MECHAGODZILLA', W * 0.5, H * 0.78, (isVertical ? 54 : 74) * S, 14, grad, '#ff1a3c', localT);
+
+        ctx.font = `700 ${20 * S}px 'Orbitron', sans-serif`;
+        ctx.fillStyle = '#ffd0d8';
+        ctx.shadowBlur = 12 * S;
+        ctx.fillText('MECHAGODZILLA  •  KING GHIDORAH  •  KONG  •  DOOM  •  VENOM', W * 0.5, H * 0.855);
+        ctx.restore();
+      }
+
+      if (act.id === 4) {
+        // ACT V: CO-OP SHOWDOWN
+        const alpha = smoothstep(0.08, 0.22, localT) * (1 - smoothstep(0.84, 0.98, localT));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const grad = ctx.createLinearGradient(0, H * 0.70, 0, H * 0.84);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.5, '#ffe082');
+        grad.addColorStop(1, '#ff4d94');
+        drawExtruded3DText('1P SOLO  OU  2P CO-OP', W * 0.5, H * 0.77, (isVertical ? 48 : 66) * S, 12, grad, '#ffae00', localT);
+
+        ctx.font = `700 ${21 * S}px 'Orbitron', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#d6f8ff';
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 14 * S;
+        ctx.fillText('TANQUE SLUG SV-001  •  MAPAS MUNDIAIS  •  AÇÃO ARCADE SEM LIMITES', W * 0.5, H * 0.845);
+        ctx.restore();
+      }
+
+      if (act.id === 5) {
+        // ACT VI: GRAND FINALE — MONUMENTAL 3D EXTRUDED CHROME NEON PACKSHOT
+        const slam = easeOutCubic(Math.min(1, localT * 3.0));
+        const scale = 1.48 - slam * 0.48;
+        const alpha = smoothstep(0.0, 0.14, localT);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Radial neon halo behind 3D logo
+        const halo = ctx.createRadialGradient(W * 0.5, H * 0.44, 10, W * 0.5, H * 0.44, W * 0.42);
+        halo.addColorStop(0, 'rgba(0, 240, 255, 0.34)');
+        halo.addColorStop(0.45, 'rgba(255, 30, 142, 0.22)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle floating 3D holographic Hero Cards flanking the logo in 16:9
+        if (!isVertical && heroCards.claudio && heroCards.jessica) {
+          const cardAlpha = smoothstep(0.20, 0.45, localT) * 0.85;
+          const cw = 215 * S, ch = 285 * S;
+          const floatY = Math.sin(t * 2.4) * 10 * S;
+          drawHoloCard(heroCards.claudio, W * 0.13, H * 0.47 + floatY, cw, ch, -0.07, '#00f0ff', 'CLAUDIO', cardAlpha, S);
+          drawHoloCard(heroCards.jessica, W * 0.87, H * 0.47 - floatY, cw, ch,  0.07, '#ff2ca0', 'JESSICA', cardAlpha, S);
+        }
+
+        // Main 3D Monumental Title with slam scale
+        ctx.translate(W * 0.5, H * 0.44);
+        ctx.scale(scale, scale);
+
+        const titleSize = (isVertical ? 82 : 122) * S;
+        const gradTop = ctx.createLinearGradient(0, -titleSize * 1.15, 0, -titleSize * 0.05);
+        gradTop.addColorStop(0.0, '#ffffff');
+        gradTop.addColorStop(0.35, '#ff77c8');
+        gradTop.addColorStop(0.70, '#ff1e8e');
+        gradTop.addColorStop(1.0, '#7c0a58');
+
+        const gradBot = ctx.createLinearGradient(0, titleSize * 0.05, 0, titleSize * 1.08);
+        gradBot.addColorStop(0.0, '#ffffff');
+        gradBot.addColorStop(0.38, '#8bf8ff');
+        gradBot.addColorStop(0.75, '#00c8ff');
+        gradBot.addColorStop(1.0, '#004b99');
+
+        const sweep = (localT * 1.5) % 1.0;
+        drawExtruded3DText('CYBER',    0, -titleSize * 0.52, titleSize, 26, gradTop, '#ff1e8e', sweep);
+        drawExtruded3DText('CLASSICA', 0,  titleSize * 0.50, titleSize, 26, gradBot, '#00f0ff', (sweep + 0.22) % 1.0);
+        ctx.restore();
+
+        // Subtitle & Call to Action
+        const ctaAlpha = smoothstep(0.24, 0.46, localT);
+        ctx.save();
+        ctx.globalAlpha = ctaAlpha;
+        ctx.textAlign = 'center';
+
+        ctx.font = `800 ${(isVertical ? 26 : 34) * S}px 'Orbitron', sans-serif`;
+        ctx.fillStyle = '#fff0b3';
+        ctx.shadowColor = '#ffd166';
+        ctx.shadowBlur = 20 * S;
+        ctx.fillText('NEON FRONT  //  ARCADE • NOSTALGIA • LENDA', W * 0.5, H * 0.675);
+
+        // Glowing CTA Pill
+        const pillW = (isVertical ? 540 : 620) * S;
+        const pillH = 66 * S;
+        const px = W * 0.5 - pillW * 0.5;
+        const py = H * 0.745;
+        const pGrad = ctx.createLinearGradient(px, py, px + pillW, py);
+        pGrad.addColorStop(0, 'rgba(0, 240, 255, 0.25)');
+        pGrad.addColorStop(0.5, 'rgba(255, 30, 142, 0.35)');
+        pGrad.addColorStop(1, 'rgba(0, 240, 255, 0.25)');
+        ctx.fillStyle = pGrad;
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 3 * S;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, pillH, 14 * S);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = `900 ${(isVertical ? 24 : 28) * S}px 'Orbitron', sans-serif`;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 16 * S;
+        ctx.textBaseline = 'middle';
+        ctx.fillText('▶  JOGUE AGORA  •  1P & 2P CO-OP', W * 0.5, py + pillH * 0.5);
+        ctx.restore();
+      }
+
+      // 2.39:1 Cinema Letterbox Bars (16:9 widescreen mode)
+      if (!isVertical) {
+        const barH = Math.round(H * 0.088);
+        ctx.fillStyle = '#020308';
+        ctx.fillRect(0, 0, W, barH);
+        ctx.fillRect(0, H - barH, W, barH);
+        // Ultra-thin glowing neon horizon seam
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
+        ctx.fillRect(0, barH, W, Math.max(1, Math.round(2 * S)));
+        ctx.fillRect(0, H - barH - Math.max(1, Math.round(2 * S)), W, Math.max(1, Math.round(2 * S)));
+      }
+    }
+
+    function drawHoloCard(img, cx, cy, cw, ch, rot, glow, label, alpha, S) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 28 * S;
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 4 * S;
+      ctx.beginPath();
+      ctx.roundRect(-cw * 0.5, -ch * 0.5, cw, ch, 14 * S);
+      ctx.clip();
+      ctx.drawImage(img, -cw * 0.5, -ch * 0.5, cw, ch);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 3.5 * S;
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 20 * S;
+      ctx.beginPath();
+      ctx.roundRect(-cw * 0.5, -ch * 0.5, cw, ch, 14 * S);
+      ctx.stroke();
+      ctx.font = `800 ${18 * S}px 'Orbitron', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(label, 0, ch * 0.5 + 26 * S);
+      ctx.restore();
+    }
+
+    function drawHeroCallout({ side, alpha, slide, S, tag, name, role, specs, primary, secondary }) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const isLeft = side === 'left';
+      const padX = (isVertical ? 48 : 88) * S;
+      const x = isVertical ? W * 0.5 : (isLeft ? padX - slide : W - padX + slide);
+      const baseY = isVertical ? H * 0.78 : H * 0.72;
+      ctx.textAlign = isVertical ? 'center' : (isLeft ? 'left' : 'right');
+
+      // Dark translucent glass plate behind hero specs
+      const plateW = (isVertical ? W - 80 * S : 780 * S);
+      const plateH = 196 * S;
+      const plateX = isVertical ? 40 * S : (isLeft ? x - 26 * S : x - plateW + 26 * S);
+      const plateY = baseY - 42 * S;
+      const bgGrad = ctx.createLinearGradient(plateX, plateY, plateX + plateW, plateY);
+      bgGrad.addColorStop(0, isLeft ? 'rgba(4, 12, 28, 0.82)' : 'rgba(4, 12, 28, 0.15)');
+      bgGrad.addColorStop(1, isLeft ? 'rgba(4, 12, 28, 0.15)' : 'rgba(4, 12, 28, 0.82)');
+      ctx.fillStyle = bgGrad;
+      ctx.beginPath();
+      ctx.roundRect(plateX, plateY, plateW, plateH, 12 * S);
+      ctx.fill();
+
+      // Accent bar
+      ctx.fillStyle = primary;
+      ctx.shadowColor = primary;
+      ctx.shadowBlur = 18 * S;
+      if (!isVertical) {
+        ctx.fillRect(isLeft ? plateX : plateX + plateW - 6 * S, plateY + 12 * S, 6 * S, plateH - 24 * S);
+      }
+
+      // Tag
+      ctx.font = `700 ${19 * S}px 'Orbitron', sans-serif`;
+      ctx.fillStyle = primary;
+      ctx.fillText(tag, x, baseY);
+
+      // Name (Bold metallic gradient)
+      ctx.font = `900 ${(isVertical ? 66 : 82) * S}px 'Orbitron', 'Impact', sans-serif`;
+      const ng = ctx.createLinearGradient(0, baseY + 10 * S, 0, baseY + 95 * S);
+      ng.addColorStop(0, '#ffffff');
+      ng.addColorStop(0.55, primary);
+      ng.addColorStop(1, secondary);
+      ctx.fillStyle = ng;
+      ctx.shadowColor = primary;
+      ctx.shadowBlur = 26 * S;
+      ctx.fillText(name, x, baseY + 72 * S);
+
+      // Role & Specs
+      ctx.shadowBlur = 8 * S;
+      ctx.font = `700 ${22 * S}px 'Orbitron', sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(role, x, baseY + 112 * S);
+
+      ctx.font = `600 ${17 * S}px 'Rajdhani', sans-serif`;
+      ctx.fillStyle = 'rgba(218, 240, 255, 0.9)';
+      ctx.fillText(specs, x, baseY + 140 * S);
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // MAIN RENDER LOOP
+    // =========================================================================
+    function renderFrame(t) {
+      if (!assetsReady) return;
+      render3DScene(t);
+      ctx.drawImage(glCanvas, 0, 0, W, H);
+      drawCinemaOverlays(t);
+    }
+
+    function updateUI(t) {
+      timelineSlider.value = t.toFixed(2);
+      timeDisplay.textContent = `${t.toFixed(1).padStart(4, '0')}s / ${TOTAL_DURATION.toFixed(1)}s`;
+      const act = getActAt(t);
+      actButtons.forEach((b, idx) => b.classList.toggle('active', idx === act.id));
+    }
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastFrameTS) / 1000);
+      lastFrameTS = now;
+
+      if (assetsReady) {
+        if (isPlaying) {
+          currentTime += dt;
+          if (currentTime >= TOTAL_DURATION) {
+            currentTime = TOTAL_DURATION;
+            isPlaying = false;
+            bgmAudio.pause();
+            btnPlay.textContent = '▶ PLAY';
+            document.body.classList.remove('cinema-hide');
+            if (isRecording) finishRecording();
+          } else {
+            checkAudioCues(currentTime);
+            if (isRecording) {
+              const pct = Math.min(100, Math.round((currentTime / TOTAL_DURATION) * 100));
+              recStatusText.textContent = `GRAVANDO 4K · ${pct}% (${currentTime.toFixed(1)}s)`;
+            }
+          }
+          renderFrame(currentTime);
+          updateUI(currentTime);
+        } else if (!introOverlay.classList.contains('hidden')) {
+          // Live 3D animated background behind splash screen!
+          const previewT = (now * 0.001) % 4.7;
+          renderFrame(previewT);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // PLAYBACK & 4K VIDEO EXPORT (MEDIA RECORDER + MIXED AUDIO)
+    // =========================================================================
+    function startPlayback(fromTime = null) {
+      ensureAudioContext();
+      introOverlay.classList.add('hidden');
+      if (fromTime !== null) {
+        currentTime = fromTime;
+        triggeredCues.clear();
+        for (const cue of AUDIO_CUES) {
+          if (cue.t < currentTime - 0.1) triggeredCues.add(cue.id);
+        }
+      } else if (currentTime >= TOTAL_DURATION - 0.05) {
+        currentTime = 0;
+        triggeredCues.clear();
+      }
+
+      isPlaying = true;
+      btnPlay.textContent = '⏸ PAUSAR';
+      lastFrameTS = performance.now();
+
+      try {
+        if (isFinite(bgmAudio.duration) && bgmAudio.duration > 1) {
+          bgmAudio.currentTime = currentTime % bgmAudio.duration;
+        } else {
+          bgmAudio.currentTime = 0;
+        }
+        bgmAudio.muted = false;
+        bgmAudio.play().catch(() => {});
+      } catch (e) {}
+
+      resetUIIdleTimer();
+    }
+
+    function pausePlayback() {
+      isPlaying = false;
+      bgmAudio.pause();
+      btnPlay.textContent = '▶ PLAY';
+      document.body.classList.remove('cinema-hide');
+    }
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let preExportPreset = '1080p';
+
+    function start4KExport() {
+      if (isRecording) {
+        finishRecording();
+        return;
+      }
+      if (typeof MediaRecorder === 'undefined' || !masterCanvas.captureStream) {
+        showToast('Seu navegador não suporta exportação direta de vídeo. Use Chrome ou Edge atualizado.', 6000);
+        return;
+      }
+
+      ensureAudioContext();
+      preExportPreset = currentPresetKey;
+      const targetPreset = currentPresetKey === 'reels4k' ? 'reels4k' : '4k';
+      applyPreset(targetPreset);
+
+      // Select best codec supported by browser
+      const candidates = [
+        { mime: 'video/mp4;codecs=avc1.640034,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4', ext: 'mp4' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mime: 'video/webm', ext: 'webm' }
+      ];
+      let chosen = candidates.find(c => MediaRecorder.isTypeSupported(c.mime)) || { mime: '', ext: 'webm' };
+
+      const videoStream = masterCanvas.captureStream(30);
+      const tracks = [...videoStream.getVideoTracks()];
+      if (audioDest && audioDest.stream) {
+        tracks.push(...audioDest.stream.getAudioTracks());
+      }
+      const combined = new MediaStream(tracks);
+
+      recordedChunks = [];
+      try {
+        const opts = chosen.mime
+          ? { mimeType: chosen.mime, videoBitsPerSecond: 26000000, audioBitsPerSecond: 192000 }
+          : { videoBitsPerSecond: 26000000 };
+        mediaRecorder = new MediaRecorder(combined, opts);
+      } catch (err) {
+        showToast('Erro ao iniciar gravador 4K: ' + err.message, 5500);
+        applyPreset(preExportPreset);
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: chosen.mime || 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const tag = targetPreset === 'reels4k' ? 'Vertical_4K' : '4K_UHD';
+        a.download = `Cyber_Classica_Comercial_3D_${tag}.${chosen.ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        showToast(`✅ Vídeo 4K salvo (${(blob.size / (1024 * 1024)).toFixed(1)} MB) — Cyber_Classica_Comercial_3D_${tag}.${chosen.ext}!`, 7000);
+        applyPreset(preExportPreset);
+      };
+
+      isRecording = true;
+      recPill.classList.add('active');
+      btnExport.classList.add('recording');
+      btnExport.textContent = '⏹ PARAR GRAVAÇÃO';
+      showToast(`🎬 Gravando Comercial 3D em ${PRESETS[targetPreset].label} (32s)... Mantenha esta aba visível!`, 5000);
+
+      mediaRecorder.start(250);
+      startPlayback(0);
+    }
+
+    function finishRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      recPill.classList.remove('active');
+      btnExport.classList.remove('recording');
+      btnExport.textContent = '🎬 EXPORTAR VÍDEO 4K';
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    function resetUIIdleTimer() {
+      document.body.classList.remove('cinema-hide');
+      clearTimeout(uiIdleTimer);
+      if (isPlaying) {
+        uiIdleTimer = setTimeout(() => {
+          if (isPlaying) document.body.classList.add('cinema-hide');
+        }, 3200);
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    btnStartTrailer.addEventListener('click', () => startPlayback(0));
+    btnQuickExport.addEventListener('click', () => start4KExport());
+
+    btnPlay.addEventListener('click', () => {
+      if (isPlaying) pausePlayback();
+      else startPlayback();
+    });
+
+    btnReplay.addEventListener('click', () => startPlayback(0));
+
+    btnMute.addEventListener('click', () => {
+      isMuted = !isMuted;
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.92, audioCtx.currentTime, 0.04);
+      }
+      bgmAudio.muted = isMuted;
+      btnMute.textContent = isMuted ? '🔇 SOM: OFF' : '🔊 SOM: ON';
+    });
+
+    btnExport.addEventListener('click', () => start4KExport());
+
+    btnFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    btnBackGame.addEventListener('click', () => {
+      window.open('index.html', '_blank');
+    });
+
+    selectPreset.addEventListener('change', (e) => {
+      applyPreset(e.target.value);
+      renderFrame(currentTime);
+      showToast(`Modo alterado para ${PRESETS[e.target.value].label}`, 2400);
+    });
+
+    timelineSlider.addEventListener('input', (e) => {
+      currentTime = parseFloat(e.target.value);
+      triggeredCues.clear();
+      for (const cue of AUDIO_CUES) {
+        if (cue.t < currentTime - 0.1) triggeredCues.add(cue.id);
+      }
+      if (isPlaying && isFinite(bgmAudio.duration) && bgmAudio.duration > 1) {
+        bgmAudio.currentTime = currentTime % bgmAudio.duration;
+      }
+      renderFrame(currentTime);
+      updateUI(currentTime);
+    });
+
+    actButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = parseFloat(btn.dataset.t);
+        if (isPlaying) startPlayback(t);
+        else {
+          introOverlay.classList.add('hidden');
+          currentTime = t + 0.65; // Show full act title cleanly when scrubbing while paused
+          renderFrame(currentTime);
+          updateUI(currentTime);
+        }
+      });
+    });
+
+    window.addEventListener('mousemove', resetUIIdleTimer);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (isPlaying) pausePlayback();
+        else startPlayback();
+      } else if (e.key === 'f' || e.key === 'F') {
+        btnFullscreen.click();
+      }
+    });
+
+    // Expose tiny debug hook for verification
+    window.__COMMERCIAL_3D__ = {
+      seek: (t) => {
+        introOverlay.classList.add('hidden');
+        currentTime = Math.max(0, Math.min(TOTAL_DURATION, t));
+        renderFrame(currentTime);
+        updateUI(currentTime);
+      },
+      setPreset: (k) => { applyPreset(k); renderFrame(currentTime); },
+      isReady: () => assetsReady,
+      getResolution: () => ({ width: W, height: H })
+    };
+
+    // =========================================================================
+    // BOOTSTRAP: LOAD ALL 5 3D CGI SCENES + HERO CARDS
+    // =========================================================================
+    async function init() {
+      applyPreset('1080p');
+      try {
+        let loaded = 0;
+        const total = SCENE_URLS.length + 2;
+        const bump = (label) => {
+          loaded++;
+          loadingStatus.textContent = `CARREGANDO CENAS 3D CGI (${loaded}/${total}) — ${label}`;
+        };
+
+        for (let i = 0; i < SCENE_URLS.length; i++) {
+          const img = await loadImage(SCENE_URLS[i]);
+          sceneTextures.push(createGLTexture(img));
+          bump(`CENA ${i + 1}`);
+        }
+
+        heroCards.claudio = await loadImage('assets/claudio_card_v2.png').catch(() => null);
+        bump('CARD CLAUDIO');
+        heroCards.jessica = await loadImage('assets/jessica_card_v2.png').catch(() => null);
+        bump('CARD JESSICA');
+
+        assetsReady = true;
+        loadingStatus.textContent = '✅ ENGINE 3D 4K PRONTA! (5 CENAS CGI + TRILHA OFICIAL)';
+        btnStartTrailer.disabled = false;
+        btnQuickExport.disabled = false;
+        renderFrame(0.6);
+        requestAnimationFrame(tick);
+      } catch (err) {
+        loadingStatus.textContent = 'ERRO AO CARREGAR CENAS: ' + err.message + ' (Abra pelo Assistir_Comercial_3D_4K.bat)';
+        console.error(err);
+      }
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

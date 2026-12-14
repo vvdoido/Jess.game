@@ -47,7 +47,7 @@ class SoundSystem {
     if (this.homeAudio || typeof Audio === 'undefined') return this.homeAudio;
     try {
       const el = new Audio('Sound%20game.m4a');
-      el.preload = 'auto';
+      el.preload = 'metadata';
       el.playsInline = true;
       el.volume = this.isMuted ? 0 : this.homeTargetVolume;
 
@@ -123,10 +123,19 @@ class SoundSystem {
 
   _setupMobileUnlock() {
     if (typeof window === 'undefined') return;
+    const unlockEvents = ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'keydown'];
+    const detachUnlock = () => {
+      unlockEvents.forEach(evt => {
+        window.removeEventListener(evt, onGesture, { capture: true });
+      });
+    };
     const onGesture = () => {
       this.unlock();
+      if (this._unlocked && this.ctx && this.ctx.state === 'running' && (!this.homeAudioWanted || (this.homeAudio && !this.homeAudio.paused) || this.isMuted)) {
+        detachUnlock();
+      }
     };
-    ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'keydown'].forEach(evt => {
+    unlockEvents.forEach(evt => {
       window.addEventListener(evt, onGesture, { passive: true, capture: true });
     });
     document.addEventListener('visibilitychange', () => {

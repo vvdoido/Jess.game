@@ -147,10 +147,15 @@ class Player {
     }
 
 
-    if (this.inSlug && this.slugRef) {
-      this.x = this.slugRef.x + 20;
-      this.y = this.slugRef.y - 10;
-      return;
+    if (this.inSlug) {
+      if (!this.slugRef || this.slugRef.destroyed) {
+        this.inSlug = false;
+        this.slugRef = null;
+      } else {
+        this.x = this.slugRef.x + 20;
+        this.y = this.slugRef.y - 10;
+        return;
+      }
     }
 
 
@@ -1314,8 +1319,9 @@ class Player {
 
 
     const slug = game.slugs.find(s => {
+      if (!s || s.destroyed || s.isOccupied) return false;
       const dist = Math.hypot((s.x + s.width / 2) - (this.x + this.width / 2), (s.y + s.height / 2) - (this.y + this.height / 2));
-      return dist < 65 && !s.isOccupied;
+      return dist < 65;
     });
 
     if (slug) {
@@ -4389,6 +4395,7 @@ class SlugVehicle {
   }
 
   update(dt, input, game) {
+    if (this.destroyed) return;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
 
     if (this.isOccupied) {
@@ -4477,7 +4484,7 @@ class SlugVehicle {
 
   takeDamage(amount, arg2, arg3) {
     const game = resolveGameInstance(arg2, arg3);
-    if (!game) return;
+    if (!game || this.destroyed) return;
     this.hp -= amount;
     game.triggerScreenShake(5, 0.15);
     game.spawnSpark(this.x + Math.random() * this.width, this.y + Math.random() * this.height);
@@ -4497,6 +4504,7 @@ class SlugVehicle {
           driver.vy = -8;
         }
       }
+      this.isOccupied = false;
       this.hp = 0;
       this.destroyed = true;
     }

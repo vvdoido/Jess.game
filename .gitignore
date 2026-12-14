@@ -1,0 +1,17 @@
+# Rendered large commercial videos & outputs (keep locally, do not commit)
+*.mp4
+*.mov
+*.mkv
+commercial_output/
+
+# Dependencies & tooling
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor & backup artifacts
+*.backup
+*.bak
+*.tmp
+.vscode/

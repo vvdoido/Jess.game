@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Teko:wght@600;700&display=swap');
-
 :root {
   --neon-green: #00ff66;
   --neon-yellow: #ffee00;
@@ -55,9 +53,10 @@ body {
 #game-canvas {
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
   display: block;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 
@@ -121,12 +120,11 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(10, 15, 25, 0.88);
+  background: rgba(10, 15, 25, 0.92);
   border: 2px solid #2e3d56;
   border-left: 5px solid var(--neon-blue);
   padding: 6px 12px;
   border-radius: 4px;
-  backdrop-filter: blur(4px);
 }
 
 .hud-char-avatar {
@@ -231,6 +229,13 @@ body {
   text-shadow: 0 0 10px rgba(255, 204, 0, 0.9);
 }
 
+.highscore-value {
+  color: #00d9ff;
+  font-size: 8px;
+  letter-spacing: 1px;
+  opacity: 0.9;
+}
+
 .hud-weapons {
   display: flex;
   align-items: center;
@@ -238,7 +243,7 @@ body {
 }
 
 .weapon-card {
-  background: rgba(10, 15, 25, 0.85);
+  background: rgba(10, 15, 25, 0.9);
   border: 2px solid #2e3d56;
   border-right: 5px solid var(--neon-orange);
   padding: 8px 12px;
@@ -246,7 +251,6 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  backdrop-filter: blur(4px);
 }
 
 .weapon-icon-box {
@@ -318,12 +322,11 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  background: rgba(15, 5, 5, 0.85);
+  background: rgba(15, 5, 5, 0.92);
   border: 2px solid var(--neon-red);
   padding: 8px 16px;
   border-radius: 6px;
   box-shadow: 0 0 20px rgba(255, 42, 42, 0.4);
-  backdrop-filter: blur(4px);
 }
 
 .boss-title {
@@ -404,7 +407,7 @@ body {
   position: absolute;
   inset: -24px;
   z-index: 0;
-  background: url('../assets/cyber-classica-home.png') center / cover no-repeat;
+  background: url('../assets/cyber-classica-home.jpg') center / cover no-repeat;
   filter: blur(20px) brightness(0.45) saturate(1.25);
   transform: scale(1.08);
 }
@@ -1118,6 +1121,60 @@ body {
   box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
 }
 
+.pause-btn {
+  position: absolute;
+  top: 16px;
+  right: 334px;
+  z-index: 60;
+  background: rgba(14, 20, 32, 0.9);
+  border: 2px solid #2e4162;
+  color: var(--arcade-gold);
+  padding: 6px 12px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  pointer-events: all;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pause-btn:hover {
+  border-color: var(--arcade-gold);
+  box-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+}
+
+.sw-update-toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 99999;
+  background: rgba(10, 16, 30, 0.96);
+  border: 2px solid var(--neon-blue);
+  border-radius: 8px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 9px;
+  box-shadow: 0 6px 24px rgba(0, 217, 255, 0.45);
+}
+
+.sw-update-toast button {
+  background: var(--neon-blue);
+  color: #04101c;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  cursor: pointer;
+}
+
 
 #touch-controls {
   position: absolute;
@@ -1144,7 +1201,7 @@ body {
   appearance: none;
   -webkit-appearance: none;
   font-family: 'Press Start 2P', monospace;
-  background: rgba(20, 30, 50, 0.65);
+  background: rgba(16, 24, 42, 0.8);
   border: 2px solid #44608a;
   border-radius: 8px;
   display: flex;
@@ -1152,7 +1209,6 @@ body {
   align-items: center;
   color: #fff;
   font-size: 14px;
-  backdrop-filter: blur(4px);
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -1246,6 +1302,20 @@ body {
   background: rgba(251, 191, 36, 0.5);
   border-color: #fde047;
   box-shadow: 0 0 16px #fbbf24;
+}
+
+.action-btn.btn-slug {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+  opacity: 0.72;
+}
+
+.action-btn.btn-slug.slug-ready {
+  opacity: 1;
+  border-color: #00ff66;
+  color: #00ff66;
+  background: rgba(0, 255, 102, 0.24);
+  box-shadow: 0 0 14px rgba(0, 255, 102, 0.7);
 }
 
 
@@ -1377,6 +1447,13 @@ body {
     padding: 5px 8px;
   }
 
+  .pause-btn {
+    top: max(8px, env(safe-area-inset-top));
+    right: calc(max(8px, env(safe-area-inset-right)) + 235px);
+    font-size: 8px;
+    padding: 5px 8px;
+  }
+
   .dpad {
     grid-template-columns: repeat(3, clamp(44px, 8vw, 58px));
     grid-template-rows: repeat(3, clamp(44px, 8vw, 58px));
@@ -1483,6 +1560,10 @@ body {
 
   .fullscreen-btn {
     display: none;
+  }
+
+  .pause-btn {
+    right: calc(max(8px, env(safe-area-inset-right)) + 116px);
   }
 
   #boss-hud {

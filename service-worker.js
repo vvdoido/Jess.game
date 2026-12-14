@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyber-classica-v21';
+const CACHE_NAME = 'cyber-classica-v22';
 const urlsToCache = [
   './',
   './index.html',
@@ -14,7 +14,8 @@ const urlsToCache = [
   './assets/icon-192x192.png',
   './assets/icon-512x512.png',
   './assets/claudio_card_v2_sm.png',
-  './assets/jessica_card_v2_sm.png'
+  './assets/jessica_card_v2_sm.png',
+  './assets/cyber-classica-home.jpg'
 ];
 
 self.addEventListener('install', event => {
@@ -63,7 +64,7 @@ self.addEventListener('fetch', event => {
   if (isStaticAsset) {
     // Cache-First for heavy sprites & stage backgrounds: <1ms load on mobile with zero network stall!
     event.respondWith(
-      caches.match(req).then(cached => {
+      caches.match(req, { ignoreSearch: true }).then(cached => {
         if (cached) return cached;
         return fetch(req).then(response => {
           if (response && response.status === 200 && response.type === 'basic') {
@@ -87,6 +88,6 @@ self.addEventListener('fetch', event => {
         }
         return response;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });
