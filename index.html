@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="2.5.0">
+  <meta name="version" content="2.6.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cyber Classica">
-  <title>Cyber Classica: Neon Front - Arcade Action</title>
+  <title>Cyber Classica: Fronteira Neon - Ação Arcade</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Teko:wght@600;700&display=swap">
@@ -24,7 +24,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.5.0">
+  <link rel="stylesheet" href="css/style.css?v=2.6.0">
 </head>
 <body>
 
@@ -37,9 +37,9 @@
     <div class="crt-vignette"></div>
 
     
-    <button id="btn-toggle-pause" class="pause-btn" title="Pausar (ESC / P)" style="display: none;">⏸ PAUSE</button>
-    <button id="btn-toggle-fullscreen" class="fullscreen-btn" title="Tela Cheia">⛶ FULLSCREEN</button>
-    <button id="btn-toggle-audio" class="audio-btn">🔊 SOUND: ON</button>
+    <button id="btn-toggle-pause" class="pause-btn" title="Pausar (ESC / P)" style="display: none;">⏸ PAUSAR</button>
+    <button id="btn-toggle-fullscreen" class="fullscreen-btn" title="Tela Cheia">⛶ TELA CHEIA</button>
+    <button id="btn-toggle-audio" class="audio-btn">🔊 SOM: ON</button>
 
     
     <div id="hud-layer">
@@ -57,7 +57,7 @@
                 <span id="hud-char-name" class="hud-char-name">CLAUDIO</span>
               </div>
               <div class="hud-lives">
-                <span>LIVES:</span>
+                <span>VIDAS:</span>
                 <div id="hud-lives-icons" class="hud-lives-icons">
                   <span class="life-icon"></span>
                   <span class="life-icon"></span>
@@ -75,7 +75,7 @@
             <div class="weapon-card">
               <div id="hud-weapon-icon" class="weapon-icon-box">⚔️</div>
               <div class="weapon-info">
-                <span id="hud-weapon-name" class="weapon-name">SWORD</span>
+                <span id="hud-weapon-name" class="weapon-name">ESPADA</span>
                 <span id="hud-weapon-ammo" class="weapon-ammo">∞</span>
               </div>
             </div>
@@ -85,18 +85,21 @@
             </div>
           </div>
 
+          <div id="hud-p1-skills" class="hud-skills-bar"></div>
+
           
           <div id="slug-hud">
             <span class="slug-tag">★ SLUG SV-001</span>
-            <span id="slug-cannon-count" class="slug-cannon-count">HP: 300 | CANNON: x10</span>
+            <span id="slug-cannon-count" class="slug-cannon-count">HP: 300 | CANHÃO: x10</span>
           </div>
         </div>
 
         
         <div class="hud-score-center">
-          <span class="score-title">SCORE</span>
+          <span class="score-title">PONTOS</span>
           <span id="hud-score" class="score-value">000000</span>
-          <span id="hud-highscore" class="highscore-value">HI 000000</span>
+          <span id="hud-highscore" class="highscore-value">REC 000000</span>
+          <span id="hud-combo" class="combo-badge" style="display: none;">🔥 3 HIT · x1</span>
         </div>
 
         
@@ -111,7 +114,7 @@
                 <span id="hud-p2-char-name" class="hud-char-name">JESSICA</span>
               </div>
               <div class="hud-lives">
-                <span>LIVES:</span>
+                <span>VIDAS:</span>
                 <div id="hud-p2-lives-icons" class="hud-lives-icons">
                   <span class="life-icon"></span>
                   <span class="life-icon"></span>
@@ -127,9 +130,9 @@
           
           <div class="hud-weapons">
             <div class="weapon-card">
-              <div id="hud-p2-weapon-icon" class="weapon-icon-box">P</div>
+              <div id="hud-p2-weapon-icon" class="weapon-icon-box">🎯</div>
               <div class="weapon-info">
-                <span id="hud-p2-weapon-name" class="weapon-name">PISTOL</span>
+                <span id="hud-p2-weapon-name" class="weapon-name">RIFLE</span>
                 <span id="hud-p2-weapon-ammo" class="weapon-ammo">∞</span>
               </div>
             </div>
@@ -178,10 +181,17 @@
         <button id="btn-mode-2p" class="mode-btn" data-mode="2P">👥 2 JOGADORES (CO-OP)</button>
       </div>
 
+      <div class="difficulty-selector" aria-label="Selecionar Dificuldade">
+        <span class="diff-label">DIFICULDADE:</span>
+        <button class="diff-btn" data-diff="NORMAL" type="button">🟢 NORMAL</button>
+        <button class="diff-btn active" data-diff="ARCADE" type="button">🟡 ARCADE</button>
+        <button class="diff-btn" data-diff="INSANO" type="button">🔴 INSANO (1.5x PTS)</button>
+      </div>
+
       
       <div class="character-select-section" id="p1-select-section">
         <div class="char-select-header">
-          <span class="char-select-tag p1-select-tag">PLAYER 1 - CHOOSE YOUR HERO</span>
+          <span class="char-select-tag p1-select-tag">JOGADOR 1 — ESCOLHA SEU HERÓI</span>
         </div>
 
         <div class="character-grid" id="character-grid">
@@ -356,6 +366,7 @@
         <p id="highscore-gameover" style="color: #00d9ff; font-size: 10px; margin-top: 8px;">RECORDE DO MAPA: 000000</p>
       </div>
       <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
+        <button id="btn-continue-checkpoint" class="btn-arcade" style="background: linear-gradient(180deg, #10b981, #047857); display: none;">🚩 CONTINUAR DO CHECKPOINT</button>
         <button id="btn-restart-game" class="btn-arcade">🔄 JOGAR NOVAMENTE</button>
         <button id="btn-char-select-gameover" class="btn-arcade" style="background: linear-gradient(180deg, #9933ff, #6600cc);">👤 TROCAR PERSONAGEM</button>
       </div>
@@ -366,8 +377,22 @@
       <h1 class="game-title-logo" style="color: #00d9ff; filter: drop-shadow(0 0 20px rgba(0, 217, 255, 0.9));">⏸ PAUSADO</h1>
       <p class="subtitle">JOGO EM PAUSA</p>
       <div class="menu-card" style="text-align: center;">
-        <p style="color: #88a0c7; font-size: 10px; margin-bottom: 12px;">Aperte ESC ou P para continuar</p>
-        <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
+        <p style="color: #88a0c7; font-size: 10px; margin-bottom: 10px;">Aperte ESC ou P para continuar</p>
+        <div class="pause-settings-grid">
+          <label class="pause-setting-row">
+            <span>🎵 MÚSICA</span>
+            <input id="slider-bgm-vol" type="range" min="0" max="100" value="35">
+          </label>
+          <label class="pause-setting-row">
+            <span>💥 EFEITOS</span>
+            <input id="slider-sfx-vol" type="range" min="0" max="100" value="80">
+          </label>
+          <label class="pause-setting-row pause-setting-toggle">
+            <input id="toggle-reduce-motion" type="checkbox">
+            <span>✨ REDUZIR FLASHES / TREMOR</span>
+          </label>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 14px;">
           <button id="btn-resume-game" class="btn-arcade" style="background: linear-gradient(180deg, #00d9ff, #0088cc);">▶ CONTINUAR</button>
           <button id="btn-restart-from-pause" class="btn-arcade" style="background: linear-gradient(180deg, #ffaa00, #cc6600);">🔄 REINICIAR</button>
           <button id="btn-char-select-pause" class="btn-arcade" style="background: linear-gradient(180deg, #9933ff, #6600cc);">👤 TROCAR PERSONAGEM</button>
@@ -377,7 +402,7 @@
 
     
     <div id="victory-screen" class="overlay-screen" style="display: none;">
-      <h1 class="game-title-logo" style="color: #00ff66; filter: drop-shadow(0 0 20px rgba(0, 255, 102, 0.9));">MISSION COMPLETE!</h1>
+      <h1 class="game-title-logo" style="color: #00ff66; filter: drop-shadow(0 0 20px rgba(0, 255, 102, 0.9));">MISSÃO CONCLUÍDA!</h1>
       <p id="victory-subtitle" class="subtitle">MECHAGODZILLA E KING GHIDORAH FORAM DERROTADOS! A TERRA ESTÁ SALVA!</p>
       <div class="menu-card" style="text-align: center;">
         <p style="color: #88a0c7; font-size: 10px; margin-bottom: 8px;">PONTUAÇÃO DA VITÓRIA:</p>
@@ -472,11 +497,11 @@
   </div>
 
   
-  <script src="js/audio.js?v=2.5.0"></script>
-  <script src="js/renderer.js?v=2.5.0"></script>
-  <script src="js/entities.js?v=2.5.0"></script>
-  <script src="js/map.js?v=2.5.0"></script>
-  <script src="js/game.js?v=2.5.0"></script>
+  <script src="js/audio.js?v=2.6.0"></script>
+  <script src="js/renderer.js?v=2.6.0"></script>
+  <script src="js/entities.js?v=2.6.0"></script>
+  <script src="js/map.js?v=2.6.0"></script>
+  <script src="js/game.js?v=2.6.0"></script>
 
   <div id="sw-update-toast" class="sw-update-toast" style="display: none;">
     <span>🔄 Nova versão disponível!</span>
@@ -484,7 +509,7 @@
   </div>
 
   <script>
-    const CURRENT_VERSION = '2.5.0';
+    const CURRENT_VERSION = '2.6.0';
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {

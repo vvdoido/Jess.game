@@ -236,6 +236,133 @@ body {
   opacity: 0.9;
 }
 
+.combo-badge {
+  margin-top: 2px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 42, 42, 0.92), rgba(255, 136, 0, 0.92));
+  color: #fff;
+  font-size: 8px;
+  letter-spacing: 0.8px;
+  border: 1px solid #ffee00;
+}
+
+.hud-skills-bar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 7.5px;
+  background: rgba(10, 15, 28, 0.9);
+  border: 1px solid #334155;
+  color: #e2e8f0;
+}
+
+.skill-chip b {
+  color: #ffcc00;
+}
+
+.skill-chip em {
+  font-style: normal;
+  color: #00ff66;
+}
+
+.skill-chip.ready {
+  border-color: rgba(0, 217, 255, 0.75);
+}
+
+.skill-chip.on-cd {
+  opacity: 0.58;
+  border-color: #475569;
+}
+
+.skill-chip.on-cd em {
+  color: #f87171;
+}
+
+.difficulty-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.diff-label {
+  color: #88a0c7;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.diff-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  padding: 6px 10px;
+  border: 2px solid #334155;
+  background: rgba(10, 15, 25, 0.9);
+  color: #94a3b8;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.diff-btn:hover {
+  border-color: var(--neon-blue);
+  color: #fff;
+}
+
+.diff-btn.active {
+  border-color: var(--arcade-gold);
+  color: var(--arcade-gold);
+  background: rgba(255, 204, 0, 0.12);
+}
+
+.pause-settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 10px;
+  background: rgba(8, 12, 24, 0.75);
+  border: 1px solid #2e4162;
+  border-radius: 6px;
+}
+
+.pause-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 8px;
+  color: #cbd5e1;
+}
+
+.pause-setting-row input[type="range"] {
+  width: 130px;
+  accent-color: var(--neon-blue);
+  cursor: pointer;
+}
+
+.pause-setting-toggle {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.pause-setting-toggle input[type="checkbox"] {
+  accent-color: var(--neon-green);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
 .hud-weapons {
   display: flex;
   align-items: center;

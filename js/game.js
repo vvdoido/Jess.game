@@ -233,6 +233,15 @@ class Game {
     this.runId = 0;
     this.state = 'START';
     this.activeTimers = [];
+    this.scheduledTasks = [];
+    this.hitStopTimer = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboMultiplier = 1;
+    this.maxCombo = 0;
+    this.checkpoint = null;
+    this.difficulty = this._loadSavedPref('cyber_classica_diff', 'ARCADE');
+    this.reduceMotion = this._loadSavedPref('cyber_classica_reduce_motion', 'false') === 'true';
     this.isPaused = false;
     this.runtimeError = null;
 
@@ -284,6 +293,7 @@ class Game {
     this.hudHpFill = document.getElementById('hud-hp-fill');
     this.hudScore = document.getElementById('hud-score');
     this.hudHighScore = document.getElementById('hud-highscore');
+    this.hudCombo = document.getElementById('hud-combo');
     this.hudWeaponName = document.getElementById('hud-weapon-name');
     this.hudWeaponAmmo = document.getElementById('hud-weapon-ammo');
     this.hudWeaponIcon = document.getElementById('hud-weapon-icon');
@@ -291,6 +301,7 @@ class Game {
     this.hudLivesContainer = document.getElementById('hud-lives-icons');
     this.hudCharImg = document.getElementById('hud-char-img');
     this.hudCharName = document.getElementById('hud-char-name');
+    this.hudSkillsBar = document.getElementById('hud-p1-skills');
     this.pauseBtn = document.getElementById('btn-toggle-pause');
     this.touchEnterBtn = document.getElementById('btn-touch-enter');
     
@@ -327,8 +338,10 @@ class Game {
 
 
     this.setupModeSelection();
+    this.setupDifficultySelection();
     this.setupMapSelection();
     this.setupCharacterSelection();
+    this.setupSettingsControls();
 
 
     const startBtn = document.getElementById('btn-start-game');
@@ -343,7 +356,7 @@ class Game {
           this.renderMapSelectPreviews();
           audio.init();
           audio.resume();
-          audio.announce('SELECT YOUR MAP');
+          audio.announce('SELECIONE O MAPA');
         } else {
           this.startGame();
         }
@@ -393,13 +406,22 @@ class Game {
     const restartBtn = document.getElementById('btn-restart-game');
     if (restartBtn) {
       restartBtn.addEventListener('click', () => {
+        this.checkpoint = null;
         this.startGame();
+      });
+    }
+
+    const continueCheckpointBtn = document.getElementById('btn-continue-checkpoint');
+    if (continueCheckpointBtn) {
+      continueCheckpointBtn.addEventListener('click', () => {
+        this.startGame(this.selectedMap, true);
       });
     }
 
     const playAgainBtn = document.getElementById('btn-play-again');
     if (playAgainBtn) {
       playAgainBtn.addEventListener('click', () => {
+        this.checkpoint = null;
         this.startGame();
       });
     }
@@ -407,6 +429,7 @@ class Game {
     const nextMapBtn = document.getElementById('btn-next-map');
     if (nextMapBtn) {
       nextMapBtn.addEventListener('click', () => {
+        this.checkpoint = null;
         this.selectedMap = 2;
         this.syncMapSelectorButtons();
         this.startGame(2);
@@ -458,7 +481,7 @@ class Game {
       audioBtn.addEventListener('click', () => {
         audio.init();
         const muted = audio.toggleMute();
-        audioBtn.textContent = muted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON';
+        audioBtn.textContent = muted ? '🔇 SOM: OFF' : '🔊 SOM: ON';
       });
     }
 
@@ -480,6 +503,156 @@ class Game {
 
 
     requestAnimationFrame((t) => this.gameLoop(t));
+  }
+
+  _loadSavedPref(key, fallback) {
+    try {
+      const val = localStorage.getItem(key);
+      return val !== null ? val : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  getDifficultyModifiers() {
+    switch (this.difficulty) {
+      case 'NORMAL':
+        return { enemyHpMult: 0.85, bossHpMult: 0.85, enemyDmgMult: 0.78, scoreMult: 0.85, label: 'NORMAL' };
+      case 'INSANO':
+        return { enemyHpMult: 1.25, bossHpMult: 1.30, enemyDmgMult: 1.35, scoreMult: 1.5, label: 'INSANO' };
+      default:
+        return { enemyHpMult: 1.0, bossHpMult: 1.0, enemyDmgMult: 1.0, scoreMult: 1.0, label: 'ARCADE' };
+    }
+  }
+
+  setupDifficultySelection() {
+    const btns = document.querySelectorAll('.diff-btn[data-diff]');
+    const sync = () => {
+      btns.forEach(b => b.classList.toggle('active', b.dataset.diff === this.difficulty));
+    };
+    sync();
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.difficulty = btn.dataset.diff || 'ARCADE';
+        try { localStorage.setItem('cyber_classica_diff', this.difficulty); } catch (_) {}
+        sync();
+      });
+    });
+  }
+
+  setupSettingsControls() {
+    const bgmSlider = document.getElementById('slider-bgm-vol');
+    const sfxSlider = document.getElementById('slider-sfx-vol');
+    const reduceToggle = document.getElementById('toggle-reduce-motion');
+
+    if (bgmSlider) {
+      bgmSlider.value = String(Math.round((audio.bgmVolume ?? 0.35) * 100));
+      bgmSlider.addEventListener('input', () => {
+        audio.setBgmVolume(parseInt(bgmSlider.value, 10) / 100);
+      });
+    }
+    if (sfxSlider) {
+      sfxSlider.value = String(Math.round((audio.sfxVolume ?? 0.8) * 100));
+      sfxSlider.addEventListener('input', () => {
+        audio.setSfxVolume(parseInt(sfxSlider.value, 10) / 100);
+      });
+    }
+    if (reduceToggle) {
+      reduceToggle.checked = !!this.reduceMotion;
+      reduceToggle.addEventListener('change', () => {
+        this.reduceMotion = !!reduceToggle.checked;
+        try { localStorage.setItem('cyber_classica_reduce_motion', String(this.reduceMotion)); } catch (_) {}
+      });
+    }
+  }
+
+  scheduleGameTask(delaySeconds, fn) {
+    if (typeof fn !== 'function') return;
+    if (!this.scheduledTasks) this.scheduledTasks = [];
+    this.scheduledTasks.push({
+      remaining: Math.max(0, delaySeconds),
+      runId: this.runId,
+      fn
+    });
+  }
+
+  updateScheduledTasks(dt) {
+    if (!this.scheduledTasks || this.scheduledTasks.length === 0) return;
+    for (let i = this.scheduledTasks.length - 1; i >= 0; i--) {
+      const task = this.scheduledTasks[i];
+      if (task.runId !== this.runId) {
+        this.scheduledTasks.splice(i, 1);
+        continue;
+      }
+      task.remaining -= dt;
+      if (task.remaining <= 0) {
+        this.scheduledTasks.splice(i, 1);
+        task.fn();
+      }
+    }
+  }
+
+  triggerHitStop(duration = 0.03) {
+    if (this.reduceMotion) return;
+    this.hitStopTimer = Math.min(0.045, Math.max(this.hitStopTimer || 0, duration));
+  }
+
+  registerComboHit() {
+    this.comboCount = (this.comboCount || 0) + 1;
+    this.comboTimer = 4.0;
+    if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
+    this.comboMultiplier = this.comboCount >= 40 ? 5
+      : (this.comboCount >= 25 ? 4
+      : (this.comboCount >= 12 ? 3
+      : (this.comboCount >= 5 ? 2 : 1)));
+  }
+
+  resetCombo() {
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboMultiplier = 1;
+  }
+
+  awardScore(basePoints) {
+    const diff = this.getDifficultyModifiers();
+    const total = Math.round(basePoints * (this.comboMultiplier || 1) * diff.scoreMult);
+    if (this.players && this.players.length > 0) {
+      this.players.forEach(p => { p.score += total; });
+    }
+    return total;
+  }
+
+  onBossSpawned(boss) {
+    if (!boss) return;
+    const diff = this.getDifficultyModifiers();
+    if (diff.bossHpMult !== 1.0 && !boss._diffScaled) {
+      boss._diffScaled = true;
+      boss.maxHp = Math.round(boss.maxHp * diff.bossHpMult);
+      boss.hp = boss.maxHp;
+    }
+    if (typeof audio !== 'undefined' && audio.setBossMusic) {
+      audio.setBossMusic(true);
+    }
+    const spawnX = Math.max(80, Math.min(this.map.width - 360, boss.x - 420));
+    this.checkpoint = {
+      mapId: this.selectedMap,
+      bossStage: this.bossStage,
+      spawnX,
+      cameraX: Math.max(0, spawnX - 180)
+    };
+    this.addFloatingText(this.camera.x + this.canvas.width * 0.5, 110, '🚩 CHECKPOINT DE ARENA SALVO!', '#00ff66', 13);
+  }
+
+  reviveFallenPartner() {
+    if (this.gameMode !== '2P') return;
+    this.players.forEach(p => {
+      if (p && p.isDead && p.lives <= 0) {
+        p.lives = 1;
+        p.respawn(this);
+        p.hp = Math.round((p.maxHp || 100) * 0.65);
+        this.addFloatingText(p.x, p.y - 24, '💚 PARCEIRO REVIVIDO!', '#00ff66', 14);
+      }
+    });
   }
 
   getHighScore(mapId = this.selectedMap) {
@@ -732,13 +905,23 @@ class Game {
     }
   }
 
-  async startGame(mapOverride = null) {
+  async startGame(mapOverride = null, useCheckpoint = false) {
     if (mapOverride === 1 || mapOverride === 2) {
+      if (this.selectedMap !== mapOverride) this.checkpoint = null;
       this.selectedMap = mapOverride;
     }
     const currentRunId = ++this.runId;
     this.runtimeError = null;
     this._hudState = {};
+    this.hitStopTimer = 0;
+    this.resetCombo();
+    this.maxCombo = 0;
+    this.clearAllTimers();
+
+    const activeCheckpoint = (useCheckpoint && this.checkpoint && this.checkpoint.mapId === this.selectedMap)
+      ? this.checkpoint
+      : null;
+    if (!activeCheckpoint) this.checkpoint = null;
 
     // Free the 1672x941 (~6.3 MB) home canvas backing store before gameplay
     this.releaseHomeCoverMemory();
@@ -769,11 +952,13 @@ class Game {
     document.getElementById('gameover-screen').style.display = 'none';
     document.getElementById('victory-screen').style.display = 'none';
 
-    this.camera.x = 0;
+    const startX = activeCheckpoint ? activeCheckpoint.spawnX : 60;
+    const startCamX = activeCheckpoint ? activeCheckpoint.cameraX : 0;
+    this.camera.x = startCamX;
     this.camera.y = 0;
-    this.prevCamera.x = 0;
+    this.prevCamera.x = startCamX;
     this.prevCamera.y = 0;
-    this.renderCamera.x = 0;
+    this.renderCamera.x = startCamX;
     this.renderCamera.y = 0;
     this.cameraLookAhead = 0;
     this.shakePower = 0;
@@ -785,14 +970,14 @@ class Game {
 
     if (this.gameMode === '2P') {
       this.players = [
-        new Player(60, this.canvas.height - 180, this.p1Character, 0),
-        new Player(130, this.canvas.height - 180, this.p2Character, 1)
+        new Player(startX, this.canvas.height - 180, this.p1Character, 0),
+        new Player(startX + 70, this.canvas.height - 180, this.p2Character, 1)
       ];
       if (this.hudP2Group) this.hudP2Group.style.display = 'flex';
       this.updateHUDCharacter(this.p2Character, charAnnounce2, 1);
     } else {
       this.players = [
-        new Player(60, this.canvas.height - 180, this.p1Character, 0)
+        new Player(startX, this.canvas.height - 180, this.p1Character, 0)
       ];
       if (this.hudP2Group) this.hudP2Group.style.display = 'none';
     }
@@ -805,7 +990,9 @@ class Game {
 
     this.enemies = [];
     this.boss = null;
-    this.bossStage = this.selectedMap === 2 ? 'VENOM' : 'MECHAGODZILLA';
+    this.bossStage = activeCheckpoint
+      ? activeCheckpoint.bossStage
+      : (this.selectedMap === 2 ? 'VENOM' : 'MECHAGODZILLA');
     this.dragon = null;
     this.lightningEffects = [];
     this.cinematicActive = false;
@@ -839,10 +1026,16 @@ class Game {
 
     Object.entries(this.biomeGates).forEach(([biome, gate]) => {
       gate.active = false;
-      gate.cleared = false;
+      gate.cleared = activeCheckpoint ? (gate.x <= startX + 200) : false;
       gate.enemiesKilled = 0;
       gate.enemiesRequired = this.map.enemySpawners.filter(spawner => spawner.biome === biome).length;
     });
+
+    if (activeCheckpoint) {
+      this.map.enemySpawners.forEach(sp => {
+        if (sp.triggerX < startX + 180) sp.spawned = true;
+      });
+    }
 
     this.map.powSpawns.forEach(p => {
       this.pows.push(new POW(p.x, p.y, p.reward));
@@ -906,10 +1099,13 @@ class Game {
     }
 
     audio.startBGM();
-    if (this.gameMode === '2P') {
-      audio.announce(`2 PLAYERS MISSION START! ${charAnnounce1} AND ${charAnnounce2}!`);
+    if (activeCheckpoint) {
+      this.addFloatingText(startX + 40, this.canvas.height - 230, '🚩 CONTINUANDO DO CHECKPOINT!', '#00ff66', 15);
+      audio.announce('CONTINUANDO DO CHECKPOINT');
+    } else if (this.gameMode === '2P') {
+      audio.announce(`MISSÃO COOPERATIVA! ${charAnnounce1} E ${charAnnounce2}!`);
     } else {
-      audio.announce(`${charAnnounce1}! MISSION ${this.selectedMap} START`);
+      audio.announce(`${charAnnounce1}! MISSÃO ${this.selectedMap} INICIADA`);
     }
 
     this.input.reset();
@@ -924,6 +1120,7 @@ class Game {
       this.activeTimers.forEach(timerId => clearTimeout(timerId));
       this.activeTimers = [];
     }
+    this.scheduledTasks = [];
   }
 
   returnToCharacterSelection() {
@@ -1088,7 +1285,23 @@ class Game {
   }
 
   update(dt) {
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      if (this.shakeDuration > 0) {
+        this.shakeDuration = Math.max(0, this.shakeDuration - dt);
+      }
+      return;
+    }
+
     renderer.update(dt);
+    this.updateScheduledTasks(dt);
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) {
+        this.resetCombo();
+      }
+    }
 
 
 
@@ -1180,6 +1393,11 @@ class Game {
         spawner.spawned = true;
         const b = spawner.biome || this.getBiomeAt(spawner.x);
         const enemy = new Enemy(spawner.x, spawner.y, spawner.type, b);
+        const diff = this.getDifficultyModifiers();
+        if (diff.enemyHpMult !== 1.0) {
+          enemy.hp = Math.round(enemy.hp * diff.enemyHpMult);
+          enemy.maxHp = enemy.hp;
+        }
         enemy.biome = spawner.biome;
         this.enemies.push(enemy);
         
@@ -1222,36 +1440,40 @@ class Game {
     if (this.selectedMap === 2) {
       if (this.bossStage === 'VENOM' && !this.boss && this.map.venomSpawn && leadPlayerX > this.map.venomSpawn.triggerX) {
         this.boss = new VenomBoss(this.map.venomSpawn.x, this.map.venomSpawn.y);
+        this.onBossSpawned(this.boss);
         audio.playBossWarning();
         audio.playVenomRoar();
-        audio.announce('WARNING! SHREDDED COCONUT MONSTER DETECTED');
+        audio.announce('ALERTA! MONSTRO DO COCO RALADO DETECTADO');
         this.bossHud.style.display = 'flex';
         this.addFloatingText(this.boss.x, this.boss.y - 30, '🥥 ALERTA! MONSTRO DO COCO RALADO! 🥥', '#fbbf24', 16);
       } else if (this.bossStage === 'DOOM' && !this.boss && this.map.doomSpawn && leadPlayerX > this.map.doomSpawn.triggerX) {
         this.boss = new DoctorDoomBoss(this.map.doomSpawn.x, this.map.doomSpawn.y);
+        this.onBossSpawned(this.boss);
         audio.playBossWarning();
         audio.playDoomBlast();
-        audio.announce('WARNING! DOCTOR DOOM DETECTED');
+        audio.announce('ALERTA! DOUTOR DESTINO DETECTADO');
         this.bossHud.style.display = 'flex';
         this.addFloatingText(this.boss.x, this.boss.y - 35, '⚡ ALERTA! SOBERANO DOCTOR DOOM! ⚡', '#22ff66', 17);
       } else if (this.bossStage === 'ANALFABETUS' && !this.boss && this.map.analfabetusSpawn && leadPlayerX > this.map.analfabetusSpawn.triggerX) {
         this.boss = new AnalfabetusBoss(this.map.analfabetusSpawn.x, this.map.analfabetusSpawn.y);
+        this.onBossSpawned(this.boss);
         audio.playBossWarning();
         audio.playAnalfabetusGlitch();
-        audio.announce('FINAL BOSS! ANALFABETUS DETECTED');
+        audio.announce('CHEFE FINAL! ANALFABETUS DETECTADO');
         this.bossHud.style.display = 'flex';
-        this.addFloatingText(this.boss.x, this.boss.y - 40, '❌ BOSS FINAL: ANALFABETUS — A NÃO-ALFABETIZAÇÃO! ❌', '#fb7185', 18);
+        this.addFloatingText(this.boss.x, this.boss.y - 40, '❌ CHEFE FINAL: ANALFABETUS — A NÃO-ALFABETIZAÇÃO! ❌', '#fb7185', 18);
         this.triggerScreenShake(20, 0.7);
       }
     }
 
     if (this.bossStage === 'MECHAGODZILLA' && !this.boss && this.map.bossSpawn && leadPlayerX > this.map.bossSpawn.triggerX) {
       this.boss = new Boss(this.map.bossSpawn.x, this.map.bossSpawn.y);
+      this.onBossSpawned(this.boss);
       audio.playBossWarning();
       audio.playMechaRoar();
-      audio.announce("WARNING! MECHAGODZILLA DETECTED");
+      audio.announce('ALERTA! MECHAGODZILLA DETECTADO');
       this.bossHud.style.display = 'flex';
-      this.addFloatingText(this.boss.x, this.boss.y - 30, '⚠️ WARNING! MECHAGODZILLA APEX TITAN! ⚠️', '#ff0033', 15);
+      this.addFloatingText(this.boss.x, this.boss.y - 30, '⚠️ ALERTA! MECHAGODZILLA TITÃ APEX! ⚠️', '#ff0033', 15);
     }
 
     if (this.bossStage === 'KONG' && !this.boss && this.map.finalBossSpawn && leadPlayerX > this.map.finalBossSpawn.triggerX) {
@@ -1261,12 +1483,13 @@ class Game {
       this.lightningEffects = [];
       
       this.boss = new KingKongBoss(this.map.finalBossSpawn.x, this.map.finalBossSpawn.y);
+      this.onBossSpawned(this.boss);
       if (this.biomeGates && this.biomeGates.newyork) {
         this.biomeGates.newyork.cleared = true;
       }
       audio.playBossWarning();
       audio.playKongRoar();
-      audio.announce("EXTREME DANGER! KING KONG DETECTED");
+      audio.announce('PERIGO EXTREMO! KING KONG DETECTADO');
       this.bossHud.style.display = 'flex';
       this.addFloatingText(this.boss.x, this.boss.y - 40, '🦍 ALERTA MÁXIMO! KING KONG TITÃ! 🦍', '#ff3300', 18);
       this.triggerScreenShake(24, 0.8);
@@ -1407,7 +1630,7 @@ class Game {
   }
 
   checkAllPlayersDead() {
-    const anyAlive = this.players.some(p => p.lives >= 0 || !p.isDead);
+    const anyAlive = this.players.some(p => p.lives > 0 || !p.isDead);
     if (!anyAlive) {
       this.gameOver();
     }
@@ -1459,7 +1682,10 @@ class Game {
             if (isTornadoProj) {
               e.vy = -9.5;
               e.vx = Math.sign(p.vx || 1) * 5;
-              this.addFloatingText(e.x, e.y - 14, p.type === 'spectral_tornado' ? '👻 VENTANIA ESPIRITUAL!' : '🌪️ AIRBORNE!', p.type === 'spectral_tornado' ? '#f43f5e' : '#38bdf8', 10);
+              this.triggerHitStop(0.025);
+              this.addFloatingText(e.x, e.y - 14, p.type === 'spectral_tornado' ? '👻 VENTANIA ESPIRITUAL!' : '🌪️ NO AR!', p.type === 'spectral_tornado' ? '#f43f5e' : '#38bdf8', 10);
+            } else if (p.type === 'sniper_headshot') {
+              this.triggerHitStop(0.025);
             }
             if (p.hitSet) p.hitSet.add(e);
             hit = true;
@@ -1818,8 +2044,10 @@ class Game {
 
   triggerScreenShake(power, duration) {
     if (duration <= 0) return;
-    this.shakePower = Math.max(this.shakePower * (this.shakeDuration > 0 ? 0.7 : 0), power);
-    this.shakeDuration = Math.max(this.shakeDuration, duration);
+    const scaledPower = this.reduceMotion ? power * 0.2 : power;
+    const scaledDuration = this.reduceMotion ? duration * 0.5 : duration;
+    this.shakePower = Math.max(this.shakePower * (this.shakeDuration > 0 ? 0.7 : 0), scaledPower);
+    this.shakeDuration = Math.max(this.shakeDuration, scaledDuration);
     this.shakeMaxDuration = Math.max(this.shakeMaxDuration, this.shakeDuration);
   }
 
@@ -1976,19 +2204,15 @@ class Game {
 
 
 
-    const transitionRunId = this.runId;
-    const transitionTimer = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== transitionTimer);
+    this.scheduleGameTask(1.9, () => {
       if (
-        this.runId === transitionRunId &&
         this.state === 'PLAYING' &&
         this.bossStage === 'TRANSITION_TO_GHIDORAH' &&
         (!this.boss || !this.boss.isGhidorah)
       ) {
         this.spawnGhidorahBoss();
       }
-    }, 1900);
-    this.activeTimers.push(transitionTimer);
+    });
     
     try {
       this.dragon = new DragonCinematic(boss, this);
@@ -2035,13 +2259,10 @@ class Game {
     audio.playBossWarning();
     audio.playGhidorahRoar();
 
-    const transitionRunId = this.runId;
-    const timerId = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
-      if (this.runId !== transitionRunId || this.state !== 'PLAYING' || this.bossStage !== 'TRANSITION_TO_GHIDORAH') return;
+    this.scheduleGameTask(0.85, () => {
+      if (this.state !== 'PLAYING' || this.bossStage !== 'TRANSITION_TO_GHIDORAH') return;
       this.spawnGhidorahBoss();
-    }, 850);
-    this.activeTimers.push(timerId);
+    });
   }
 
   startGhidorahBossTransition() {
@@ -2056,31 +2277,26 @@ class Game {
     this.triggerScreenShake(20, 0.8);
     audio.playBossWarning();
     audio.playGhidorahRoar();
-    audio.announce("WARNING! KING GHIDORAH HAS AWAKENED");
+    audio.announce('ALERTA! KING GHIDORAH DESPERTOU');
 
     this.addFloatingText(this.camera.x + this.canvas.width / 2, 120, '⚡ ALERTA MÁXIMO! O DRAGÃO DOURADO RETORNA! ⚡', '#ffd700', 18);
 
 
-    const currentRunId = this.runId;
     for (let i = 0; i < 6; i++) {
-      const boltTimer = setTimeout(() => {
-        this.activeTimers = this.activeTimers.filter(id => id !== boltTimer);
-        if (this.runId !== currentRunId || this.state !== 'PLAYING') return;
+      this.scheduleGameTask(i * 0.18, () => {
+        if (this.state !== 'PLAYING') return;
         const lx = this.camera.x + 80 + Math.random() * (this.canvas.width - 160);
         this.addLightningBolt(lx, 0, lx + (Math.random() - 0.5) * 80, 440);
         this.spawnExplosion(lx, 440, 30);
         audio.playExplosion(false);
-      }, i * 180);
-      this.activeTimers.push(boltTimer);
+      });
     }
 
-    const spawnTimer = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== spawnTimer);
-      if (this.runId === currentRunId && this.state === 'PLAYING') {
+    this.scheduleGameTask(1.4, () => {
+      if (this.state === 'PLAYING') {
         this.spawnGhidorahBoss();
       }
-    }, 1400);
-    this.activeTimers.push(spawnTimer);
+    });
   }
 
   spawnGhidorahBoss() {
@@ -2107,6 +2323,7 @@ class Game {
     const spawnX = Math.min(this.map.bossSpawn ? this.map.bossSpawn.x : 4600, this.camera.x + this.canvas.width * 0.72);
     const spawnY = this.map.bossSpawn ? this.map.bossSpawn.y : 220;
     this.boss = new KingGhidorahBoss(spawnX, spawnY);
+    this.onBossSpawned(this.boss);
     
 
     if (this.bossHud) {
@@ -2124,76 +2341,67 @@ class Game {
       });
     }
 
-
-
     this.bossStage = 'KONG';
-    const completedRunId = this.runId;
-    const timerId = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
-      if (this.runId !== completedRunId || this.state !== 'PLAYING') return;
+    audio.setBossMusic(false);
+    this.reviveFallenPartner();
+    this.scheduleGameTask(2.2, () => {
+      if (this.state !== 'PLAYING') return;
       if (this.boss === ghidorah) this.boss = null;
       if (this.bossHud) this.bossHud.style.display = 'none';
       this.addFloatingText(this.camera.x + 480, 120, '🗽 AVANCE PARA NOVA YORK! A BATALHA FINAL COMEÇA! 🗽', '#00ffcc', 18);
-      audio.announce('ADVANCE TO NEW YORK! FINAL MISSION');
-    }, 2200);
-    this.activeTimers.push(timerId);
+      audio.announce('AVANCE PARA NOVA YORK! MISSÃO FINAL');
+    });
   }
 
   completeKongBattle(kong) {
     if (this.bossStage !== 'KONG') return;
 
     this.bossStage = 'COMPLETE';
-    const completedRunId = this.runId;
-    const timerId = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
-      if (this.runId === completedRunId && this.state === 'PLAYING' && this.boss === kong) {
+    audio.setBossMusic(false);
+    this.scheduleGameTask(2.8, () => {
+      if (this.state === 'PLAYING' && this.boss === kong) {
         this.missionComplete();
       }
-    }, 2800);
-    this.activeTimers.push(timerId);
+    });
   }
 
   completeVenomBattle(venom) {
     if (this.bossStage !== 'VENOM') return;
     this.bossStage = 'DOOM';
-    const completedRunId = this.runId;
-    const timerId = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
-      if (this.runId !== completedRunId || this.state !== 'PLAYING') return;
+    audio.setBossMusic(false);
+    this.reviveFallenPartner();
+    this.scheduleGameTask(2.0, () => {
+      if (this.state !== 'PLAYING') return;
       if (this.boss === venom) this.boss = null;
       if (this.bossHud) this.bossHud.style.display = 'none';
       this.addFloatingText(this.camera.x + 480, 120, '⚡ AVANCE PARA LATVÉRIA! DOCTOR DOOM AGUARDA! ⚡', '#34d399', 17);
-      audio.announce('ADVANCE TO LATVERIA');
-    }, 2000);
-    this.activeTimers.push(timerId);
+      audio.announce('AVANCE PARA LATVÉRIA');
+    });
   }
 
   completeDoomBattle(doom) {
     if (this.bossStage !== 'DOOM') return;
     this.bossStage = 'ANALFABETUS';
-    const completedRunId = this.runId;
-    const timerId = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
-      if (this.runId !== completedRunId || this.state !== 'PLAYING') return;
+    audio.setBossMusic(false);
+    this.reviveFallenPartner();
+    this.scheduleGameTask(2.1, () => {
+      if (this.state !== 'PLAYING') return;
       if (this.boss === doom) this.boss = null;
       if (this.bossHud) this.bossHud.style.display = 'none';
       this.addFloatingText(this.camera.x + 480, 120, '📚 AVANCE PARA A BIBLIOTECA! DERROTE A NÃO-ALFABETIZAÇÃO! 📚', '#fde047', 17);
-      audio.announce('FINAL SECTOR RUINED LIBRARY');
-    }, 2100);
-    this.activeTimers.push(timerId);
+      audio.announce('SETOR FINAL: BIBLIOTECA');
+    });
   }
 
   completeAnalfabetusBattle(boss) {
     if (this.bossStage !== 'ANALFABETUS') return;
     this.bossStage = 'COMPLETE';
-    const completedRunId = this.runId;
-    const timerId = setTimeout(() => {
-      this.activeTimers = this.activeTimers.filter(id => id !== timerId);
-      if (this.runId === completedRunId && this.state === 'PLAYING' && this.boss === boss) {
+    audio.setBossMusic(false);
+    this.scheduleGameTask(2.6, () => {
+      if (this.state === 'PLAYING' && this.boss === boss) {
         this.missionComplete();
       }
-    }, 2600);
-    this.activeTimers.push(timerId);
+    });
   }
 
   finishDragonFinale() {
@@ -2405,12 +2613,23 @@ class Game {
     const totalScore = this.players.reduce((sum, pl) => sum + (pl.score || 0), 0);
     const liveBest = Math.max(this._currentMapHighScore || 0, totalScore);
     setText(this.hudScore, 'totalScore', String(totalScore).padStart(6, '0'));
-    setText(this.hudHighScore, 'hiScore', `HI ${String(liveBest).padStart(6, '0')}`);
+    setText(this.hudHighScore, 'hiScore', `REC ${String(liveBest).padStart(6, '0')}`);
+    if (this.hudCombo) {
+      const showCombo = this.comboCount >= 3;
+      setStyle(this.hudCombo, 'display', 'comboDisp', showCombo ? 'inline-block' : 'none');
+      if (showCombo) {
+        setText(this.hudCombo, 'comboTxt', `🔥 ${this.comboCount} HIT · x${this.comboMultiplier}`);
+      }
+    }
 
     if (p1) {
+      const weaponPt = (w) => ({
+        SWORD: 'ESPADA', SNIPER: 'RIFLE', HMG: 'METRALH.', SHOTGUN: 'ESCOPETA',
+        ROCKET: 'BAZUCA', FLAME: 'CHAMAS', LASER: 'LASER', PISTOL: 'PISTOLA'
+      }[w] || w);
       const hpPct1 = `${Math.round(Math.max(0, Math.min(100, (p1.hp / p1.maxHp) * 100)) * 10) / 10}%`;
       setStyle(this.hudHpFill, 'width', 'p1Hp', hpPct1);
-      setText(this.hudWeaponName, 'p1Wep', p1.weapon);
+      setText(this.hudWeaponName, 'p1Wep', weaponPt(p1.weapon));
       setText(this.hudWeaponAmmo, 'p1Ammo', p1.ammo === Infinity ? '∞' : String(p1.ammo));
       setText(this.hudWeaponIcon, 'p1Icon', weaponIconFor(p1.weapon));
       setText(this.hudGrenades, 'p1Gren', `x${p1.grenades}`);
@@ -2422,6 +2641,31 @@ class Game {
           const lifeIcon = document.createElement('span');
           lifeIcon.className = 'life-icon';
           this.hudLivesContainer.appendChild(lifeIcon);
+        }
+      }
+
+      if (this.hudSkillsBar) {
+        const isClaudio = p1.characterId === 'claudio';
+        const s1Cd = isClaudio ? (p1.grenades > 0 ? 0 : 99) : Math.ceil(p1.studentCooldown || 0);
+        const s2Cd = isClaudio ? Math.ceil(p1.cloneCooldown || 0) : Math.ceil(p1.shootCooldown || 0);
+        const s3Cd = isClaudio ? Math.ceil(p1.petCooldown || 0) : Math.ceil(p1.orbitalCooldown || 0);
+        const keySig = `${p1.characterId}|${s1Cd}|${s2Cd}|${s3Cd}`;
+        if (hs.skillsSig !== keySig) {
+          hs.skillsSig = keySig;
+          const chips = isClaudio
+            ? [
+                { k: 'L', ico: '🌀', cd: s1Cd, lbl: s1Cd === 0 ? 'OK' : '0' },
+                { k: 'R', ico: '👻', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
+                { k: 'Ç', ico: '🐾', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
+              ]
+            : [
+                { k: 'L', ico: '🎓', cd: s1Cd, lbl: s1Cd > 0 ? `${s1Cd}s` : 'OK' },
+                { k: 'R', ico: '🎯', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
+                { k: 'Ç', ico: '🛰️', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
+              ];
+          this.hudSkillsBar.innerHTML = chips.map(c =>
+            `<span class="skill-chip ${c.cd > 0 ? 'on-cd' : 'ready'}"><b>${c.k}</b> ${c.ico} <em>${c.lbl}</em></span>`
+          ).join('');
         }
       }
 
@@ -2520,7 +2764,7 @@ class Game {
     if (this.pauseBtn) this.pauseBtn.style.display = 'none';
     this.clearAllTimers();
     audio.stopBGM();
-    audio.announce("GAME OVER");
+    audio.announce('FIM DE JOGO');
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
     const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
     this._currentMapHighScore = best;
@@ -2528,8 +2772,12 @@ class Game {
     const hiEl = document.getElementById('highscore-gameover');
     if (hiEl) {
       hiEl.textContent = isNew
-        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}!`
-        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')}`;
+        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}! (COMBO MÁX: ${this.maxCombo})`
+        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')} · COMBO MÁX: ${this.maxCombo}`;
+    }
+    const cpBtn = document.getElementById('btn-continue-checkpoint');
+    if (cpBtn) {
+      cpBtn.style.display = (this.checkpoint && this.checkpoint.mapId === this.selectedMap) ? 'inline-block' : 'none';
     }
     document.getElementById('gameover-screen').style.display = 'flex';
   }
@@ -2537,11 +2785,12 @@ class Game {
   missionComplete() {
     this.state = 'VICTORY';
     this.isPaused = false;
+    this.checkpoint = null;
     if (this.pauseBtn) this.pauseBtn.style.display = 'none';
     this.clearAllTimers();
     audio.stopBGM();
     audio.playMissionComplete();
-    audio.announce("MISSION ALL OVER");
+    audio.announce('MISSÃO CONCLUÍDA');
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
     const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
     this._currentMapHighScore = best;
@@ -2549,8 +2798,8 @@ class Game {
     const hiEl = document.getElementById('highscore-victory');
     if (hiEl) {
       hiEl.textContent = isNew
-        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}!`
-        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')}`;
+        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}! (COMBO MÁX: ${this.maxCombo})`
+        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')} · COMBO MÁX: ${this.maxCombo}`;
     }
     const sub = document.getElementById('victory-subtitle');
     const nextMapBtn = document.getElementById('btn-next-map');
@@ -2665,7 +2914,9 @@ class Game {
 
     renderer.drawExplosions(this.ctx, cam, this.explosions);
 
-    renderer.drawCinematicFlash(this.ctx, this.cinematicFlash, this.cinematicFlashColor);
+    if (!this.reduceMotion) {
+      renderer.drawCinematicFlash(this.ctx, this.cinematicFlash, this.cinematicFlashColor);
+    }
 
 
     renderer.drawFloatingTexts(this.ctx, cam, this.floatingTexts);

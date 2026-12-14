@@ -8,9 +8,13 @@ class SoundSystem {
     this.sfxGain = null;
     this.isMuted = false;
     this.bgmPlaying = false;
+    this.bgmMode = 'STAGE';
     this.bgmStep = 0;
     this.bgmInterval = null;
+    this._bgmNextNoteTime = 0;
     this.tempo = 135;
+    this.bgmVolume = this._loadSavedNumber('cyber_classica_bgm_vol', 0.35);
+    this.sfxVolume = this._loadSavedNumber('cyber_classica_sfx_vol', 0.80);
     
 
     this.isMobile = (typeof window !== 'undefined') && (
@@ -25,7 +29,10 @@ class SoundSystem {
         try {
           const voices = this.speechSynth.getVoices();
           if (voices && voices.length > 0) {
-            this._cachedDeepVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Male') || v.name.includes('David') || v.name.includes('George') || v.name.includes('Google US English'))) || voices[0];
+            this._cachedDeepVoice =
+              voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt-br')) ||
+              voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt')) ||
+              voices[0];
           }
         } catch (_) {}
       };
@@ -37,10 +44,39 @@ class SoundSystem {
     this._unlocked = false;
     this.homeAudio = null;
     this.homeAudioWanted = false;
-    this.homeTargetVolume = 0.28;
+    this.homeTargetVolume = Math.min(0.65, this.bgmVolume * 0.8);
     this.homeStartOffset = 14;
     this._homeFadeTimer = null;
     this._setupMobileUnlock();
+  }
+
+  _loadSavedNumber(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const n = parseFloat(raw);
+        if (Number.isFinite(n)) return Math.max(0, Math.min(1, n));
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  setBgmVolume(val) {
+    const clamped = Math.max(0, Math.min(1, Number(val)));
+    if (!Number.isFinite(clamped)) return;
+    this.bgmVolume = clamped;
+    this.homeTargetVolume = Math.min(0.65, clamped * 0.8);
+    if (this.bgmGain) this.bgmGain.gain.value = clamped;
+    if (this.homeAudio && !this.isMuted) this.homeAudio.volume = this.homeTargetVolume;
+    try { localStorage.setItem('cyber_classica_bgm_vol', String(clamped)); } catch (_) {}
+  }
+
+  setSfxVolume(val) {
+    const clamped = Math.max(0, Math.min(1, Number(val)));
+    if (!Number.isFinite(clamped)) return;
+    this.sfxVolume = clamped;
+    if (this.sfxGain) this.sfxGain.gain.value = clamped;
+    try { localStorage.setItem('cyber_classica_sfx_vol', String(clamped)); } catch (_) {}
   }
 
   _initHomeAudio() {
@@ -167,11 +203,11 @@ class SoundSystem {
       this.masterGain.connect(this.ctx.destination);
 
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = 0.35;
+      this.bgmGain.gain.value = this.bgmVolume;
       this.bgmGain.connect(this.masterGain);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.8;
+      this.sfxGain.gain.value = this.sfxVolume;
       this.sfxGain.connect(this.masterGain);
 
       const sampleRate = this.ctx.sampleRate;
@@ -261,14 +297,18 @@ class SoundSystem {
       try {
         this.speechSynth.cancel();
         const utter = new SpeechSynthesisUtterance(text);
-        utter.rate = 1.15;
-        utter.pitch = 0.75;
-        utter.volume = 1.0;
+        utter.lang = 'pt-BR';
+        utter.rate = 1.12;
+        utter.pitch = 0.85;
+        utter.volume = Math.min(1.0, this.sfxVolume);
 
         if (!this._cachedDeepVoice) {
           const voices = this.speechSynth.getVoices();
           if (voices && voices.length > 0) {
-            this._cachedDeepVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Male') || v.name.includes('David') || v.name.includes('George') || v.name.includes('Google US English'))) || voices[0];
+            this._cachedDeepVoice =
+              voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt-br')) ||
+              voices.find(v => v.lang && v.lang.toLowerCase().startsWith('pt')) ||
+              voices[0];
           }
         }
         if (this._cachedDeepVoice) utter.voice = this._cachedDeepVoice;
@@ -288,10 +328,6 @@ class SoundSystem {
     try {
       if (this.speechSynth) this.speechSynth.cancel();
     } catch (e) {}
-  }
-
-  stopBossMusic() {
-    this.stopBGM();
   }
 
   playAnnounceJingle() {
@@ -512,28 +548,6 @@ class SoundSystem {
     osc.stop(now + 0.12);
 
     this.playNoise(0.08, 0.4, 3000, 'highpass');
-  }
-
-  playArrowHit() {
-    if (!this.ctx || this.isMuted) return;
-    const now = this.ctx.currentTime;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(1200, now);
-    osc.frequency.exponentialRampToValueAtTime(100, now + 0.08);
-
-    gain.gain.setValueAtTime(0.6, now);
-    gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
-
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-    osc.start(now);
-    osc.stop(now + 0.08);
-
-    this.playNoise(0.06, 0.6, 2200, 'bandpass');
   }
 
   playBowSpecial() {
@@ -1360,74 +1374,121 @@ class SoundSystem {
   }
 
 
+  setBossMusic(isBoss) {
+    const nextMode = isBoss ? 'BOSS' : 'STAGE';
+    if (this.bgmMode === nextMode) return;
+    this.bgmMode = nextMode;
+    this.tempo = isBoss ? 158 : 135;
+    this.bgmStep = 0;
+  }
+
+  _scheduleBGMNote(step, time, stepDuration) {
+    const isBoss = this.bgmMode === 'BOSS';
+    const bassNotes = isBoss
+      ? [82.41, 82.41, 98.00, 82.41, 110.00, 82.41, 116.54, 98.00]
+      : [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+    const leadNotes = isBoss
+      ? [329.63, 392.00, 440.00, 466.16, 440.00, 392.00, 329.63, 293.66]
+      : [220, 261.63, 293.66, 329.63, 392.00, 329.63, 293.66, 261.63];
+
+    const bFreq = bassNotes[step % bassNotes.length];
+    const bassOsc = this.ctx.createOscillator();
+    const bassGain = this.ctx.createGain();
+    bassOsc.type = 'sawtooth';
+    bassOsc.frequency.setValueAtTime(bFreq, time);
+    bassGain.gain.setValueAtTime(isBoss ? 0.24 : 0.2, time);
+    bassGain.gain.exponentialRampToValueAtTime(0.01, time + stepDuration * 0.88);
+    bassOsc.connect(bassGain);
+    bassGain.connect(this.bgmGain);
+    bassOsc.start(time);
+    bassOsc.stop(time + stepDuration * 0.9);
+
+    const kickBeat = isBoss ? (step % 2 === 0) : (step % 4 === 0);
+    const snareBeat = isBoss ? (step % 4 === 2) : (step % 4 === 2);
+
+    if (kickBeat) {
+      const kickOsc = this.ctx.createOscillator();
+      const kickGain = this.ctx.createGain();
+      kickOsc.frequency.setValueAtTime(isBoss ? 165 : 140, time);
+      kickOsc.frequency.exponentialRampToValueAtTime(30, time + 0.09);
+      kickGain.gain.setValueAtTime(isBoss ? 0.4 : 0.35, time);
+      kickGain.gain.linearRampToValueAtTime(0.01, time + 0.09);
+      kickOsc.connect(kickGain);
+      kickGain.connect(this.bgmGain);
+      kickOsc.start(time);
+      kickOsc.stop(time + 0.095);
+    }
+
+    if (snareBeat && this._noiseBuffer) {
+      const nSrc = this.ctx.createBufferSource();
+      nSrc.buffer = this._noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(isBoss ? 1500 : 1200, time);
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(isBoss ? 0.16 : 0.12, time);
+      nGain.gain.exponentialRampToValueAtTime(0.005, time + 0.075);
+      nSrc.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.bgmGain);
+      nSrc.start(time);
+      nSrc.stop(time + 0.08);
+    }
+
+    if (isBoss || step % 2 === 0) {
+      const lIdx = isBoss ? (step % leadNotes.length) : (Math.floor(step / 2) % leadNotes.length);
+      const lFreq = leadNotes[lIdx];
+      const leadOsc = this.ctx.createOscillator();
+      const leadGain = this.ctx.createGain();
+      leadOsc.type = isBoss ? 'sawtooth' : 'square';
+      leadOsc.frequency.setValueAtTime(lFreq, time);
+      const dur = stepDuration * (isBoss ? 0.95 : 1.45);
+      leadGain.gain.setValueAtTime(isBoss ? 0.1 : 0.085, time);
+      leadGain.gain.exponentialRampToValueAtTime(0.005, time + dur);
+      leadOsc.connect(leadGain);
+      leadGain.connect(this.bgmGain);
+      leadOsc.start(time);
+      leadOsc.stop(time + dur + 0.01);
+    }
+  }
+
   _startBGMLoop() {
     if (this.bgmInterval || !this.ctx) return;
-    const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
-    const leadNotes = [220, 261.63, 293.66, 329.63, 392.00, 329.63, 293.66, 261.63];
-    const stepDuration = 60 / (this.tempo * 2);
+    this._bgmNextNoteTime = this.ctx.currentTime + 0.04;
 
+    // Lookahead scheduler: rock-solid Web Audio timing with zero setInterval drift!
     this.bgmInterval = setInterval(() => {
-      if (!this.bgmPlaying || !this.ctx || this.isMuted || this.ctx.state !== 'running') return;
+      if (!this.bgmPlaying || !this.ctx || this.isMuted || this.ctx.state !== 'running') {
+        if (this.ctx) this._bgmNextNoteTime = this.ctx.currentTime + 0.05;
+        return;
+      }
+      const stepDuration = 60 / (this.tempo * 2);
       const now = this.ctx.currentTime;
-
-      const bFreq = bassNotes[this.bgmStep % bassNotes.length];
-      const bassOsc = this.ctx.createOscillator();
-      const bassGain = this.ctx.createGain();
-      bassOsc.type = 'sawtooth';
-      bassOsc.frequency.setValueAtTime(bFreq, now);
-
-      bassGain.gain.setValueAtTime(0.2, now);
-      bassGain.gain.exponentialRampToValueAtTime(0.01, now + stepDuration * 0.9);
-
-      bassOsc.connect(bassGain);
-      bassGain.connect(this.bgmGain);
-      bassOsc.start(now);
-      bassOsc.stop(now + stepDuration * 0.9);
-
-      if (this.bgmStep % 4 === 0) {
-        const kickOsc = this.ctx.createOscillator();
-        const kickGain = this.ctx.createGain();
-        kickOsc.frequency.setValueAtTime(140, now);
-        kickOsc.frequency.exponentialRampToValueAtTime(30, now + 0.1);
-        kickGain.gain.setValueAtTime(0.35, now);
-        kickGain.gain.linearRampToValueAtTime(0.01, now + 0.1);
-        kickOsc.connect(kickGain);
-        kickGain.connect(this.bgmGain);
-        kickOsc.start(now);
-        kickOsc.stop(now + 0.1);
-      } else if (this.bgmStep % 4 === 2) {
-        this.playNoise(0.08, 0.15, 1200, 'bandpass');
+      if (this._bgmNextNoteTime < now - 0.2) {
+        this._bgmNextNoteTime = now + 0.03;
       }
-
-      if (this.bgmStep % 2 === 0) {
-        const lFreq = leadNotes[(Math.floor(this.bgmStep / 2)) % leadNotes.length];
-        const leadOsc = this.ctx.createOscillator();
-        const leadGain = this.ctx.createGain();
-        leadOsc.type = 'square';
-        leadOsc.frequency.setValueAtTime(lFreq, now);
-
-        leadGain.gain.setValueAtTime(0.09, now);
-        leadGain.gain.exponentialRampToValueAtTime(0.005, now + stepDuration * 1.5);
-
-        leadOsc.connect(leadGain);
-        leadGain.connect(this.bgmGain);
-        leadOsc.start(now);
-        leadOsc.stop(now + stepDuration * 1.5);
+      const lookaheadEnd = now + 0.14;
+      while (this._bgmNextNoteTime < lookaheadEnd) {
+        this._scheduleBGMNote(this.bgmStep, this._bgmNextNoteTime, stepDuration);
+        this._bgmNextNoteTime += stepDuration;
+        this.bgmStep++;
       }
-
-      this.bgmStep++;
-    }, stepDuration * 1000);
+    }, 45);
   }
 
   startBGM() {
     if (this.bgmPlaying || !this.ctx) return;
     this.bgmPlaying = true;
+    this.bgmMode = 'STAGE';
+    this.tempo = 135;
     this.bgmStep = 0;
     this._startBGMLoop();
   }
 
   stopBGM() {
     this.bgmPlaying = false;
+    this.bgmMode = 'STAGE';
+    this.tempo = 135;
     if (this.bgmInterval) {
       clearInterval(this.bgmInterval);
       this.bgmInterval = null;

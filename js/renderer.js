@@ -10,6 +10,7 @@ class GameRenderer {
       ('ontouchstart' in window)
     );
     this._bgCacheOrder = [];
+    this._gradCache = new WeakMap();
     this._map1BossesRequested = false;
     this._map2BossesRequested = false;
 
@@ -738,200 +739,16 @@ class GameRenderer {
 
 
 
-  draw3DBox(ctx, x, y, w, h, depth, vpX, vpY, colors) {
-    const bxL = x + (vpX - x) * depth;
-    const bxR = (x + w) + (vpX - (x + w)) * depth;
-    const byT = y + (vpY - y) * depth;
-    const byB = (y + h) + (vpY - (y + h)) * depth;
-
-    if (y > vpY && colors.top) {
-      ctx.fillStyle = colors.top;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(bxR, byT);
-      ctx.lineTo(bxL, byT);
-      ctx.closePath();
-      ctx.fill();
-    } else if (y + h < vpY && colors.bottom) {
-      ctx.fillStyle = colors.bottom;
-      ctx.beginPath();
-      ctx.moveTo(x, y + h);
-      ctx.lineTo(x + w, y + h);
-      ctx.lineTo(bxR, byB);
-      ctx.lineTo(bxL, byB);
-      ctx.closePath();
-      ctx.fill();
+  _getCachedGrad(ctx, key, factory) {
+    let map = this._gradCache.get(ctx);
+    if (!map) {
+      map = Object.create(null);
+      this._gradCache.set(ctx, map);
     }
-
-    const cx = x + w * 0.5;
-    if (cx < vpX && x + w < vpX) {
-      ctx.fillStyle = colors.sideRight || colors.sideLeft || '#0a0e1a';
-      ctx.beginPath();
-      ctx.moveTo(x + w, y);
-      ctx.lineTo(bxR, byT);
-      ctx.lineTo(bxR, byB);
-      ctx.lineTo(x + w, y + h);
-      ctx.closePath();
-      ctx.fill();
-
-      if (colors.edge) {
-        ctx.strokeStyle = colors.edge;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x + w, y);
-        ctx.lineTo(bxR, byT);
-        ctx.lineTo(bxR, byB);
-        ctx.stroke();
-      }
-
-      if (colors.windowColor && Math.abs(bxR - (x + w)) > 7) {
-        ctx.fillStyle = colors.windowColor;
-        ctx.globalAlpha = 0.55;
-        for (let f = 0.16; f < 0.88; f += 0.18) {
-          const fy0 = y + h * f;
-          const by0 = byT + (byB - byT) * f;
-          ctx.beginPath();
-          ctx.moveTo(x + w + (bxR - (x + w)) * 0.25, fy0 + (by0 - fy0) * 0.25);
-          ctx.lineTo(x + w + (bxR - (x + w)) * 0.78, fy0 + (by0 - fy0) * 0.78);
-          ctx.lineTo(x + w + (bxR - (x + w)) * 0.78, fy0 + (by0 - fy0) * 0.78 + 5);
-          ctx.lineTo(x + w + (bxR - (x + w)) * 0.25, fy0 + (by0 - fy0) * 0.25 + 6);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-      }
-    } else if (cx > vpX && x > vpX) {
-      ctx.fillStyle = colors.sideLeft || colors.sideRight || '#070a14';
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(bxL, byT);
-      ctx.lineTo(bxL, byB);
-      ctx.lineTo(x, y + h);
-      ctx.closePath();
-      ctx.fill();
-
-      if (colors.edge) {
-        ctx.strokeStyle = colors.edge;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(bxL, byT);
-        ctx.lineTo(bxL, byB);
-        ctx.stroke();
-      }
-
-      if (colors.windowColor && Math.abs(x - bxL) > 7) {
-        ctx.fillStyle = colors.windowColor;
-        ctx.globalAlpha = 0.45;
-        for (let f = 0.16; f < 0.88; f += 0.18) {
-          const fy0 = y + h * f;
-          const by0 = byT + (byB - byT) * f;
-          ctx.beginPath();
-          ctx.moveTo(x + (bxL - x) * 0.25, fy0 + (by0 - fy0) * 0.25);
-          ctx.lineTo(x + (bxL - x) * 0.78, fy0 + (by0 - fy0) * 0.78);
-          ctx.lineTo(x + (bxL - x) * 0.78, fy0 + (by0 - fy0) * 0.78 + 5);
-          ctx.lineTo(x + (bxL - x) * 0.25, fy0 + (by0 - fy0) * 0.25 + 6);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-      }
+    if (!map[key]) {
+      map[key] = factory(ctx);
     }
-
-    ctx.fillStyle = colors.front;
-    ctx.fillRect(x, y, w, h);
-
-    if (colors.edge) {
-      ctx.strokeStyle = colors.edge;
-      ctx.lineWidth = 1.4;
-      ctx.strokeRect(x, y, w, h);
-    }
-  }
-
-  draw3DPerspectiveFloor(ctx, camX, canvasWidth, groundY, horizonY, vpX, palette) {
-    const floorGrad = ctx.createLinearGradient(0, horizonY, 0, groundY);
-    floorGrad.addColorStop(0, palette.far);
-    floorGrad.addColorStop(0.45, palette.mid);
-    floorGrad.addColorStop(1, palette.near);
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, horizonY, canvasWidth, groundY - horizonY);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, horizonY, canvasWidth, groundY - horizonY);
-    ctx.clip();
-
-    const spacing = 88;
-    const scrollOffset = ((camX * 0.88) % spacing + spacing) % spacing;
-    ctx.lineWidth = 1.3;
-    for (let i = -14; i <= 26; i++) {
-      const xBottom = i * spacing - scrollOffset;
-      const xHorizon = vpX + (xBottom - vpX) * 0.11;
-      ctx.strokeStyle = (Math.abs(i) % 3 === 0) ? palette.lineSecondary : palette.linePrimary;
-      ctx.beginPath();
-      ctx.moveTo(xHorizon, horizonY);
-      ctx.lineTo(xBottom, groundY);
-      ctx.stroke();
-    }
-
-    const spanY = groundY - horizonY;
-    const zScroll = (this.time * 0.65) % 1;
-    for (let k = 0; k < 11; k++) {
-      const z = 1.0 + (k + zScroll) * 0.58;
-      const py = horizonY + spanY / z;
-      const alpha = Math.max(0.08, Math.min(0.65, 1.15 / z));
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = (k % 2 === 0) ? palette.linePrimary : palette.lineSecondary;
-      ctx.lineWidth = Math.max(0.8, 2.2 / z);
-      ctx.beginPath();
-      ctx.moveTo(0, py);
-      ctx.lineTo(canvasWidth, py);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-
-    const laneY = horizonY + spanY * 0.52;
-    ctx.strokeStyle = palette.glow;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([28, 22]);
-    ctx.lineDashOffset = camX * 0.65;
-    ctx.beginPath();
-    ctx.moveTo(0, laneY);
-    ctx.lineTo(canvasWidth, laneY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    const hGlow = ctx.createLinearGradient(0, horizonY - 26, 0, horizonY + 34);
-    hGlow.addColorStop(0, 'rgba(0,0,0,0)');
-    hGlow.addColorStop(0.5, palette.glow);
-    hGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.42;
-    ctx.fillStyle = hGlow;
-    ctx.fillRect(0, horizonY - 26, canvasWidth, 60);
-    ctx.globalAlpha = 1;
-
-    ctx.restore();
-  }
-
-  draw3DHoloGyro(ctx, cx, cy, baseRadius, color1, color2) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    for (let r = 0; r < 3; r++) {
-      const rad = baseRadius + r * 22;
-      const tilt = 0.28 + 0.18 * Math.sin(this.time * (0.9 + r * 0.35) + r);
-      const rot = this.time * (0.55 + r * 0.25) * (r % 2 === 0 ? 1 : -1);
-      ctx.save();
-      ctx.rotate(rot);
-      ctx.strokeStyle = r % 2 === 0 ? color1 : color2;
-      ctx.lineWidth = 2.2 - r * 0.4;
-      ctx.setLineDash(r === 1 ? [14, 10] : []);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rad, Math.max(8, rad * tilt), 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
+    return map[key];
   }
 
   drawParallaxBackground(ctx, camera, canvasWidth, canvasHeight, mapWidth, mapId = 1) {
@@ -1012,10 +829,13 @@ class GameRenderer {
       }
       this.drawLivingWarzoneFX(ctx, sectorKey, scrollX, canvasWidth, canvasHeight, t, true);
     } else {
-      const fallback = ctx.createLinearGradient(0, 0, 0, canvasHeight);
-      fallback.addColorStop(0, '#120c18');
-      fallback.addColorStop(0.65, '#4a2518');
-      fallback.addColorStop(1, '#1c1613');
+      const fallback = this._getCachedGrad(ctx, `fallback_${canvasHeight}`, (c) => {
+        const g = c.createLinearGradient(0, 0, 0, canvasHeight);
+        g.addColorStop(0, '#120c18');
+        g.addColorStop(0.65, '#4a2518');
+        g.addColorStop(1, '#1c1613');
+        return g;
+      });
       ctx.fillStyle = fallback;
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     }
@@ -1213,12 +1033,18 @@ class GameRenderer {
 
     if (sectorKey === 'tokyo') {
       const neonPulse = 0.8 + Math.sin(t * 4.5) * 0.2;
-      const glow = ctx.createRadialGradient(canvasWidth * 0.3, groundY - 120, 10, canvasWidth * 0.3, groundY - 120, 220 * neonPulse);
-      glow.addColorStop(0, 'rgba(255, 0, 128, 0.14)');
-      glow.addColorStop(0.6, 'rgba(0, 217, 255, 0.08)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      const glow = this._getCachedGrad(ctx, `tokyo_${canvasWidth}_${groundY}`, (c) => {
+        const g = c.createRadialGradient(canvasWidth * 0.3, groundY - 120, 10, canvasWidth * 0.3, groundY - 120, 220);
+        g.addColorStop(0, 'rgba(255, 0, 128, 0.14)');
+        g.addColorStop(0.6, 'rgba(0, 217, 255, 0.08)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        return g;
+      });
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * neonPulse;
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, canvasWidth, groundY);
+      ctx.globalAlpha = prevA;
 
       for (let r = 0; r < 26; r++) {
         const rx = snap((((r * 61 + t * 90 - scrollX * 0.26) % canvasWidth) + canvasWidth) % canvasWidth);
@@ -1293,11 +1119,17 @@ class GameRenderer {
 
     if (sectorKey === 'egypt') {
       const flicker = 0.85 + Math.sin(t * 12) * 0.15;
-      const sunGlow = ctx.createRadialGradient(canvasWidth * 0.62, canvasHeight * 0.28, 8, canvasWidth * 0.62, canvasHeight * 0.28, canvasHeight * 0.38 * flicker);
-      sunGlow.addColorStop(0, 'rgba(253, 224, 71, 0.16)');
-      sunGlow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      const sunGlow = this._getCachedGrad(ctx, `egypt_${canvasWidth}_${canvasHeight}`, (c) => {
+        const g = c.createRadialGradient(canvasWidth * 0.62, canvasHeight * 0.28, 8, canvasWidth * 0.62, canvasHeight * 0.28, canvasHeight * 0.38);
+        g.addColorStop(0, 'rgba(253, 224, 71, 0.16)');
+        g.addColorStop(1, 'rgba(234, 88, 12, 0)');
+        return g;
+      });
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * flicker;
       ctx.fillStyle = sunGlow;
       ctx.fillRect(0, 0, canvasWidth, groundY);
+      ctx.globalAlpha = prevA;
 
       this.warzoneEmbers.forEach((e, idx) => {
         const ex = snap((((e.xFrac * canvasWidth + t * 55 * e.sway - scrollX * 0.32) % canvasWidth) + canvasWidth) % canvasWidth);
@@ -1310,11 +1142,17 @@ class GameRenderer {
 
     if (sectorKey === 'newyork') {
       const firePulse = 0.82 + Math.sin(t * 6.5) * 0.18;
-      const fireGlow = ctx.createRadialGradient(canvasWidth * 0.5, canvasHeight * 0.35, 12, canvasWidth * 0.5, canvasHeight * 0.35, canvasHeight * 0.48 * firePulse);
-      fireGlow.addColorStop(0, 'rgba(255, 68, 0, 0.18)');
-      fireGlow.addColorStop(1, 'rgba(127, 29, 29, 0)');
+      const fireGlow = this._getCachedGrad(ctx, `ny_${canvasWidth}_${canvasHeight}`, (c) => {
+        const g = c.createRadialGradient(canvasWidth * 0.5, canvasHeight * 0.35, 12, canvasWidth * 0.5, canvasHeight * 0.35, canvasHeight * 0.48);
+        g.addColorStop(0, 'rgba(255, 68, 0, 0.18)');
+        g.addColorStop(1, 'rgba(127, 29, 29, 0)');
+        return g;
+      });
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * firePulse;
       ctx.fillStyle = fireGlow;
       ctx.fillRect(0, 0, canvasWidth, groundY);
+      ctx.globalAlpha = prevA;
 
       const nyOffsets = [0.22, 0.52, 0.80];
       this.warzoneSmoke.forEach(s => {
@@ -3427,6 +3265,7 @@ class GameRenderer {
 
 
   drawSlug(ctx, camera, slug, driverChar = 'claudio') {
+    if (slug.x + slug.width < camera.x - 120 || slug.x > camera.x + 1080) return;
     ctx.save();
     ctx.translate(slug.x - camera.x + slug.width / 2, slug.y - camera.y + slug.height / 2);
     ctx.scale(slug.facing, 1);
@@ -3640,6 +3479,7 @@ class GameRenderer {
 
 
   drawEnemy(ctx, camera, e) {
+    if (e.x + e.width < camera.x - 120 || e.x > camera.x + 1080) return;
     const s = this.enemySprites;
     if (s && s.loaded) {
       ctx.save();
@@ -4099,6 +3939,7 @@ class GameRenderer {
 
 
   drawPOW(ctx, camera, pow) {
+    if (pow.x + pow.width < camera.x - 100 || pow.x > camera.x + 1060) return;
     ctx.save();
     ctx.translate(pow.x - camera.x + pow.width / 2, pow.y - camera.y + pow.height / 2);
     ctx.scale(pow.facing, 1);
@@ -5802,10 +5643,14 @@ class GameRenderer {
 
 
   drawPickups(ctx, camera, pickups) {
+    if (!pickups || pickups.length === 0) return;
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
+    const minVisX = camera.x - 60;
+    const maxVisX = camera.x + 1020;
 
     pickups.forEach(item => {
+      if (item.x < minVisX || item.x > maxVisX) return;
       ctx.save();
       const bob = Math.sin(this.time * 6 + item.x) * 4;
       ctx.translate(item.x, item.y + bob);

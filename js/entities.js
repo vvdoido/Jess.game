@@ -12,6 +12,20 @@ function resolveGameInstance(...candidates) {
   return window.game || window.gameEngine || null;
 }
 
+function awardCombatPoints(game, basePoints, x, y, label = null, color = '#ffcc00', size = 13) {
+  if (!game) return basePoints;
+  const total = typeof game.awardScore === 'function'
+    ? game.awardScore(basePoints)
+    : (() => {
+        if (game.players) game.players.forEach(p => { p.score += basePoints; });
+        return basePoints;
+      })();
+  if (x !== undefined && y !== undefined) {
+    game.addFloatingText(x, y, label ? `${label} +${total}` : `+${total}`, color, size);
+  }
+  return total;
+}
+
 class Player {
   constructor(x, y, characterId = 'claudio', playerIndex = 0) {
     this.x = x;
@@ -55,6 +69,7 @@ class Player {
     this.ammo = Infinity;
     this.shootCooldown = 0;
     this.shootRecoil = false;
+    this.shootRecoilTimer = 0;
     this.shootFlashTimer = 0;
     this.meleeTimer = 0;
     this.meleeComboStep = 0;
@@ -101,21 +116,6 @@ class Player {
       this.damageResistance = 0.82;
       this.maxHp = 120;
       this.hp = 120;
-    } else if (this.characterId === 'marco') {
-
-      this.speed = 4.2;
-      this.fireRateMultiplier = 1.25;
-    } else if (this.characterId === 'tarma') {
-
-      this.speed = 4.2;
-      this.damageResistance = 0.85;
-      this.slugBonus = true;
-    } else if (this.characterId === 'fio') {
-
-      this.speed = 4.2;
-      this.weapon = 'HMG';
-      this.ammo = 300;
-      this.pickupMultiplier = 1.5;
     }
 
 
@@ -129,9 +129,11 @@ class Player {
 
   update(dt, input, game) {
     if (this.isDead) {
-      this.respawnTimer -= dt;
-      if (this.respawnTimer <= 0) {
-        this.respawn(game);
+      if (this.lives > 0) {
+        this.respawnTimer -= dt;
+        if (this.respawnTimer <= 0) {
+          this.respawn(game);
+        }
       }
       return;
     }
@@ -160,6 +162,10 @@ class Player {
 
 
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
+    if (this.shootRecoilTimer > 0) {
+      this.shootRecoilTimer -= dt;
+      if (this.shootRecoilTimer <= 0) this.shootRecoil = false;
+    }
     if (this.shootFlashTimer > 0) this.shootFlashTimer -= dt;
     if (this.meleeTimer > 0) this.meleeTimer -= dt;
     if (this.studentCooldown > 0) this.studentCooldown = Math.max(0, this.studentCooldown - dt);
@@ -1077,7 +1083,7 @@ class Player {
     this.shootCooldown = fireDelay;
     this.shootFlashTimer = 0.06;
     this.shootRecoil = true;
-    setTimeout(() => { this.shootRecoil = false; }, 70);
+    this.shootRecoilTimer = 0.07;
 
 
     let spawnX = this.x + (this.facing === 1 ? this.width + 4 : -4);
@@ -1187,7 +1193,7 @@ class Player {
         const spreadAngle = (Math.random() - 0.5) * 0.08;
         const hmgDx = dx * Math.cos(spreadAngle) - dy * Math.sin(spreadAngle);
         const hmgDy = dx * Math.sin(spreadAngle) + dy * Math.cos(spreadAngle);
-        game.projectiles.push(new Projectile(sx, sy, hmgDx * 16, hmgDy * 16, 'bullet', 22, true, 4.5));
+        game.projectiles.push(new Projectile(sx, sy, hmgDx * 18, hmgDy * 18, 'bullet', 72, true, 4.5));
         game.triggerScreenShake(1.5, 0.05);
         break;
 
@@ -1197,16 +1203,16 @@ class Player {
           const sAngle = i * 0.09;
           const sdx = dx * Math.cos(sAngle) - dy * Math.sin(sAngle);
           const sdy = dx * Math.sin(sAngle) + dy * Math.cos(sAngle);
-          const pelletSpeed = 13 + Math.random() * 3;
-          game.projectiles.push(new Projectile(sx, sy, sdx * pelletSpeed, sdy * pelletSpeed, 'shotgun', 38, true, 5, 0.35));
+          const pelletSpeed = 14 + Math.random() * 3;
+          game.projectiles.push(new Projectile(sx, sy, sdx * pelletSpeed, sdy * pelletSpeed, 'shotgun', 56, true, 5, 0.38));
         }
         game.triggerScreenShake(5, 0.15);
         break;
 
       case 'ROCKET':
         audio.playShootRocket();
-        game.projectiles.push(new Projectile(sx, sy, dx * 9, dy * 9, 'rocket', 90, true, 6, 2.5, true));
-        game.triggerScreenShake(3, 0.1);
+        game.projectiles.push(new Projectile(sx, sy, dx * 10.5, dy * 10.5, 'rocket', 340, true, 6.5, 2.5, true));
+        game.triggerScreenShake(3.5, 0.1);
         break;
 
       case 'FLAME':
@@ -1215,14 +1221,14 @@ class Player {
           const fAngle = (Math.random() - 0.5) * 0.2;
           const fdx = dx * Math.cos(fAngle) - dy * Math.sin(fAngle);
           const fdy = dx * Math.sin(fAngle) + dy * Math.cos(fAngle);
-          game.projectiles.push(new Projectile(sx, sy, fdx * (8 + Math.random() * 3), fdy * (8 + Math.random() * 3), 'flame', 15, true, 10 + Math.random() * 6, 0.3));
+          game.projectiles.push(new Projectile(sx, sy, fdx * (8.5 + Math.random() * 3), fdy * (8.5 + Math.random() * 3), 'flame', 48, true, 10 + Math.random() * 6, 0.34));
         }
         break;
 
       case 'LASER':
         audio.playShootLaser();
-        game.projectiles.push(new Projectile(sx, sy, dx * 20, dy * 20, 'laser', 28, true, 4, 0.8));
-        game.triggerScreenShake(1, 0.05);
+        game.projectiles.push(new Projectile(sx, sy, dx * 22, dy * 22, 'laser', 68, true, 4.5, 0.85));
+        game.triggerScreenShake(1.2, 0.05);
         break;
 
       default:
@@ -1274,31 +1280,7 @@ class Player {
     const gvx = this.facing * 7 + this.vx * 0.5;
     const gvy = -7;
     game.projectiles.push(new Projectile(this.x + this.width / 2, this.y + 10, gvx, gvy, 'grenade', 140, true, 6, 1.8, false, true));
-    game.addFloatingText(this.x, this.y - 12, 'BOMB!', '#ff3300');
-  }
-
-  checkMeleeAttack(game) {
-
-    if (this.weapon === 'AXE') return false;
-
-    const meleeRange = this.meleeRange || 40;
-    const nearbyEnemy = game.enemies.find(e => {
-      const dist = Math.hypot((e.x + e.width / 2) - (this.x + this.width / 2), (e.y + e.height / 2) - (this.y + this.height / 2));
-      return dist < meleeRange && Math.abs(e.y - this.y) < 35;
-    });
-
-    if (nearbyEnemy && this.meleeTimer <= 0) {
-      this.meleeTimer = 0.3;
-      audio.playMeleeSlash();
-      const dmg = this.meleeDamage || 75;
-      nearbyEnemy.takeDamage(dmg, Math.atan2(0, this.facing), game);
-      const slashText = this.characterId === 'jessica' ? 'PHANTOM KICK!' : 'SLASH!';
-      const slashColor = this.characterId === 'jessica' ? '#c084fc' : '#00d9ff';
-      game.addFloatingText(nearbyEnemy.x, nearbyEnemy.y - 10, slashText, slashColor);
-      game.triggerScreenShake(3, 0.08);
-      return true;
-    }
-    return false;
+    game.addFloatingText(this.x, this.y - 12, 'BOMBA!', '#ff3300');
   }
 
   tryEnterSlug(game) {
@@ -1363,10 +1345,14 @@ class Player {
     if (this.isSpinning || this.isExecuting) {
       amount *= 0.8;
     }
+    if (typeof game.getDifficultyModifiers === 'function') {
+      amount *= game.getDifficultyModifiers().enemyDmgMult;
+    }
 
     this.hp -= amount;
     this.isInvulnerable = true;
     this.invulnerableTimer = 0.90;
+    if (typeof game.resetCombo === 'function') game.resetCombo();
     audio.playHit();
     game.triggerScreenShake(4, 0.12);
     game.spawnBlood(this.x + this.width / 2, this.y + this.height / 2);
@@ -1378,18 +1364,20 @@ class Player {
 
   die(game) {
     this.isDead = true;
-    this.lives--;
+    this.hp = 0;
+    this.lives = Math.max(0, this.lives - 1);
     this.respawnTimer = 2.5;
+    if (typeof game.resetCombo === 'function') game.resetCombo();
     game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 40);
     audio.playExplosion(false);
 
-    if (this.lives < 0) {
-
+    if (this.lives <= 0) {
       game.checkAllPlayersDead();
     }
   }
 
   respawn(game) {
+    if (this.lives <= 0) return;
     this.isDead = false;
     this.hp = this.maxHp || 100;
     
@@ -1405,10 +1393,6 @@ class Player {
       this.ammo = Infinity;
       this.headshotCount = 0;
       this.grenades = 12;
-    } else if (this.characterId === 'fio') {
-      this.weapon = 'HMG';
-      this.ammo = 150;
-      this.grenades = 10;
     } else {
       this.weapon = 'PISTOL';
       this.ammo = Infinity;
@@ -2132,6 +2116,8 @@ class Enemy {
     if (this.type === 'drone') {
       const targetOffset = absDist > 120 ? Math.sign(distToPlayer) * this.speed : -Math.sign(distToPlayer) * this.speed * 0.4;
       this.x += targetOffset;
+      const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+      this.x = Math.max(8, Math.min(maxMapW - this.width - 8, this.x));
       this.y = this.baseY + Math.sin(game.time * 4.6 + this.id * 6) * 38 + Math.cos(game.time * 2.3 + this.id) * 14;
 
       if (this.shootTimer <= 0 && absDist < 560) {
@@ -2164,6 +2150,14 @@ class Enemy {
       this.vy += 0.52;
       if (this.vy > 14) this.vy = 14;
       this.x += this.vx;
+      const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+      if (this.x < 8) {
+        this.x = 8;
+        if (this.vx < 0) this.vx = 0;
+      } else if (this.x > maxMapW - this.width - 8) {
+        this.x = maxMapW - this.width - 8;
+        if (this.vx > 0) this.vx = 0;
+      }
       game.resolveHorizontalCollision(this);
       this.y += this.vy;
       this.onGround = false;
@@ -2274,6 +2268,7 @@ class Enemy {
 
     this.hp -= amount;
     this.flashTimer = 0.08;
+    if (typeof game.registerComboHit === 'function') game.registerComboHit();
     game.spawnBlood(this.x + this.width / 2, this.y + this.height / 2);
 
     if (this.hp <= 0) {
@@ -2283,8 +2278,7 @@ class Enemy {
 
   die(game) {
     this.hp = 0;
-    game.players.forEach(p => { p.score += this.scoreValue; });
-    game.addFloatingText(this.x, this.y - 12, `+${this.scoreValue}`, '#ffcc00');
+    awardCombatPoints(game, this.scoreValue, this.x, this.y - 12, null, '#ffcc00', 12);
     game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 28);
     audio.playExplosion(false);
 
@@ -2311,8 +2305,8 @@ class Boss {
 
 
 
-    this.hp = 21000;
-    this.maxHp = 21000;
+    this.hp = 18000;
+    this.maxHp = 18000;
     this.flashTimer = 0;
     this.phase = 1;
     this.isDead = false;
@@ -2848,13 +2842,12 @@ class Boss {
 
   takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
-    const game = (arg2 && typeof arg2 === 'object' && arg2.spawnSpark) ? arg2 : (arg3 && typeof arg3 === 'object' && arg3.spawnSpark ? arg3 : (window.game || window.gameEngine || null));
-
-
+    const game = resolveGameInstance(arg2, arg3);
 
     const effectiveDamage = amount >= 300 ? Math.round(amount * 0.35) : Math.round(amount * 0.85);
     this.hp -= effectiveDamage;
     this.flashTimer = 0.08;
+    if (game && typeof game.registerComboHit === 'function') game.registerComboHit();
     const impactStrength = Math.min(1, effectiveDamage / 360);
     this.recoilX += (this.facing === -1 ? 3 : -3) * (1 + impactStrength * 1.8);
     this.impactWobble = Math.min(1.2, this.impactWobble + impactStrength);
@@ -2882,30 +2875,17 @@ class Boss {
     this.cinematicOpacity = 1;
     this.cinematicTilt = this.facing * 0.035;
     const g = game || window.game || window.gameEngine;
-    const finaleRunId = g ? g.runId : null;
-    if (g && g.players) {
-      g.players.forEach(p => { p.score += 50000; });
-    }
-    if (g && g.addFloatingText) {
-      g.addFloatingText(this.x + this.width / 2, this.y - 25, '👑 MECHAGODZILLA DESTROYED! +50000 👑', '#ffcc00', 18);
-    }
+    if (g && typeof g.triggerHitStop === 'function') g.triggerHitStop(0.045);
+    awardCombatPoints(g, 50000, this.x + this.width / 2, this.y - 25, '👑 MECHAGODZILLA DESTRUÍDO!', '#ffcc00', 18);
     audio.playMechaRoar();
 
-
-    if (g && !g.activeTimers) g.activeTimers = [];
-    
     for (let i = 0; i < 10; i++) {
-      const timerId = setTimeout(() => {
-        if (g && g.runId === finaleRunId && g.spawnExplosion) {
+      if (g && typeof g.scheduleGameTask === 'function') {
+        g.scheduleGameTask(i * 0.11, () => {
           g.spawnExplosion(this.x + Math.random() * this.width, this.y + Math.random() * this.height, 65 + Math.random() * 45);
           audio.playExplosion(true);
-          if (g.triggerScreenShake) g.triggerScreenShake(11, 0.3);
-        }
-      }, i * 110);
-      
-
-      if (g && g.activeTimers) {
-        g.activeTimers.push(timerId);
+          g.triggerScreenShake(11, 0.3);
+        });
       }
     }
 
@@ -3077,8 +3057,8 @@ class KingGhidorahBoss {
     this.height = 250;
     this.spriteScale = 1.7;
 
-    this.hp = 26000;
-    this.maxHp = 26000;
+    this.hp = 22000;
+    this.maxHp = 22000;
     this.flashTimer = 0;
     this.phase = 1;
     this.isDead = false;
@@ -3589,10 +3569,11 @@ class KingGhidorahBoss {
 
   takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
-    const game = (arg2 && typeof arg2 === 'object' && arg2.spawnSpark) ? arg2 : (arg3 && typeof arg3 === 'object' && arg3.spawnSpark ? arg3 : (window.game || window.gameEngine || null));
+    const game = resolveGameInstance(arg2, arg3);
     const effectiveDamage = amount >= 300 ? Math.round(amount * 0.42) : Math.round(amount * 0.82);
     this.hp -= effectiveDamage;
     this.flashTimer = 0.08;
+    if (game && typeof game.registerComboHit === 'function') game.registerComboHit();
     this.recoilX += (this.facing === -1 ? 2.5 : -2.5);
 
     if (game && game.spawnSpark) {
@@ -3613,28 +3594,21 @@ class KingGhidorahBoss {
     this.y = this.groundY;
 
     const g = game || window.game || window.gameEngine;
-    const finaleRunId = g ? g.runId : null;
-    if (g && g.players) {
-      g.players.forEach(p => { p.score += 100000; });
-    }
-    if (g && g.addFloatingText) {
-      g.addFloatingText(this.x + this.width / 2, this.y - 35, '👑 KING GHIDORAH DERROTADO! +100000 👑', '#ffd700', 20);
-    }
+    if (g && typeof g.triggerHitStop === 'function') g.triggerHitStop(0.045);
+    awardCombatPoints(g, 100000, this.x + this.width / 2, this.y - 35, '👑 KING GHIDORAH DERROTADO!', '#ffd700', 20);
     audio.playGhidorahRoar();
 
-
     for (let i = 0; i < 14; i++) {
-      setTimeout(() => {
-        if (g && g.runId === finaleRunId && g.spawnExplosion) {
+      if (g && typeof g.scheduleGameTask === 'function') {
+        g.scheduleGameTask(i * 0.11, () => {
           const ex = this.x + Math.random() * this.width;
           const ey = this.y + Math.random() * this.height;
           g.spawnExplosion(ex, ey, 75 + Math.random() * 50);
           audio.playExplosion(true);
-          if (g.triggerScreenShake) g.triggerScreenShake(14, 0.35);
-        }
-      }, i * 110);
+          g.triggerScreenShake(14, 0.35);
+        });
+      }
     }
-
 
     if (g && g.completeGhidorahBattle) {
       g.completeGhidorahBattle(this);
@@ -3654,8 +3628,8 @@ class KingKongBoss {
     this.height = 260;
     this.spriteScale = 3.1;
 
-    this.hp = 32000;
-    this.maxHp = 32000;
+    this.hp = 26000;
+    this.maxHp = 26000;
     this.flashTimer = 0;
     this.phase = 1;
     this.isDead = false;
@@ -4312,10 +4286,11 @@ class KingKongBoss {
 
   takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
-    const game = (arg2 && typeof arg2 === 'object' && arg2.spawnSpark) ? arg2 : (arg3 && typeof arg3 === 'object' && arg3.spawnSpark ? arg3 : (window.game || window.gameEngine || null));
+    const game = resolveGameInstance(arg2, arg3);
     const effectiveDamage = amount >= 300 ? Math.round(amount * 0.4) : Math.round(amount * 0.8);
     this.hp -= effectiveDamage;
     this.flashTimer = 0.08;
+    if (game && typeof game.registerComboHit === 'function') game.registerComboHit();
     this.recoilX += (this.facing === -1 ? 3 : -3);
 
     if (game && game.spawnSpark) {
@@ -4341,28 +4316,21 @@ class KingKongBoss {
     this.hp = 0;
 
     const g = game || window.game || window.gameEngine;
-    const finaleRunId = g ? g.runId : null;
-    if (g && g.players) {
-      g.players.forEach(p => { p.score += 150000; });
-    }
-    if (g && g.addFloatingText) {
-      g.addFloatingText(this.x + this.width / 2, this.y - 45, '👑 KING KONG DERROTADO! +150000 👑', '#ffaa00', 22);
-    }
+    if (g && typeof g.triggerHitStop === 'function') g.triggerHitStop(0.045);
+    awardCombatPoints(g, 150000, this.x + this.width / 2, this.y - 45, '👑 KING KONG DERROTADO!', '#ffaa00', 22);
     audio.playKongRoar();
 
-
     for (let i = 0; i < 20; i++) {
-      setTimeout(() => {
-        if (g && g.runId === finaleRunId && g.spawnExplosion) {
+      if (g && typeof g.scheduleGameTask === 'function') {
+        g.scheduleGameTask(i * 0.11, () => {
           const ex = this.x + Math.random() * this.width;
           const ey = this.y + Math.random() * this.height;
           g.spawnExplosion(ex, ey, 85 + Math.random() * 65);
           audio.playExplosion(true);
-          if (g.triggerScreenShake) g.triggerScreenShake(16, 0.4);
-        }
-      }, i * 110);
+          g.triggerScreenShake(16, 0.4);
+        });
+      }
     }
-
 
     if (g && g.completeKongBattle) {
       g.completeKongBattle(this);
@@ -4674,8 +4642,8 @@ class VenomBoss {
     this.vx = 0;
     this.vy = 0;
     this.facing = -1;
-    this.hp = 8200;
-    this.maxHp = 8200;
+    this.hp = 18500;
+    this.maxHp = 18500;
     this.phase = 1;
     this.phaseLabels = ['COCO FRESCO FEROZ', 'CHUVA DE COCO RALADO', 'COCO PODRE DECOMPOSTO'];
     this.state = 'IDLE';
@@ -4694,11 +4662,13 @@ class VenomBoss {
     const effective = amount >= 390 ? Math.round(amount * 0.62) : Math.round(amount * 0.88);
     this.hp -= effective;
     this.flashTimer = 0.12;
+    if (typeof game.registerComboHit === 'function') game.registerComboHit();
     audio.playHit();
     if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
       this.phase = 2;
       audio.playVenomRoar();
       game.triggerScreenShake(12, 0.35);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.035);
       game.addFloatingText(this.x, this.y - 30, '🥥 COCO RALADO: MORDIDA SELVAGEM! 🥥', '#fbbf24', 15);
       if (game.enemies) {
         const b1 = new Enemy(this.x - 140, this.y + 40, 'beast', 'symbiote_city');
@@ -4709,6 +4679,7 @@ class VenomBoss {
       this.phase = 3;
       audio.playVenomRoar();
       game.triggerScreenShake(16, 0.45);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.04);
       game.addFloatingText(this.x, this.y - 30, '☣️ COCO PODRE ENFERRUJADO! ☣️', '#84cc16', 16);
       if (game.enemies) {
         const b1 = new Enemy(this.x - 160, this.y + 40, 'beast', 'symbiote_city');
@@ -4725,9 +4696,9 @@ class VenomBoss {
       audio.playExplosion(true);
       audio.playVenomRoar();
       game.triggerScreenShake(18, 0.6);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.045);
       game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 90);
-      game.players.forEach(p => { p.score += 5000; });
-      game.addFloatingText(this.x, this.y - 40, '🥥 COCO RALADO DERROTADO! +5000 🥥', '#fde047', 17);
+      awardCombatPoints(game, 8000, this.x, this.y - 40, '🥥 COCO RALADO DERROTADO!', '#fde047', 17);
       if (game.completeVenomBattle) game.completeVenomBattle(this);
     }
   }
@@ -4768,7 +4739,7 @@ class VenomBoss {
           for (let i = 0; i < count; i++) {
             const spread = (i - (count - 1) / 2) * 0.16;
             const ang = (this.facing === 1 ? 0 : Math.PI) + spread;
-            game.projectiles.push(new Projectile(bcx + this.facing * 40, this.y + 52, Math.cos(ang) * 9.5, Math.sin(ang) * 9.5, 'venom_tendril', 18, false, 9, 2.2));
+            game.projectiles.push(new Projectile(bcx + this.facing * 40, this.y + 52, Math.cos(ang) * 9.5, Math.sin(ang) * 9.5, 'venom_tendril', 26 + this.phase * 3, false, 9, 2.2));
           }
           audio.playSwordSlash(1);
         } else {
@@ -4796,8 +4767,8 @@ class VenomBoss {
         game.triggerScreenShake(12, 0.3);
         audio.playExplosion(false);
         game.spawnExplosion(bcx, this.y + this.height, 55);
-        game.projectiles.push(new Projectile(bcx - 20, this.y + this.height - 18, -8, 0, 'venom_tendril', 18, false, 10, 1.4));
-        game.projectiles.push(new Projectile(bcx + 20, this.y + this.height - 18, 8, 0, 'venom_tendril', 18, false, 10, 1.4));
+        game.projectiles.push(new Projectile(bcx - 20, this.y + this.height - 18, -8, 0, 'venom_tendril', 28 + this.phase * 3, false, 10, 1.4));
+        game.projectiles.push(new Projectile(bcx + 20, this.y + this.height - 18, 8, 0, 'venom_tendril', 28 + this.phase * 3, false, 10, 1.4));
         this.state = 'IDLE';
         this.stateTimer = 0.8;
         this.vx = 0;
@@ -4819,7 +4790,7 @@ class VenomBoss {
 
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - (this.y + this.height / 2)) < 68) {
-        p.takeDamage(16, game);
+        p.takeDamage(26 + this.phase * 3, game);
       }
     });
     if (game.students) {
@@ -4845,8 +4816,8 @@ class DoctorDoomBoss {
     this.vx = 0;
     this.vy = 0;
     this.facing = -1;
-    this.hp = 9200;
-    this.maxHp = 9200;
+    this.hp = 23000;
+    this.maxHp = 23000;
     this.phase = 1;
     this.phaseLabels = ['SOBERANO DE LATVÉRIA', 'FÚRIA ARCANA', 'PODER ABSOLUTO DE DOOM'];
     this.state = 'WALK';
@@ -4870,18 +4841,20 @@ class DoctorDoomBoss {
     const actual = this.shieldTimer > 0 ? Math.round(mitigated * 0.35) : mitigated;
     this.hp -= actual;
     this.flashTimer = 0.1;
+    if (typeof game.registerComboHit === 'function') game.registerComboHit();
     if (amount >= 140 && this.shieldTimer <= 0 && this.state !== 'DIVE') {
       this.hurtTimer = 0.18;
     }
     audio.playHit();
     if (this.shieldTimer > 0) {
-      game.addFloatingText(this.x + 10, this.y - 12, '🛡️ ESCUDO ARCANA!', '#34d399', 10);
+      game.addFloatingText(this.x + 10, this.y - 12, '🛡️ ESCUDO ARCANO!', '#34d399', 10);
     }
     if (this.hp <= this.maxHp * 0.65 && this.phase === 1) {
       this.phase = 2;
       this.shieldTimer = 2.0;
       audio.playDoomBlast();
       game.triggerScreenShake(14, 0.4);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.035);
       game.addFloatingText(this.x - 20, this.y - 28, '⚡ DOOM: FÚRIA ARCANA DE LATVÉRIA! ⚡', '#34d399', 15);
       if (game.enemies) {
         const d1 = new Enemy(this.x - 120, this.y - 80, 'drone', 'latveria');
@@ -4894,6 +4867,7 @@ class DoctorDoomBoss {
       this.shieldTimer = 3.0;
       audio.playDoomBlast();
       game.triggerScreenShake(18, 0.5);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.04);
       game.addFloatingText(this.x - 20, this.y - 28, '👑 AJOELHEM-SE PERANTE DOOM! 👑', '#22ff66', 16);
       if (game.enemies) {
         const d1 = new Enemy(this.x - 150, this.y - 90, 'drone', 'latveria');
@@ -4910,9 +4884,9 @@ class DoctorDoomBoss {
       audio.playExplosion(true);
       audio.playDoomBlast();
       game.triggerScreenShake(20, 0.7);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.045);
       game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 75);
-      game.players.forEach(p => { p.score += 12500; });
-      game.addFloatingText(this.x - 20, this.y - 34, '⚡ DOCTOR DOOM DERROTADO! +12500 ⚡', '#34d399', 17);
+      awardCombatPoints(game, 65000, this.x - 20, this.y - 34, '⚡ DOCTOR DOOM DERROTADO!', '#34d399', 17);
       if (game.completeDoomBattle) game.completeDoomBattle(this);
     }
   }
@@ -4977,7 +4951,7 @@ class DoctorDoomBoss {
             game.addLightningBolt(lx, 0, lx, groundY);
             game.spawnExplosion(lx, groundY, 34);
             game.players.forEach(p => {
-              if (!p.isDead && Math.abs((p.x + p.width / 2) - lx) < 38) p.takeDamage(20, game);
+              if (!p.isDead && Math.abs((p.x + p.width / 2) - lx) < 38) p.takeDamage(30 + this.phase * 4, game);
             });
           }
         } else if (r < 0.76) {
@@ -5011,7 +4985,7 @@ class DoctorDoomBoss {
         for (let i = 0; i < shots; i++) {
           const ang = Math.atan2(pcy - bcy, pcx - bcx) + (i - (shots - 1) / 2) * 0.13;
           const spd = 11.5 + this.phase * 0.8;
-          game.projectiles.push(new Projectile(bcx + this.facing * 24, bcy - 6, Math.cos(ang) * spd, Math.sin(ang) * spd, 'doom_plasma', 22, false, 8, 2.4));
+          game.projectiles.push(new Projectile(bcx + this.facing * 24, bcy - 6, Math.cos(ang) * spd, Math.sin(ang) * spd, 'doom_plasma', 28 + this.phase * 4, false, 8, 2.4));
         }
       }
     } else if (this.state === 'BEAM' || this.state === 'LIGHTNING' || this.state === 'SHIELD') {
@@ -5027,8 +5001,8 @@ class DoctorDoomBoss {
         game.triggerScreenShake(14, 0.32);
         audio.playExplosion(true);
         game.spawnExplosion(bcx, groundY, 54);
-        game.projectiles.push(new Projectile(bcx - 18, groundY - 18, -10.5, 0, 'doom_plasma', 22, false, 9, 1.6));
-        game.projectiles.push(new Projectile(bcx + 18, groundY - 18, 10.5, 0, 'doom_plasma', 22, false, 9, 1.6));
+        game.projectiles.push(new Projectile(bcx - 18, groundY - 18, -10.5, 0, 'doom_plasma', 30 + this.phase * 4, false, 9, 1.6));
+        game.projectiles.push(new Projectile(bcx + 18, groundY - 18, 10.5, 0, 'doom_plasma', 30 + this.phase * 4, false, 9, 1.6));
         this.state = Math.random() < 0.5 ? 'HOVER' : 'WALK';
         this.stateTimer = 0.68;
         this.vx = 0;
@@ -5040,7 +5014,7 @@ class DoctorDoomBoss {
 
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 38) {
-        p.takeDamage(20, game);
+        p.takeDamage(28 + this.phase * 3, game);
       }
     });
     if (game.students) {
@@ -5066,8 +5040,8 @@ class AnalfabetusBoss {
     this.vx = 0;
     this.vy = 0;
     this.facing = -1;
-    this.hp = 13200;
-    this.maxHp = 13200;
+    this.hp = 28500;
+    this.maxHp = 28500;
     this.phase = 1;
     this.phaseLabels = ['BORRÃO DE TINTA', 'CHUVA DE RASURAS', 'APAGÃO DO CONHECIMENTO'];
     this.state = 'IDLE';
@@ -5088,6 +5062,7 @@ class AnalfabetusBoss {
     const finalDmg = fromStudent ? Math.round(amount * 2.6) : baseMitigated;
     this.hp -= finalDmg;
     this.flashTimer = 0.12;
+    if (typeof game.registerComboHit === 'function') game.registerComboHit();
     if (fromStudent) {
       this.hurtTimer = 0.25;
       game.addFloatingText(this.x + this.width / 2, this.y - 14, `📚 +CONHECIMENTO! -${finalDmg}`, '#fde047', 13);
@@ -5098,6 +5073,7 @@ class AnalfabetusBoss {
       this.phase = 2;
       audio.playAnalfabetusGlitch();
       game.triggerScreenShake(15, 0.45);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.035);
       game.addFloatingText(this.x, this.y - 36, '✒️ ANALFABETUS: CHUVA DE RASURAS! ✒️', '#f43f5e', 16);
       if (game.enemies) {
         const m1 = new Enemy(this.x - 180, this.y + 80, 'beast', 'ruined_library');
@@ -5109,6 +5085,7 @@ class AnalfabetusBoss {
       this.phase = 3;
       audio.playAnalfabetusGlitch();
       game.triggerScreenShake(20, 0.6);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.04);
       game.addFloatingText(this.x, this.y - 36, '❌ APAGÃO DO CONHECIMENTO! USE OS ESTUDANTES! ❌', '#ff2a55', 16);
       if (game.enemies) {
         const m1 = new Enemy(this.x - 200, this.y + 80, 'beast', 'ruined_library');
@@ -5126,11 +5103,11 @@ class AnalfabetusBoss {
       audio.playExplosion(true);
       audio.playAnalfabetusGlitch();
       game.triggerScreenShake(26, 0.9);
+      if (typeof game.triggerHitStop === 'function') game.triggerHitStop(0.045);
       for (let i = 0; i < 6; i++) {
         game.spawnExplosion(this.x + Math.random() * this.width, this.y + Math.random() * this.height, 75);
       }
-      game.players.forEach(p => { p.score += 12000; });
-      game.addFloatingText(this.x, this.y - 45, '📚 A ALFABETIZAÇÃO VENCEU! +12000 📚', '#fde047', 18);
+      awardCombatPoints(game, 180000, this.x, this.y - 45, '📚 A ALFABETIZAÇÃO VENCEU!', '#fde047', 18);
       if (game.completeAnalfabetusBattle) game.completeAnalfabetusBattle(this);
     }
   }
@@ -5165,7 +5142,7 @@ class AnalfabetusBoss {
           const baseAng = Math.atan2(pcy - bcy, pcx - bcx);
           for (let i = 0; i < count; i++) {
             const ang = baseAng + (i - (count - 1) / 2) * 0.18;
-            const lp = new Projectile(bcx + this.facing * 45, bcy - 10, Math.cos(ang) * 8.8, Math.sin(ang) * 8.8, 'letter_chaos', 18, false, 11, 2.6);
+            const lp = new Projectile(bcx + this.facing * 45, bcy - 10, Math.cos(ang) * 8.8, Math.sin(ang) * 8.8, 'letter_chaos', 28 + this.phase * 4, false, 11, 2.6);
             lp.glyph = glyphs[Math.floor(Math.random() * glyphs.length)];
             game.projectiles.push(lp);
           }
@@ -5175,10 +5152,10 @@ class AnalfabetusBoss {
           audio.playAnalfabetusGlitch();
           for (let i = 0; i < 3 + this.phase; i++) {
             const ix = 6350 + Math.random() * 720;
-            game.projectiles.push(new Projectile(ix, 20, (Math.random() - 0.5) * 2, 7.5 + Math.random() * 2.5, 'ink_blob', 18, false, 10, 2.5));
+            game.projectiles.push(new Projectile(ix, 20, (Math.random() - 0.5) * 2, 7.5 + Math.random() * 2.5, 'ink_blob', 28 + this.phase * 4, false, 10, 2.5));
           }
           const beamAng = Math.atan2(pcy - bcy, pcx - bcx);
-          game.projectiles.push(new Projectile(bcx + this.facing * 50, bcy, Math.cos(beamAng) * 12, Math.sin(beamAng) * 12, 'erasure_beam', 24, false, 12, 2.0));
+          game.projectiles.push(new Projectile(bcx + this.facing * 50, bcy, Math.cos(beamAng) * 12, Math.sin(beamAng) * 12, 'erasure_beam', 36 + this.phase * 4, false, 12, 2.0));
         } else {
           this.state = 'STORM';
           this.stateTimer = 0.75;
@@ -5189,13 +5166,13 @@ class AnalfabetusBoss {
             audio.playAnalfabetusGlitch();
             for (let a = 0; a < 8; a++) {
               const ang = (Math.PI * 2 * a) / 8;
-              const lp = new Projectile(this.x + this.width / 2, this.y + this.height / 2, Math.cos(ang) * 7.5, Math.sin(ang) * 7.5, 'letter_chaos', 16, false, 10, 2.2);
+              const lp = new Projectile(this.x + this.width / 2, this.y + this.height / 2, Math.cos(ang) * 7.5, Math.sin(ang) * 7.5, 'letter_chaos', 26 + this.phase * 3, false, 10, 2.2);
               lp.glyph = ['✗', '?', 'Я', 'Ǝ'][a % 4];
               game.projectiles.push(lp);
             }
           } else {
             const ang = Math.atan2(pcy - bcy, pcx - bcx);
-            game.projectiles.push(new Projectile(bcx, bcy, Math.cos(ang) * 10, Math.sin(ang) * 10, 'ink_blob', 18, false, 12, 2.2));
+            game.projectiles.push(new Projectile(bcx, bcy, Math.cos(ang) * 10, Math.sin(ang) * 10, 'ink_blob', 28, false, 12, 2.2));
           }
         }
       }
@@ -5211,7 +5188,7 @@ class AnalfabetusBoss {
 
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 74) {
-        p.takeDamage(18, game);
+        p.takeDamage(30 + this.phase * 4, game);
       }
     });
     if (game.students) {
