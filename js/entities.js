@@ -436,7 +436,9 @@ class Player {
 
 
     this.x += this.vx;
-    const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+    const maxMapW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
     if (this.x < 8) {
       this.x = 8;
       if (this.vx < 0) this.vx = 0;
@@ -2361,7 +2363,9 @@ class Enemy {
     if (this.vy > 14) this.vy = 14;
 
     this.x += this.vx;
-    const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+    const maxMapW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
     if (this.x < 8) {
       this.x = 8;
       if (this.vx < 0) this.vx = 0;
@@ -3911,7 +3915,7 @@ class KingKongBoss {
         this.vx = 0;
         this.bodyBob = Math.sin(this.animTime * 6) * 2;
         
-        if (this.climbPending || (this.phase >= 2 && this.buildingClimbCooldown <= 0 && Math.random() < 0.35)) {
+        if (!game.isBossRush && (this.climbPending || (this.phase >= 2 && this.buildingClimbCooldown <= 0 && Math.random() < 0.35))) {
           this.climbPending = false;
           this.startBuildingClimb(targetP, game);
           break;
@@ -4585,7 +4589,9 @@ class SlugVehicle {
     if (this.vy > 14) this.vy = 14;
 
     this.x += this.vx;
-    const maxMapW = (game.map && game.map.width) ? game.map.width : 7200;
+    const maxMapW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
     if (this.x < 8) {
       this.x = 8;
       if (this.vx < 0) this.vx = 0;
@@ -4936,7 +4942,7 @@ class VenomBoss {
       this.vy = 0;
       this.onGround = true;
     }
-    this.x = Math.max(1500, Math.min(2320, this.x));
+    this.x = Math.max(this.minArenaX ?? 1500, Math.min(this.maxArenaX ?? 2320, this.x));
 
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - (this.y + this.height / 2)) < 68) {
@@ -5160,7 +5166,7 @@ class DoctorDoomBoss {
       }
     }
 
-    this.x = Math.max(3880, Math.min(4680, this.x));
+    this.x = Math.max(this.minArenaX ?? 3880, Math.min(this.maxArenaX ?? 4680, this.x));
 
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 38) {
@@ -5334,7 +5340,7 @@ class AnalfabetusBoss {
       }
     }
 
-    this.x = Math.max(6300, Math.min(7020, this.x));
+    this.x = Math.max(this.minArenaX ?? 6300, Math.min(this.maxArenaX ?? 7020, this.x));
 
     game.players.forEach(p => {
       if (!p.isDead && Math.hypot((p.x + p.width / 2) - bcx, (p.y + p.height / 2) - bcy) < 74) {

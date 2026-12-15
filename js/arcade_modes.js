@@ -236,37 +236,47 @@ class ArcadeModesManager {
   }
 
   spawnBossByKey(game, key) {
-    const spawnX = Math.min((game.map ? game.map.width - 220 : 1200), game.camera.x + 680);
-    const groundY = game.canvas ? game.canvas.height - 190 : 350;
+    const W = (game.canvas && game.canvas.width) ? game.canvas.width : 960;
+    const H = (game.canvas && game.canvas.height) ? game.canvas.height : 540;
+    const groundFloor = H - 80;
+    const spawnX = 640;
     let boss = null;
     if (key === 'COCO') {
       game.bossStage = 'VENOM';
-      boss = new VenomBoss(spawnX, groundY + 10);
+      boss = new VenomBoss(spawnX, groundFloor - 140);
       audio.playVenomRoar();
     } else if (key === 'MECHAGODZILLA') {
       game.bossStage = 'MECHAGODZILLA';
-      boss = new Boss(spawnX, groundY - 60);
+      boss = new Boss(spawnX, groundFloor - 210);
       audio.playMechaRoar();
     } else if (key === 'DOOM') {
       game.bossStage = 'DOOM';
-      boss = new DoctorDoomBoss(spawnX, groundY - 20);
+      boss = new DoctorDoomBoss(spawnX, groundFloor - 150);
       audio.playDoomBlast();
     } else if (key === 'GHIDORAH') {
       game.bossStage = 'GHIDORAH';
-      boss = new KingGhidorahBoss(spawnX, 180);
+      boss = new KingGhidorahBoss(spawnX, groundFloor - 230);
       audio.playGhidorahRoar();
     } else if (key === 'KONG') {
       game.bossStage = 'KONG';
-      boss = new KingKongBoss(spawnX, groundY - 60);
+      boss = new KingKongBoss(spawnX, groundFloor - 220);
+      boss.climbPending = false;
+      boss.buildingClimbCooldown = 9999;
       audio.playKongRoar();
     } else if (key === 'ANALFABETUS') {
       game.bossStage = 'ANALFABETUS';
-      boss = new AnalfabetusBoss(spawnX, groundY - 30);
+      boss = new AnalfabetusBoss(spawnX, groundFloor - 170);
       audio.playAnalfabetusGlitch();
     }
     if (boss) {
-      boss.minArenaX = Math.max(40, game.camera.x + 20);
-      boss.maxArenaX = Math.min((game.map ? game.map.width - 140 : 1400), game.camera.x + game.canvas.width - 120);
+      boss.facing = -1;
+      boss.x = Math.min(W - (boss.width || 120) - 36, spawnX);
+      boss.minArenaX = 36;
+      boss.maxArenaX = Math.max(420, W - (boss.width || 120) - 24);
+      if (typeof boss.groundY === 'number') {
+        boss.groundY = Math.max(80, groundFloor - (boss.height || 180));
+        boss.y = boss.groundY;
+      }
       game.boss = boss;
       game.onBossSpawned(boss);
       audio.playBossWarning();

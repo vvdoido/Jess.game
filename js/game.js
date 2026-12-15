@@ -414,7 +414,8 @@ class Game {
     if (restartBtn) {
       restartBtn.addEventListener('click', () => {
         this.checkpoint = null;
-        this.startGame();
+        if (this.isBossRush) this.startBossRush();
+        else this.startGame();
       });
     }
 
@@ -429,7 +430,8 @@ class Game {
     if (playAgainBtn) {
       playAgainBtn.addEventListener('click', () => {
         this.checkpoint = null;
-        this.startGame();
+        if (this.isBossRush) this.startBossRush();
+        else this.startGame();
       });
     }
 
@@ -457,7 +459,8 @@ class Game {
         this.isPaused = false;
         const pauseScreen = document.getElementById('pause-screen');
         if (pauseScreen) pauseScreen.style.display = 'none';
-        this.startGame();
+        if (this.isBossRush) this.startBossRush();
+        else this.startGame();
       });
     }
 
@@ -1245,15 +1248,36 @@ class Game {
     }
 
     if (this.isBossRush) {
-      // Modo Boss Rush: limpa inimigos comuns e cria arena direta com os 6 chefões
+      // Modo Boss Rush: arena fixa de 960px limpa com 2 plataformas táticas + os 6 chefões em sequência
+      const H = this.canvas.height || 540;
       if (this.map) {
         this.map.enemySpawners = [];
+        this.map.destructibles = [];
         this.map.bossSpawn = null;
         this.map.finalBossSpawn = null;
         this.map.venomSpawn = null;
         this.map.doomSpawn = null;
         this.map.analfabetusSpawn = null;
+        this.map.platforms = [
+          { x: 0, y: H - 80, width: 1280, height: 80, isGround: true, biome: 'tokyo' },
+          { x: 140, y: H - 195, width: 170, height: 18, isGround: false, biome: 'tokyo' },
+          { x: 560, y: H - 195, width: 170, height: 18, isGround: false, biome: 'tokyo' }
+        ];
       }
+      this.camera.x = 0;
+      this.camera.y = 0;
+      this.prevCamera.x = 0;
+      this.prevCamera.y = 0;
+      this.renderCamera.x = 0;
+      this.renderCamera.y = 0;
+      this.players.forEach((pl, idx) => {
+        if (!pl) return;
+        pl.x = 120 + idx * 65;
+        pl.y = H - 80 - pl.height;
+        pl.vx = 0;
+        pl.vy = 0;
+        pl.facing = 1;
+      });
       if (typeof renderer !== 'undefined' && renderer.ensureMapBossSprites) {
         renderer.ensureMapBossSprites(1);
         renderer.ensureMapBossSprites(2);
@@ -1263,8 +1287,12 @@ class Game {
       }
       this.bossStage = 'VENOM';
       audio.startBGM();
+      this.input.reset();
       this.state = 'PLAYING';
-      this.addFloatingText(this.camera.x + 480, 110, '🔥 MODO BOSS RUSH · 6 CHEFÕES EM SEQUÊNCIA! 🔥', '#fbbf24', 16);
+      if (this.pauseBtn) this.pauseBtn.style.display = 'flex';
+      this.accumulator = 0;
+      this.lastTime = performance.now();
+      this.addFloatingText(480, 110, '🔥 MODO BOSS RUSH · 6 CHEFÕES EM SEQUÊNCIA! 🔥', '#fbbf24', 16);
       this.scheduleGameTask(0.9, () => {
         if (this.state === 'PLAYING' && this.isBossRush && typeof arcadeModes !== 'undefined') {
           arcadeModes.spawnBossByKey(this, BOSS_RUSH_ORDER[0].key);
@@ -2211,6 +2239,15 @@ class Game {
   }
 
   updateCamera(dt) {
+    if (this.isBossRush) {
+      this.camera.x = 0;
+      this.camera.y = 0;
+      if (this.shakeDuration > 0) {
+        this.shakeDuration = Math.max(0, this.shakeDuration - dt);
+      }
+      return;
+    }
+
     const activeTargets = this.players
       .filter(p => !p.isDead)
       .map(p => (p.inSlug && p.slugRef && !p.slugRef.destroyed) ? p.slugRef : p);
