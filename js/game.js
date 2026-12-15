@@ -641,6 +641,16 @@ class Game {
       cameraX: Math.max(0, spawnX - 180)
     };
     this.addFloatingText(this.camera.x + this.canvas.width * 0.5, 110, '🚩 CHECKPOINT DE ARENA SALVO!', '#00ff66', 13);
+
+    // Filminho de apresentação estilo Pokémon (só na primeira vez em cada partida)
+    if (typeof BossIntroCutscene !== 'undefined') {
+      if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
+      try {
+        this.bossIntro.tryStart(boss);
+      } catch (e) {
+        if (this.bossIntro) this.bossIntro.cancel();
+      }
+    }
   }
 
   reviveFallenPartner() {
@@ -923,6 +933,14 @@ class Game {
       : null;
     if (!activeCheckpoint) this.checkpoint = null;
 
+    if (typeof BossIntroCutscene !== 'undefined') {
+      if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
+      // Nova partida: as cenas voltam a aparecer. Voltando do checkpoint: pula direto pra luta.
+      if (activeCheckpoint) this.bossIntro.cancel();
+      else this.bossIntro.resetRun();
+      this.bossIntro.preloadForMap(this.selectedMap);
+    }
+
     // Free the 1672x941 (~6.3 MB) home canvas backing store before gameplay
     this.releaseHomeCoverMemory();
 
@@ -1177,12 +1195,21 @@ class Game {
     try {
       this.input.updateGamepad();
 
-      if (this.state === 'PLAYING' && this.input.isPressed('pause')) {
+      const introActive = this.state === 'PLAYING' && this.bossIntro && this.bossIntro.active;
+
+      if (this.state === 'PLAYING' && !introActive && this.input.isPressed('pause')) {
         this.togglePause();
         this.input.clearPressed();
       }
 
-      if (this.state === 'PLAYING' && !this.isPaused) {
+      if (introActive && !this.isPaused) {
+        // Cena de apresentação do chefão: gameplay congelada por baixo
+        this.bossIntro.update(rawDt, this.input);
+        this.input.clearPressed();
+        this.accumulator = 0;
+        this.render(1);
+        this.bossIntro.draw(this.ctx);
+      } else if (this.state === 'PLAYING' && !this.isPaused) {
         const maxSteps = this.isMobile ? 2 : 3;
         let steps = 0;
         while (this.accumulator >= FIXED_DT - 0.0001 && steps < maxSteps) {

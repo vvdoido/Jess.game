@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyber-classica-v23';
+const CACHE_NAME = 'cyber-classica-v25';
 const urlsToCache = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const urlsToCache = [
   './js/renderer.js',
   './js/audio.js',
   './js/map.js',
+  './js/boss_intro.js',
   './manifest.webmanifest',
   './assets/favicon.svg',
   './assets/icon-180x180.png',

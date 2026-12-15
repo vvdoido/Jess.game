@@ -2253,3 +2253,11 @@ body {
   background: linear-gradient(90deg, #00d9ff, #00ff66, #fde047);
   transition: width 0.08s linear;
 }
+
+/* Boss intro cutscene (estilo Pokémon): esconde HUD e controles durante o filminho */
+body.boss-intro-active #hud-layer,
+body.boss-intro-active #touch-controls,
+body.boss-intro-active #btn-toggle-pause {
+  visibility: hidden !important;
+}
+
