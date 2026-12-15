@@ -11,17 +11,21 @@ const VERSUS_BOSS_ROSTER = [
     name: 'KING KONG',
     shortName: 'KONG',
     title: 'TITÃ DE MANHATTAN',
+    flag: '🇺🇸',
+    country: 'MANHATTAN · EUA',
+    mapX: 162,
+    mapY: 66,
     portrait: 'assets/portraits/kong.jpg',
     thumb: 'assets/kong_hd/idle_1.png',
     accent: '#f97316',
     glow: '#fbbf24',
     hp: 1180,
-    speed: 4.5,
-    jumpPower: 14.5,
+    speed: 4.7,
+    jumpPower: 14.8,
     targetH: 196,
     hitboxW: 118,
     hitboxH: 174,
-    stats: { power: 98, speed: 78, special: 88 },
+    stats: { power: 98, speed: 80, special: 88 },
     moves: {
       light: 'COMBO TITÂNICO',
       heavy: 'TERREMOTO SLAM',
@@ -34,19 +38,23 @@ const VERSUS_BOSS_ROSTER = [
   {
     id: 'MECHAGODZILLA',
     name: 'MECHAGODZILLA',
-    shortName: 'MECHA',
+    shortName: 'MECHA-G',
     title: 'TITÃ APEX',
+    flag: '🇯🇵',
+    country: 'TÓQUIO · JAPÃO',
+    mapX: 694,
+    mapY: 88,
     portrait: 'assets/portraits/mechagodzilla.jpg',
     thumb: 'assets/mecha_idle.png',
     accent: '#ef4444',
     glow: '#ff6b35',
     hp: 1220,
-    speed: 3.9,
-    jumpPower: 13.0,
+    speed: 4.1,
+    jumpPower: 13.4,
     targetH: 204,
     hitboxW: 132,
     hitboxH: 178,
-    stats: { power: 95, speed: 65, special: 96 },
+    stats: { power: 96, speed: 68, special: 96 },
     moves: {
       light: 'GARRA DE TITÂNIO',
       heavy: 'AVANÇO APEX',
@@ -61,17 +69,22 @@ const VERSUS_BOSS_ROSTER = [
     name: 'KING GHIDORAH',
     shortName: 'GHIDORAH',
     title: 'DRAGÃO DOURADO',
+    flag: '🐉',
+    country: 'MONTE FUJI · ÁSIA',
+    mapX: 582,
+    mapY: 74,
     portrait: 'assets/portraits/ghidorah.jpg',
     thumb: 'assets/ghidorah/roaring_stand.png',
     accent: '#eab308',
     glow: '#fde047',
     hp: 1140,
-    speed: 4.7,
+    speed: 4.8,
     jumpPower: 15.8,
+    airJumpsMax: 1,
     targetH: 210,
     hitboxW: 128,
     hitboxH: 172,
-    stats: { power: 90, speed: 88, special: 95 },
+    stats: { power: 90, speed: 90, special: 95 },
     moves: {
       light: 'MORDIDA TRIPLA',
       heavy: 'VOO RASANTE',
@@ -86,17 +99,21 @@ const VERSUS_BOSS_ROSTER = [
     name: 'COCO RALADO',
     shortName: 'COCO',
     title: 'MONSTRO DA PRAIA',
+    flag: '🇧🇷',
+    country: 'PRAIA · BRASIL',
+    mapX: 214,
+    mapY: 152,
     portrait: 'assets/portraits/coco.jpg',
     thumb: 'assets/coco/idle_1.png',
     accent: '#f59e0b',
     glow: '#84cc16',
-    hp: 1060,
-    speed: 5.4,
-    jumpPower: 15.2,
+    hp: 1080,
+    speed: 5.5,
+    jumpPower: 15.4,
     targetH: 176,
     hitboxW: 108,
     hitboxH: 158,
-    stats: { power: 82, speed: 96, special: 84 },
+    stats: { power: 84, speed: 98, special: 84 },
     moves: {
       light: 'GARRADA SIMBIONTE',
       heavy: 'MORDIDA DASH',
@@ -109,19 +126,23 @@ const VERSUS_BOSS_ROSTER = [
   {
     id: 'DOOM',
     name: 'DR. DOOM',
-    shortName: 'DOOM',
+    shortName: 'DR. DOOM',
     title: 'MONARCA DE LATVÉRIA',
+    flag: '🇪🇺',
+    country: 'LATVÉRIA · EUROPA',
+    mapX: 368,
+    mapY: 56,
     portrait: 'assets/portraits/doom.jpg',
     thumb: 'assets/doom/idle.png',
     accent: '#22c55e',
     glow: '#34d399',
-    hp: 1090,
-    speed: 4.8,
-    jumpPower: 14.8,
+    hp: 1110,
+    speed: 4.9,
+    jumpPower: 15.0,
     targetH: 178,
     hitboxW: 102,
     hitboxH: 162,
-    stats: { power: 86, speed: 86, special: 94 },
+    stats: { power: 88, speed: 88, special: 94 },
     moves: {
       light: 'PALMA ARCANA',
       heavy: 'ESCUDO + TROVÃO',
@@ -136,17 +157,21 @@ const VERSUS_BOSS_ROSTER = [
     name: 'ANALFABETUS',
     shortName: 'ANALFABETUS',
     title: 'LORDE DAS RASURAS',
+    flag: '🇪🇬',
+    country: 'BIBLIOTECA · EGITO',
+    mapX: 396,
+    mapY: 118,
     portrait: 'assets/portraits/analfabetus.jpg',
     thumb: 'assets/analfabetus/idle.png',
     accent: '#ec4899',
     glow: '#f43f5e',
     hp: 1120,
-    speed: 4.9,
-    jumpPower: 15.0,
+    speed: 5.0,
+    jumpPower: 15.2,
     targetH: 188,
     hitboxW: 110,
     hitboxH: 166,
-    stats: { power: 88, speed: 90, special: 98 },
+    stats: { power: 88, speed: 92, special: 98 },
     moves: {
       light: 'CORTE DE RASURA',
       heavy: 'TELEPORTE GLITCH',
@@ -236,6 +261,9 @@ class BossFighter {
     this.damageTakenThisRound = 0;
 
     this.prevKeys = {};
+    this.airJumps = rosterDef.airJumpsMax || 0;
+    this.lastTapDir = 0;
+    this.lastTapTimer = 0;
     this.aiDecisionTimer = 0.2;
     this.aiIntent = 'APPROACH';
     this.afterimages = [];
@@ -248,9 +276,13 @@ class BossFighter {
 class BossVersusMode {
   constructor() {
     this.active = false;
+    this.selectOpen = false;
     this.matchType = 'P1_VS_CPU'; // 'P1_VS_P2' | 'P1_VS_CPU'
     this.p1BossId = 'KONG';
     this.p2BossId = 'MECHAGODZILLA';
+    this.activePickSide = 1;
+    this.p1Locked = false;
+    this.p2Locked = false;
     this.arenaIdx = 0;
 
     this.phase = 'IDLE'; // VS_INTRO, ROUND_BANNER, FIGHT, SUPER_FREEZE, KO_SLOWMO, MATCH_OVER
@@ -270,6 +302,7 @@ class BossVersusMode {
     this.floatingTexts = [];
     this.lightningBolts = [];
     this.superBeams = [];
+    this.attackArcs = [];
 
     this.hitStop = 0;
     this.shakeTime = 0;
@@ -310,7 +343,58 @@ class BossVersusMode {
     if (this._bound) return;
     this._bound = true;
 
+    const moveCursor = (side, dCol, dRow) => {
+      const ids = VERSUS_BOSS_ROSTER.map(b => b.id);
+      const curId = side === 1 ? this.p1BossId : this.p2BossId;
+      const idx = Math.max(0, ids.indexOf(curId));
+      const cols = 3, rows = 2;
+      const col = (idx % cols + dCol + cols) % cols;
+      const row = (Math.floor(idx / cols) + dRow + rows) % rows;
+      const nextId = ids[row * cols + col];
+      if (side === 1) { this.p1BossId = nextId; this.p1Locked = false; }
+      else { this.p2BossId = nextId; this.p2Locked = false; }
+      if (typeof audio !== 'undefined' && audio.playMenuSelect) audio.playMenuSelect();
+      this.renderSelectUI();
+    };
+
     window.addEventListener('keydown', (e) => {
+      if (this.selectOpen && !this.active) {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.code === 'Escape') { this.closeSelectModal(); return; }
+        if (e.code === 'Enter' || e.code === 'Space') { this.startMatch(this.gameRef); return; }
+        // P1 cursor on shared 3x2 SF2 grid
+        if (e.code === 'KeyA') moveCursor(1, -1, 0);
+        else if (e.code === 'KeyD') moveCursor(1, 1, 0);
+        else if (e.code === 'KeyW') moveCursor(1, 0, -1);
+        else if (e.code === 'KeyS') moveCursor(1, 0, 1);
+        else if (e.code === 'KeyJ' || e.code === 'KeyF') {
+          this.p1Locked = !this.p1Locked;
+          const d = this.getDef(this.p1BossId);
+          if (this.p1Locked && d && d.roarSfx) d.roarSfx();
+          this.renderSelectUI();
+          if (this.p1Locked && (this.p2Locked || this.matchType === 'P1_VS_CPU')) {
+            setTimeout(() => { if (this.selectOpen && !this.active && this.p1Locked) this.startMatch(this.gameRef); }, 420);
+          }
+        }
+        // P2 / CPU rival cursor on shared 3x2 SF2 grid
+        else if (e.code === 'ArrowLeft') moveCursor(2, -1, 0);
+        else if (e.code === 'ArrowRight') moveCursor(2, 1, 0);
+        else if (e.code === 'ArrowUp') moveCursor(2, 0, -1);
+        else if (e.code === 'ArrowDown') moveCursor(2, 0, 1);
+        else if (e.code === 'Numpad1' || e.code === 'KeyM') {
+          this.p2Locked = !this.p2Locked;
+          const d = this.getDef(this.p2BossId);
+          if (this.p2Locked && d && d.roarSfx) d.roarSfx();
+          this.renderSelectUI();
+          if (this.p1Locked && this.p2Locked) {
+            setTimeout(() => { if (this.selectOpen && !this.active && this.p1Locked && this.p2Locked) this.startMatch(this.gameRef); }, 420);
+          }
+        }
+        return;
+      }
+
       if (!this.active) return;
       this.keys[e.code] = true;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
@@ -328,6 +412,15 @@ class BossVersusMode {
     window.addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
     });
+
+    const canvas = game && game.canvas;
+    if (canvas && canvas.addEventListener) {
+      canvas.addEventListener('pointerdown', () => {
+        if (this.active && this.phase === 'VS_INTRO' && this.phaseTimer > 0.45) {
+          this.startRoundBanner();
+        }
+      });
+    }
   }
 
   openSelectModal(game) {
@@ -338,7 +431,6 @@ class BossVersusMode {
     }
     VERSUS_BOSS_ROSTER.forEach(b => this.getPortrait(b.portrait));
 
-    // Default to P1 vs CPU on touch devices, P1 vs P2 selectable anytime
     const isTouch = (typeof window !== 'undefined') && (
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window)
     );
@@ -348,97 +440,161 @@ class BossVersusMode {
 
     const modal = document.getElementById('boss-versus-screen');
     if (!modal) return;
-    // Hide other overlays
     ['start-screen', 'map-select-screen', 'gameover-screen', 'victory-screen', 'pause-screen'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
+    this.selectOpen = true;
+    this.activePickSide = 1;
+    this.p1Locked = false;
+    this.p2Locked = false;
+    this._setCampaignChromeVisible(false);
     modal.style.display = 'flex';
     this.renderSelectUI();
   }
 
   closeSelectModal() {
+    this.selectOpen = false;
     const modal = document.getElementById('boss-versus-screen');
     if (modal) modal.style.display = 'none';
+    this._setCampaignChromeVisible(true);
     const start = document.getElementById('start-screen');
     if (start) start.style.display = 'flex';
   }
 
+  _setCampaignChromeVisible(visible) {
+    ['hud-layer', 'btn-toggle-fullscreen', 'btn-toggle-audio'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = visible ? '' : 'none';
+    });
+  }
+
   renderSelectUI() {
-    const p1Grid = document.getElementById('bv-p1-grid');
-    const p2Grid = document.getElementById('bv-p2-grid');
-    const p1Prev = document.getElementById('bv-p1-preview');
-    const p2Prev = document.getElementById('bv-p2-preview');
+    const sharedGrid = document.getElementById('sf-shared-grid');
     const modeP2Btn = document.getElementById('bv-mode-pvp');
     const modeCpuBtn = document.getElementById('bv-mode-cpu');
     const p2Heading = document.getElementById('bv-p2-heading');
     const arenaLabel = document.getElementById('bv-arena-name');
+    const pickP1Btn = document.getElementById('sf-pick-p1');
+    const pickP2Btn = document.getElementById('sf-pick-p2');
 
     if (modeP2Btn) modeP2Btn.classList.toggle('active', this.matchType === 'P1_VS_P2');
     if (modeCpuBtn) modeCpuBtn.classList.toggle('active', this.matchType === 'P1_VS_CPU');
-    if (p2Heading) {
-      p2Heading.textContent = this.matchType === 'P1_VS_P2' ? '🔴 JOGADOR 2 (P2)' : '🤖 RIVAL (CPU)';
+    const p2Short = this.matchType === 'P1_VS_P2' ? '2P' : 'CPU';
+    if (p2Heading) p2Heading.textContent = p2Short;
+    if (pickP1Btn) pickP1Btn.classList.toggle('active', this.activePickSide === 1);
+    if (pickP2Btn) {
+      pickP2Btn.classList.toggle('active', this.activePickSide === 2);
+      pickP2Btn.textContent = this.matchType === 'P1_VS_P2' ? '🎯 ESCOLHER 2P' : '🎯 ESCOLHER CPU';
     }
     if (arenaLabel) {
       arenaLabel.textContent = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length].name;
     }
 
-    const buildCards = (selectedId, side) => VERSUS_BOSS_ROSTER.map(b => `
-      <button type="button" class="bv-boss-card ${selectedId === b.id ? 'active' : ''}" data-side="${side}" data-boss="${b.id}" style="--bv-accent:${b.accent}">
-        <img src="${b.portrait}" alt="${b.name}" class="bv-boss-portrait" loading="eager">
-        <span class="bv-boss-name">${b.shortName}</span>
-      </button>
-    `).join('');
+    const b1 = this.getDef(this.p1BossId);
+    const b2 = this.getDef(this.p2BossId);
 
-    if (p1Grid) {
-      p1Grid.innerHTML = buildCards(this.p1BossId, '1');
-      p1Grid.querySelectorAll('.bv-boss-card').forEach(btn => {
-        btn.addEventListener('click', () => {
-          this.p1BossId = btn.dataset.boss;
-          if (typeof audio !== 'undefined' && audio.playMenuSelect) audio.playMenuSelect();
-          this.renderSelectUI();
-        });
+    // 1. Update Street Fighter II World Map Pins & Route
+    const routeLine = document.getElementById('sf-route-line');
+    if (routeLine) {
+      routeLine.setAttribute('x1', b1.mapX);
+      routeLine.setAttribute('y1', b1.mapY);
+      routeLine.setAttribute('x2', b2.mapX);
+      routeLine.setAttribute('y2', b2.mapY);
+    }
+    const pinsGroup = document.getElementById('sf-map-pins');
+    if (pinsGroup) {
+      pinsGroup.innerHTML = VERSUS_BOSS_ROSTER.map(b => {
+        const is1 = b.id === this.p1BossId;
+        const is2 = b.id === this.p2BossId;
+        const active = is1 || is2;
+        const stroke = is1 && is2 ? '#fde047' : (is1 ? '#ff3b3b' : (is2 ? '#38bdf8' : '#475569'));
+        const fill = active ? 'rgba(9, 14, 34, 0.94)' : 'rgba(15, 23, 42, 0.72)';
+        const badge = is1 && is2 ? '1P·' + p2Short : (is1 ? '1P' : (is2 ? p2Short : ''));
+        return `
+          <g class="sf-map-pin ${active ? 'active' : ''}" data-boss="${b.id}" style="cursor:pointer;">
+            ${active ? `<circle cx="${b.mapX}" cy="${b.mapY}" r="18" fill="${stroke}" opacity="0.28"/>` : ''}
+            <circle cx="${b.mapX}" cy="${b.mapY}" r="${active ? 7 : 4.5}" fill="${active ? stroke : '#94a3b8'}" stroke="#fff" stroke-width="1.5"/>
+            <rect x="${b.mapX - 46}" y="${b.mapY - 30}" width="92" height="19" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2 : 1}"/>
+            <text x="${b.mapX}" y="${b.mapY - 17}" text-anchor="middle" fill="${active ? '#fff' : '#cbd5e1'}" font-size="9" font-weight="900" font-family="Arial, sans-serif">${b.flag} ${b.shortName}</text>
+            ${badge ? `<text x="${b.mapX}" y="${b.mapY + 19}" text-anchor="middle" fill="${stroke}" font-size="10" font-weight="900" font-family="Impact, Arial, sans-serif">${badge}</text>` : ''}
+          </g>
+        `;
+      }).join('');
+      pinsGroup.querySelectorAll('.sf-map-pin').forEach(pin => {
+        pin.addEventListener('click', () => this._handleGridPick(pin.dataset.boss));
       });
     }
-    if (p2Grid) {
-      p2Grid.innerHTML = buildCards(this.p2BossId, '2');
-      p2Grid.querySelectorAll('.bv-boss-card').forEach(btn => {
-        btn.addEventListener('click', () => {
-          this.p2BossId = btn.dataset.boss;
-          if (typeof audio !== 'undefined' && audio.playMenuSelect) audio.playMenuSelect();
-          this.renderSelectUI();
-        });
+
+    // 2. Update Shared 3x2 SF2/MK Roster Grid with Dual Live Cursors!
+    if (sharedGrid) {
+      sharedGrid.innerHTML = VERSUS_BOSS_ROSTER.map(b => {
+        const is1 = b.id === this.p1BossId;
+        const is2 = b.id === this.p2BossId;
+        const cls = [
+          'sf-roster-cell',
+          is1 ? 'sel-p1' : '',
+          is2 ? 'sel-p2' : '',
+          is1 && is2 ? 'sel-both' : ''
+        ].filter(Boolean).join(' ');
+        return `
+          <button type="button" class="${cls}" data-boss="${b.id}" style="--bv-accent:${b.accent}">
+            ${is1 ? `<span class="sf-cursor-badge p1">${this.p1Locked ? '✔1P' : '1P'}</span>` : ''}
+            ${is2 ? `<span class="sf-cursor-badge p2">${this.p2Locked ? '✔' + p2Short : p2Short}</span>` : ''}
+            <img src="${b.portrait}" alt="${b.name}" class="sf-cell-img" loading="eager">
+            <span class="sf-cell-name">${b.shortName}</span>
+          </button>
+        `;
+      }).join('');
+      sharedGrid.querySelectorAll('.sf-roster-cell').forEach(btn => {
+        btn.addEventListener('click', () => this._handleGridPick(btn.dataset.boss));
       });
     }
 
-    const renderPreview = (el, id, badge) => {
-      if (!el) return;
-      const b = this.getDef(id);
-      el.innerHTML = `
-        <div class="bv-prev-top" style="border-color:${b.accent}">
-          <img src="${b.portrait}" alt="${b.name}" class="bv-prev-img">
-          <div class="bv-prev-meta">
-            <span class="bv-prev-badge" style="background:${b.accent}">${badge}</span>
-            <strong class="bv-prev-name">${b.name}</strong>
-            <span class="bv-prev-title">${b.title}</span>
-            <div class="bv-stat-bars">
-              <div><span>FOR</span><i style="width:${b.stats.power}%;background:${b.accent}"></i></div>
-              <div><span>VEL</span><i style="width:${b.stats.speed}%;background:#38bdf8"></i></div>
-              <div><span>ESP</span><i style="width:${b.stats.special}%;background:#fbbf24"></i></div>
-            </div>
-          </div>
-        </div>
-        <div class="bv-moves-strip">
-          <span>👊 ${b.moves.light}</span>
-          <span>💥 ${b.moves.heavy}</span>
-          <span>🔥 ${b.moves.proj}</span>
-          <span class="bv-super-move">★ ${b.moves.superName}</span>
-        </div>
-      `;
+    // 3. Update Left (1P) & Right (2P/CPU) Big SF2 Facing Portraits & Stats
+    const updateSide = (num, b, locked) => {
+      const nameEl = document.getElementById(`sf-p${num}-name`);
+      const imgEl = document.getElementById(`sf-p${num}-portrait`);
+      const countryEl = document.getElementById(`sf-p${num}-country`);
+      const lockEl = document.getElementById(`sf-p${num}-lock`);
+      const statsEl = document.getElementById(`sf-p${num}-stats`);
+      const frameEl = document.getElementById(`sf-p${num}-frame`);
+      if (nameEl) { nameEl.textContent = b.name; nameEl.style.color = b.glow; }
+      if (imgEl) imgEl.src = b.portrait;
+      if (countryEl) countryEl.textContent = `${b.flag} ${b.country}`;
+      if (lockEl) {
+        lockEl.textContent = locked ? '✔ CONFIRMADO!' : (num === this.activePickSide ? '▸ ESCOLHENDO' : 'PRONTO');
+        lockEl.classList.toggle('locked', locked);
+      }
+      if (frameEl) frameEl.style.borderColor = locked ? '#fde047' : (num === 1 ? '#ff3b3b' : '#38bdf8');
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="sf-stat-row"><span>FOR</span><div><i style="width:${b.stats.power}%;background:${b.accent}"></i></div></div>
+          <div class="sf-stat-row"><span>VEL</span><div><i style="width:${b.stats.speed}%;background:#38bdf8"></i></div></div>
+          <div class="sf-stat-row"><span>ESP</span><div><i style="width:${b.stats.special}%;background:#fde047"></i></div></div>
+          <div class="sf-move-pill">★ ${b.moves.superName}</div>
+        `;
+      }
     };
 
-    renderPreview(p1Prev, this.p1BossId, 'P1');
-    renderPreview(p2Prev, this.p2BossId, this.matchType === 'P1_VS_P2' ? 'P2' : 'CPU');
+    updateSide(1, b1, this.p1Locked);
+    updateSide(2, b2, this.p2Locked);
+  }
+
+  _handleGridPick(bossId) {
+    if (this.activePickSide === 1) {
+      this.p1BossId = bossId;
+      this.p1Locked = true;
+      const d = this.getDef(bossId);
+      if (d && d.roarSfx) d.roarSfx();
+      this.activePickSide = 2;
+    } else {
+      this.p2BossId = bossId;
+      this.p2Locked = true;
+      const d = this.getDef(bossId);
+      if (d && d.roarSfx) d.roarSfx();
+    }
+    this.renderSelectUI();
   }
 
   startMatch(game) {
@@ -456,8 +612,7 @@ class BossVersusMode {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
-    const hud = document.getElementById('hud-overlay');
-    if (hud) hud.style.display = 'none';
+    this._setCampaignChromeVisible(false);
     const bossHud = document.getElementById('boss-hud');
     if (bossHud) bossHud.style.display = 'none';
     if (g.pauseBtn) g.pauseBtn.style.display = 'none';
@@ -469,6 +624,7 @@ class BossVersusMode {
     // Relabel mobile buttons for fighting mode
     this._setMobileFighterLabels(true);
 
+    this.selectOpen = false;
     this.active = true;
     g.state = 'BOSS_VERSUS';
     this.roundNum = 1;
@@ -511,6 +667,7 @@ class BossVersusMode {
     this.floatingTexts = [];
     this.lightningBolts = [];
     this.superBeams = [];
+    this.attackArcs = [];
     this.roundTimer = 99;
     this.hitStop = 0;
     this.shakeTime = 0;
@@ -535,16 +692,16 @@ class BossVersusMode {
     if (typeof audio !== 'undefined' && audio.stopBGM) audio.stopBGM();
     if (this.gameRef) {
       this.gameRef.state = 'MENU';
-      const hud = document.getElementById('hud-overlay');
-      if (hud) hud.style.display = '';
     }
     this.openSelectModal(this.gameRef);
   }
 
   exitToMainMenu() {
     this.active = false;
+    this.selectOpen = false;
     this.phase = 'IDLE';
     this._setMobileFighterLabels(false);
+    this._setCampaignChromeVisible(true);
     const exitBtn = document.getElementById('bv-exit-btn');
     if (exitBtn) exitBtn.style.display = 'none';
     const winModal = document.getElementById('boss-versus-victory');
@@ -554,8 +711,6 @@ class BossVersusMode {
     if (typeof audio !== 'undefined' && audio.stopBGM) audio.stopBGM();
     if (this.gameRef) {
       this.gameRef.state = 'MENU';
-      const hud = document.getElementById('hud-overlay');
-      if (hud) hud.style.display = '';
     }
     const start = document.getElementById('start-screen');
     if (start) start.style.display = 'flex';
@@ -878,17 +1033,28 @@ class BossVersusMode {
       const oppAttacking = (opp.state === 'LIGHT' || opp.state === 'HEAVY' || opp.state === 'SUPER') ||
         this.projectiles.some(p => p.ownerNum !== f.playerNum && Math.abs(p.x - f.centerX) < 220);
 
-      // Priority 1: SUPER!
+    // Double-tap left/right dash detector
+    if (f.lastTapTimer > 0) f.lastTapTimer -= dt;
+    let doubleTapDashDir = 0;
+    if (justPressed('right')) {
+      if (f.lastTapDir === 1 && f.lastTapTimer > 0) doubleTapDashDir = 1;
+      f.lastTapDir = 1; f.lastTapTimer = 0.24;
+    } else if (justPressed('left')) {
+      if (f.lastTapDir === -1 && f.lastTapTimer > 0) doubleTapDashDir = -1;
+      f.lastTapDir = -1; f.lastTapTimer = 0.24;
+    }
+
+    // Priority 1: SUPER!
       if (justPressed('superBtn') && f.superMeter >= 100) {
         this.triggerSuper(f);
       }
-      // Priority 2: DASH
-      else if (justPressed('dash') && f.dashCd <= 0) {
-        const dashDir = inp.right ? 1 : (inp.left ? -1 : f.facing);
+      // Priority 2: DASH (button or double-tap)
+      else if ((justPressed('dash') || doubleTapDashDir !== 0) && f.dashCd <= 0) {
+        const dashDir = doubleTapDashDir || (inp.right ? 1 : (inp.left ? -1 : f.facing));
         f.state = 'DASH';
         f.stateDuration = 0.20;
         f.stateTimer = 0.20;
-        f.dashCd = 0.72;
+        f.dashCd = 0.68;
         f.invulnTimer = 0.19;
         f.vx = dashDir * 14.5;
         this.spawnBurst(f.centerX, f.y + f.height - 16, '#38bdf8', 8);
@@ -940,6 +1106,7 @@ class BossVersusMode {
         if (inp.right) move += 1;
         f.vx = move * f.def.speed;
         if (f.onGround) {
+          f.airJumps = f.def.airJumpsMax || 0;
           f.state = move !== 0 ? 'WALK' : 'IDLE';
           if (justPressed('up')) {
             f.vy = -f.def.jumpPower;
@@ -950,6 +1117,12 @@ class BossVersusMode {
           }
         } else {
           f.state = 'JUMP';
+          if (justPressed('up') && f.airJumps > 0) {
+            f.airJumps--;
+            f.vy = -f.def.jumpPower * 0.86;
+            this.spawnBurst(f.centerX, f.y + f.height, f.def.glow, 10);
+            if (typeof audio !== 'undefined' && audio.playJump) audio.playJump();
+          }
         }
       }
     }
@@ -1010,10 +1183,19 @@ class BossVersusMode {
   }
 
   performLightHit(f, opp) {
-    const reach = f.id === 'MECHAGODZILLA' || f.id === 'GHIDORAH' ? 148 : 132;
+    const reach = f.id === 'MECHAGODZILLA' || f.id === 'GHIDORAH' ? 152 : 138;
+    this.attackArcs.push({
+      x: f.centerX + f.facing * 52,
+      y: f.centerY - 12,
+      facing: f.facing,
+      radius: f.comboStep === 3 ? 66 : 48,
+      color: f.def.glow,
+      life: 0.16,
+      maxLife: 0.16
+    });
     const dx = (opp.centerX - f.centerX) * f.facing;
     const dy = Math.abs(opp.centerY - f.centerY);
-    if (dx > -35 && dx < reach && dy < 125) {
+    if (dx > -35 && dx < reach && dy < 130) {
       const isFinisher = f.comboStep === 3;
       const baseDmg = isFinisher ? 88 : 54;
       const kbX = f.facing * (isFinisher ? 11.5 : 4.8);
@@ -1023,6 +1205,15 @@ class BossVersusMode {
   }
 
   performHeavyHit(f, opp) {
+    this.attackArcs.push({
+      x: f.centerX + f.facing * 64,
+      y: f.centerY - 10,
+      facing: f.facing,
+      radius: 78,
+      color: f.def.accent,
+      life: 0.22,
+      maxLife: 0.22
+    });
     if (f.id === 'KONG') {
       // Ground slam shockwave!
       this.triggerShake(12, 0.28);
@@ -1176,12 +1367,16 @@ class BossVersusMode {
       });
     } else if (f.id === 'GHIDORAH' || f.id === 'ANALFABETUS') {
       const col = f.id === 'GHIDORAH' ? '#fde047' : '#f43f5e';
+      const centerTarget = Math.max(180, Math.min(780, opp.centerX));
+      let boltHits = 0;
       for (let i = -2; i <= 2; i++) {
-        const lx = Math.max(60, Math.min(900, opp.centerX + i * 68));
-        this.lightningBolts.push({ x: lx, y: f.groundY, color: col, life: 0.55, maxLife: 0.55 });
+        const lx = Math.max(60, Math.min(900, centerTarget + i * 66));
+        this.lightningBolts.push({ x: lx, y: f.groundY, color: col, life: 0.58, maxLife: 0.58 });
+        if (Math.abs(opp.centerX - lx) < 76) boltHits++;
       }
-      if (Math.abs(opp.centerX - opp.centerX) <= 180) {
-        this.applyHit(f, opp, 235, f.facing * 11, -10.5, 0.09, f.def.moves.superName);
+      if (boltHits > 0) {
+        const dmg = Math.min(245, 165 + boltHits * 35);
+        this.applyHit(f, opp, dmg, f.facing * 11, -10.5, 0.09, f.def.moves.superName);
       }
     } else if (f.id === 'COCO') {
       // Symbiote cataclysm dash + ground spikes
@@ -1278,6 +1473,13 @@ class BossVersusMode {
       const att = p.ownerNum === 1 ? this.f1 : this.f2;
       const def = p.ownerNum === 1 ? this.f2 : this.f1;
 
+      // Subtle vertical homing for Analfabetus error glyphs
+      if (p.kind === 'glyph' && def && !def.isDead) {
+        const dy = def.centerY - p.y;
+        p.vy += Math.sign(dy) * 0.14 * dt * 60;
+        p.vy = Math.max(-4.2, Math.min(4.2, p.vy));
+      }
+
       if (def && !def.isDead &&
         p.x + p.radius > def.x && p.x - p.radius < def.x + def.width &&
         p.y + p.radius > def.y && p.y - p.radius < def.y + def.height) {
@@ -1348,6 +1550,10 @@ class BossVersusMode {
     for (let i = this.lightningBolts.length - 1; i >= 0; i--) {
       this.lightningBolts[i].life -= dt;
       if (this.lightningBolts[i].life <= 0) this.lightningBolts.splice(i, 1);
+    }
+    for (let i = this.attackArcs.length - 1; i >= 0; i--) {
+      this.attackArcs[i].life -= dt;
+      if (this.attackArcs[i].life <= 0) this.attackArcs.splice(i, 1);
     }
   }
 
@@ -1484,7 +1690,8 @@ class BossVersusMode {
     this.renderFighter(ctx, this.f1);
     this.renderFighter(ctx, this.f2);
 
-    // 4. Super Beams, Lightning, Shockwaves, Projectiles, Particles
+    // 4. Attack Arcs, Super Beams, Lightning, Shockwaves, Projectiles, Particles
+    this.renderAttackArcs(ctx);
     this.renderSuperBeams(ctx);
     this.renderLightning(ctx);
     this.renderShockwaves(ctx);
@@ -1970,6 +2177,29 @@ class BossVersusMode {
         cy += 42;
         ctx.lineTo(l.x + (Math.random() - 0.5) * 34, Math.min(l.y, cy));
       }
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  renderAttackArcs(ctx) {
+    this.attackArcs.forEach(a => {
+      const frac = Math.max(0, a.life / a.maxLife);
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.scale(a.facing, 1);
+      ctx.globalAlpha = frac * 0.9;
+      ctx.strokeStyle = a.color;
+      ctx.shadowColor = a.color;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 8 * frac + 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, a.radius * (1.15 - frac * 0.25), -Math.PI * 0.48, Math.PI * 0.42);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3 * frac + 1;
+      ctx.beginPath();
+      ctx.arc(4, 0, a.radius * (1.08 - frac * 0.22), -Math.PI * 0.36, Math.PI * 0.32);
       ctx.stroke();
       ctx.restore();
     });

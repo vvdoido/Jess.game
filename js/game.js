@@ -522,6 +522,12 @@ class Game {
         this.startBossRush();
       });
     }
+    const modeBossRushBtn = document.getElementById('btn-mode-boss-rush');
+    if (modeBossRushBtn) {
+      modeBossRushBtn.addEventListener('click', () => {
+        this.startBossRush();
+      });
+    }
 
     // Modo Arena Street Fighter: Boss vs Boss (P1 vs P2 / P1 vs CPU)
     const openVersus = () => {
@@ -531,6 +537,20 @@ class Game {
     if (bvOpenBtn1) bvOpenBtn1.addEventListener('click', openVersus);
     const bvOpenBtn2 = document.getElementById('btn-map-boss-versus');
     if (bvOpenBtn2) bvOpenBtn2.addEventListener('click', openVersus);
+    const sfPickP1 = document.getElementById('sf-pick-p1');
+    if (sfPickP1) sfPickP1.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') {
+        bossVersus.activePickSide = 1;
+        bossVersus.renderSelectUI();
+      }
+    });
+    const sfPickP2 = document.getElementById('sf-pick-p2');
+    if (sfPickP2) sfPickP2.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') {
+        bossVersus.activePickSide = 2;
+        bossVersus.renderSelectUI();
+      }
+    });
 
     const bvPvpBtn = document.getElementById('bv-mode-pvp');
     if (bvPvpBtn) bvPvpBtn.addEventListener('click', () => {
