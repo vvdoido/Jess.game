@@ -481,8 +481,6 @@ class Player {
       if ((this.weapon === 'AXE' || this.weapon === 'SWORD') && this.grenades > 0) {
 
         this.tryAxeSpinAttack(game);
-      } else if (this.characterId === 'jessica' && this.weapon === 'BOW' && this.grenades > 0) {
-        this.throwGrenade(game);
       } else if (this.characterId === 'jessica') {
         this.trySummonStudents(game);
       } else if (this.grenades > 0) {
@@ -1172,6 +1170,8 @@ class Player {
   tryBowSpecialRain(game) {
     if (this.shootCooldown > 0) return false;
     this.shootCooldown = 0.8;
+    this.shootFlashTimer = 0.35;
+    this.aimY = -1;
 
     audio.playBowSpecial();
     game.triggerScreenShake(8, 0.3);
@@ -1301,20 +1301,31 @@ class Player {
 
         audio.playBowShot();
         this.bowCombo = (this.bowCombo || 0) + 1;
-        if (this.bowCombo % 3 === 0) {
+        if (this.bowCombo % 6 === 0) {
+          audio.playBowSpecial();
+          const bombArr = new Projectile(sx, sy, dx * 20, dy * 20 - 1.5, 'bomb_arrow', 220, true, 7, 2.0);
+          bombArr.fromJessica = true;
+          game.projectiles.push(bombArr);
+          game.triggerScreenShake(4.5, 0.1);
+          game.addFloatingText(sx, sy - 22, '💥 BOMB ARROW!', '#fbbf24', 13);
+        } else if (this.bowCombo % 3 === 0) {
 
           audio.playBowSpecial();
           for (let i = -1; i <= 1; i++) {
             const spread = i * 0.12;
             const adx = dx * Math.cos(spread) - dy * Math.sin(spread);
             const ady = dx * Math.sin(spread) + dy * Math.cos(spread);
-            game.projectiles.push(new Projectile(sx, sy, adx * 22, ady * 22, 'arrow', 85, true, 5, 1.6));
+            const triArr = new Projectile(sx, sy, adx * 22, ady * 22, 'arrow', 95, true, 5, 1.6);
+            triArr.fromJessica = true;
+            game.projectiles.push(triArr);
           }
           game.triggerScreenShake(3, 0.08);
           game.addFloatingText(sx, sy - 20, '🏹 TRIPLE ARROW!', '#00d9ff', 12);
         } else {
 
-          game.projectiles.push(new Projectile(sx, sy, dx * 24, dy * 24, 'arrow', 75, true, 5, 1.8));
+          const arr = new Projectile(sx, sy, dx * 24, dy * 24, 'arrow', 85, true, 5, 1.8);
+          arr.fromJessica = true;
+          game.projectiles.push(arr);
           game.triggerScreenShake(1.5, 0.04);
         }
         break;

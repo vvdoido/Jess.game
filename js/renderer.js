@@ -144,6 +144,8 @@ class GameRenderer {
     // Core gameplay sprites (small footprint, needed immediately across both maps)
     this.claudioSprites = createLazySpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
     this.jessicaSprites = createLazySpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
+    this.claudioClassicSprites = createLazySpriteSet('assets/claudio_classic_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
+    this.jessicaClassicSprites = createLazySpriteSet('assets/jessica_classic_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
     this.studentSprites = createLazySpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
     this.petSprites = createLazySpriteSet('assets/pets', ['persa_1', 'persa_2', 'poodle_1', 'poodle_2', 'laranja_1', 'laranja_2']);
     this.enemySprites = createLazySpriteSet('assets/enemies', [
@@ -155,6 +157,8 @@ class GameRenderer {
     ]);
     this.claudioSprites._load();
     this.jessicaSprites._load();
+    this.claudioClassicSprites._load();
+    this.jessicaClassicSprites._load();
     this.studentSprites._load();
     this.petSprites._load();
     this.enemySprites._load();
@@ -1899,12 +1903,15 @@ class GameRenderer {
     }
 
     const charId = p.characterId || 'claudio';
+    const isClassicSkin = (p.skin === 'classic');
     const isRunning = Math.abs(p.vx) > 0.1 && p.onGround;
     const isCrouching = p.isCrouching && p.onGround;
 
-    if (p.skin !== 'classic' && (
-        (charId === 'claudio' && this.claudioSprites && this.claudioSprites.loaded) ||
-        (charId === 'jessica' && this.jessicaSprites && this.jessicaSprites.loaded))) {
+    const activeClaudioSet = isClassicSkin ? this.claudioClassicSprites : this.claudioSprites;
+    const activeJessicaSet = isClassicSkin ? this.jessicaClassicSprites : this.jessicaSprites;
+
+    if ((charId === 'claudio' && activeClaudioSet && activeClaudioSet.loaded) ||
+        (charId === 'jessica' && activeJessicaSet && activeJessicaSet.loaded)) {
       ctx.save();
       const px = p.x - camera.x + p.width / 2;
       const py = p.y - camera.y + p.height;
@@ -1964,15 +1971,16 @@ class GameRenderer {
       let frameKey = 'idle';
       let targetH = 70;
       if (charId === 'claudio') {
-        const s = this.claudioSprites;
+        const s = activeClaudioSet;
         if (p.isSpinning) { img = s.tornado; frameKey = 'tornado'; }
+        else if (isClassicSkin && p.isExecuting) { img = s.slash2; frameKey = 'slash2'; }
         else if (p.isAttacking) {
-          const isFirst = (p.swordComboStep % 2 === 0);
+          const isFirst = isClassicSkin ? ((p.meleeComboStep || 0) % 2 === 0) : ((p.swordComboStep || 0) % 2 === 0);
           img = isFirst ? s.slash1 : s.slash2;
           frameKey = isFirst ? 'slash1' : 'slash2';
         }
         else if (!p.onGround) { img = s.jump; frameKey = 'jump'; }
-        else if (isCrouching) { img = s.crouch; frameKey = 'crouch'; targetH = 58; }
+        else if (isCrouching) { img = s.crouch; frameKey = 'crouch'; targetH = 60; }
         else if (isRunning) {
           const r1 = (Math.floor(this.time * 10) % 2 === 0);
           img = r1 ? s.run1 : s.run2;
@@ -1980,12 +1988,14 @@ class GameRenderer {
         }
         else { img = s.idle; frameKey = 'idle'; }
       } else {
-        const s = this.jessicaSprites;
+        const s = activeJessicaSet;
         if (p.aimY < 0 && !isCrouching) {
           if (p.shootFlashTimer > 0 || p.shootRecoil) { img = s.aim_up_shoot; frameKey = 'aim_up_shoot'; }
           else { img = s.aim_up; frameKey = 'aim_up'; }
+        } else if (isClassicSkin && (p.shootFlashTimer > 0 || p.shootRecoil) && (p.bowCombo || 0) > 0 && (p.bowCombo % 3 === 0)) {
+          img = s.snipe; frameKey = 'snipe';
         } else if (p.shootFlashTimer > 0 || p.shootRecoil) { img = s.shoot; frameKey = 'shoot'; }
-        else if (isCrouching) { img = s.snipe; frameKey = 'snipe'; targetH = 58; }
+        else if (isCrouching) { img = s.snipe; frameKey = 'snipe'; targetH = 60; }
         else if (!p.onGround) { img = s.jump; frameKey = 'jump'; }
         else if (isRunning) { img = (Math.floor(this.time * 10) % 2 === 0) ? s.run1 : s.run2; frameKey = 'run'; }
         else { img = s.idle; frameKey = 'idle'; }
@@ -2002,7 +2012,14 @@ class GameRenderer {
 
         let drawW = 0;
         let drawH = targetH;
-        if (charId === 'claudio') {
+        if (isClassicSkin) {
+          // Sprites Clássicas HD novas (Machado Leviatã e Arco Cyber já integrados na arte!)
+          const pxScale = targetH / 148;
+          drawW = img.naturalWidth * pxScale;
+          drawH = img.naturalHeight * pxScale;
+          const ax = (charId === 'claudio' && (frameKey === 'slash1' || frameKey === 'slash2')) ? 0.36 : 0.46;
+          ctx.drawImage(img, -drawW * ax, -drawH + 3 + bob, drawW, drawH);
+        } else if (charId === 'claudio') {
           const claudioAnchors = {
             idle:    { ax: 0.24, baseH: 140 },
             crouch:  { ax: 0.40, baseH: 140 },
@@ -2031,101 +2048,22 @@ class GameRenderer {
           ctx.drawImage(img, -drawW * 0.45, -drawH + 2 + bob, drawW, drawH);
         }
 
-        const isClassicSkin = (p.skin === 'classic');
-
-        // Visual clássico moderno: Machado Leviatã (Claudio) e Arco Cyber (Jessica)
-        if (isClassicSkin && charId === 'claudio') {
+        if (charId === 'claudio' && p.isAttacking && !isClassicSkin) {
           ctx.save();
-          const swingAng = p.isSpinning
-            ? (this.time * 24)
-            : (p.isAttacking ? (p.swordComboStep % 2 === 0 ? 1.15 : -0.75) : (-0.35 + Math.sin(this.time * 5) * 0.08));
-          ctx.translate(16, -34 + bob);
-          ctx.rotate(swingAng);
-          // Cabo reforçado
-          ctx.fillStyle = '#451a03';
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 2;
-          ctx.fillRect(-3, -30, 6, 48);
-          ctx.strokeRect(-3, -30, 6, 48);
-          // Lâmina pesada do Machado Leviatã
-          ctx.fillStyle = '#cbd5e1';
-          ctx.beginPath();
-          ctx.moveTo(2, -30);
-          ctx.quadraticCurveTo(26, -36, 24, -14);
-          ctx.quadraticCurveTo(20, -2, 2, -8);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          // Fio incandescente + runa dourada
-          ctx.strokeStyle = '#fb923c';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(20, -30);
-          ctx.quadraticCurveTo(25, -20, 19, -8);
-          ctx.stroke();
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.arc(12, -19, 3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        } else if (isClassicSkin && charId === 'jessica') {
-          ctx.save();
-          const aimingUp = (frameKey === 'aim_up' || frameKey === 'aim_up_shoot');
-          ctx.translate(aimingUp ? 12 : 20, aimingUp ? -54 + bob : -38 + bob);
-          if (aimingUp) ctx.rotate(-Math.PI / 2);
-          // Arco Composto Cyber
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.arc(-4, 0, 22, -1.15, 1.15);
-          ctx.stroke();
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.arc(-4, 0, 22, -1.15, 1.15);
-          ctx.stroke();
-          // Corda de plasma
-          const drawBack = (p.shootFlashTimer > 0 || p.shootRecoil) ? -12 : -5;
-          ctx.strokeStyle = '#e0f2fe';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(5, -20);
-          ctx.lineTo(drawBack, 0);
-          ctx.lineTo(5, 20);
-          ctx.stroke();
-          // Flecha de energia ciano
-          ctx.strokeStyle = '#00f5ff';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(drawBack, 0);
-          ctx.lineTo(24, 0);
-          ctx.stroke();
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.moveTo(28, 0);
-          ctx.lineTo(20, -4);
-          ctx.lineTo(20, 4);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
-
-        if (charId === 'claudio' && p.isAttacking) {
-          ctx.save();
-          ctx.strokeStyle = isClassicSkin ? 'rgba(249, 115, 22, 0.68)' : 'rgba(56, 189, 248, 0.55)';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
           ctx.lineWidth = 9;
           ctx.beginPath();
           ctx.arc(26, -34, 68, -0.95, 0.92);
           ctx.stroke();
 
-          ctx.strokeStyle = isClassicSkin ? '#fef08a' : '#e0f2fe';
+          ctx.strokeStyle = '#e0f2fe';
           ctx.lineWidth = 2.8;
           ctx.beginPath();
           ctx.arc(30, -34, 72, -0.82, 0.80);
           ctx.stroke();
 
           if (p.swordComboStep % 2 === 0) {
-            ctx.strokeStyle = isClassicSkin ? 'rgba(251, 146, 60, 0.9)' : 'rgba(125, 211, 252, 0.85)';
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
             ctx.lineWidth = 4;
             ctx.beginPath();
             ctx.moveTo(18, -36);

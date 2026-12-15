@@ -35,7 +35,7 @@ const SKIN_CATALOG = {
       name: 'CLÁSSICA (ARCO CYBER)',
       shortLabel: '🏹 CLÁSSICA',
       cost: 200,
-      desc: 'Estilo clássico · Arco Cyber + Triple Arrow + Bomb Arrow + Chuva de Flechas!'
+      desc: 'Estilo clássico · Arco Cyber (Triple + Bomb Arrow) + 3 Estudantes + Chuva de Flechas!'
     }
   }
 };

@@ -2975,7 +2975,7 @@ class Game {
       if (this.hudSkillsBar) {
         const isClaudio = p1.characterId === 'claudio';
         const isClassic = p1.skin === 'classic';
-        const s1Cd = (isClaudio || isClassic) ? (p1.grenades > 0 ? 0 : 99) : Math.ceil(p1.studentCooldown || 0);
+        const s1Cd = isClaudio ? (p1.grenades > 0 ? 0 : 99) : Math.ceil(p1.studentCooldown || 0);
         const s2Cd = isClaudio
           ? (isClassic ? Math.ceil(p1.meleeTimer || 0) : Math.ceil(p1.cloneCooldown || 0))
           : Math.ceil(p1.shootCooldown || 0);
@@ -2998,7 +2998,7 @@ class Game {
                 ])
             : (isClassic
               ? [
-                  { k: 'L', ico: '💥', cd: s1Cd, lbl: s1Cd === 0 ? 'OK' : '0' },
+                  { k: 'L', ico: '🎓', cd: s1Cd, lbl: s1Cd > 0 ? `${s1Cd}s` : 'OK' },
                   { k: 'R', ico: '🏹', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
                   { k: 'Ç', ico: '🛰️', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
                 ]
