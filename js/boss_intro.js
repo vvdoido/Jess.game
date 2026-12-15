@@ -185,7 +185,10 @@ class BossIntroCutscene {
     this.seen = {};
     this.W = 960;
     this.H = 540;
-    this._onPointer = () => { if (this.active) this.skip(); };
+    this._onPointer = () => {
+      // Pequena folga de 1.2s para quem estava apertando os controles touch no celular não pular sem querer
+      if (this.active && this.total >= 1.2) this.skip();
+    };
     this._preloadHeroPortraits();
   }
 

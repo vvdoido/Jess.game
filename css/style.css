@@ -2257,7 +2257,9 @@ body {
 /* Boss intro cutscene (estilo Pokémon): esconde HUD e controles durante o filminho */
 body.boss-intro-active #hud-layer,
 body.boss-intro-active #touch-controls,
-body.boss-intro-active #btn-toggle-pause {
+body.boss-intro-active #btn-toggle-pause,
+body.boss-intro-active #btn-toggle-audio,
+body.boss-intro-active #btn-toggle-fullscreen {
   visibility: hidden !important;
 }
 
