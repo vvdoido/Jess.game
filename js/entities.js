@@ -85,14 +85,18 @@ class Player {
     this.jumpBufferTimer = 0;
 
 
+    this.skin = (typeof progression !== 'undefined' && progression.getSelectedSkin)
+      ? progression.getSelectedSkin(this.characterId)
+      : 'default';
+
     if (this.characterId === 'claudio') {
 
       this.speed = 5.6;
-      this.grenades = 12;
+      this.grenades = this.skin === 'classic' ? 15 : 12;
       this.meleeDamage = 330;
       this.meleeRange = 142;
       this.hasWarPaint = true;
-      this.weapon = 'SWORD';
+      this.weapon = this.skin === 'classic' ? 'AXE' : 'SWORD';
       this.ammo = Infinity;
       this.swordStacks = 0;
       this.swordStackTimer = 0;
@@ -104,10 +108,10 @@ class Player {
     } else if (this.characterId === 'jessica') {
 
       this.speed = 5.3;
-      this.grenades = 12;
+      this.grenades = this.skin === 'classic' ? 14 : 12;
       this.meleeDamage = 95;
       this.meleeRange = 45;
-      this.weapon = 'SNIPER';
+      this.weapon = this.skin === 'classic' ? 'BOW' : 'SNIPER';
       this.ammo = Infinity;
       this.pickupMultiplier = 1.35;
       this.bowCombo = 0;
@@ -364,6 +368,8 @@ class Player {
       if ((this.weapon === 'AXE' || this.weapon === 'SWORD') && this.grenades > 0) {
 
         this.tryAxeSpinAttack(game);
+      } else if (this.characterId === 'jessica' && this.weapon === 'BOW' && this.grenades > 0) {
+        this.throwGrenade(game);
       } else if (this.characterId === 'jessica') {
         this.trySummonStudents(game);
       } else if (this.grenades > 0) {
@@ -387,14 +393,14 @@ class Player {
 
     if (executionPressed) {
       if (!this.inSlug) {
-        if (this.characterId === 'claudio' || this.weapon === 'SWORD') {
-          this.tryWindTwinSpirit(game);
-        } else if (this.weapon === 'AXE') {
+        if (this.weapon === 'AXE') {
           this.tryAxeExecutionJump(game);
-        } else if (this.characterId === 'jessica' || this.weapon === 'SNIPER') {
-          this.trySniperUltimate(game);
+        } else if (this.characterId === 'claudio' || this.weapon === 'SWORD') {
+          this.tryWindTwinSpirit(game);
         } else if (this.weapon === 'BOW') {
           this.tryBowSpecialRain(game);
+        } else if (this.characterId === 'jessica' || this.weapon === 'SNIPER') {
+          this.trySniperUltimate(game);
         }
       }
     }
@@ -1051,12 +1057,14 @@ class Player {
     game.addFloatingText(this.x, this.y - 25, '🏹 CHUVA DE FLECHAS! 🏹', '#00d9ff', 15);
 
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       setTimeout(() => {
-        const arrowX = this.x - 100 + i * 50;
-        game.projectiles.push(new Projectile(arrowX, -30, (Math.random() - 0.5) * 2, 16, 'arrow', 60, true, 8, 1.5));
+        const arrowX = this.x - 140 + i * 48;
+        const arr = new Projectile(arrowX, -30, (Math.random() - 0.5) * 2, 17, 'arrow', 135, true, 8, 1.6);
+        arr.fromJessica = true;
+        game.projectiles.push(arr);
         audio.playBowShot();
-      }, i * 60);
+      }, i * 55);
     }
     return true;
   }
@@ -1117,17 +1125,18 @@ class Player {
     }
 
 
-    if (this.weapon !== 'PISTOL' && this.weapon !== 'AXE' && this.weapon !== 'SWORD' && this.weapon !== 'SNIPER') {
+    const isClassicBow = (this.weapon === 'BOW' && this.skin === 'classic');
+    if (this.weapon !== 'PISTOL' && this.weapon !== 'AXE' && this.weapon !== 'SWORD' && this.weapon !== 'SNIPER' && !isClassicBow) {
       this.ammo--;
       if (this.ammo <= 0) {
         if (this.characterId === 'jessica') {
-          this.weapon = 'SNIPER';
+          this.weapon = this.skin === 'classic' ? 'BOW' : 'SNIPER';
           this.ammo = Infinity;
-          game.addFloatingText(this.x, this.y - 10, 'SNIPER HEXTECH', '#38bdf8');
+          game.addFloatingText(this.x, this.y - 10, this.skin === 'classic' ? 'ARCO CYBER' : 'SNIPER HEXTECH', '#38bdf8');
         } else if (this.characterId === 'claudio') {
-          this.weapon = 'SWORD';
+          this.weapon = this.skin === 'classic' ? 'AXE' : 'SWORD';
           this.ammo = Infinity;
-          game.addFloatingText(this.x, this.y - 10, 'KATANA DO VENTO', '#38bdf8');
+          game.addFloatingText(this.x, this.y - 10, this.skin === 'classic' ? 'MACHADO LEVIATÃ' : 'KATANA DO VENTO', '#38bdf8');
         } else {
           this.weapon = 'PISTOL';
           this.ammo = Infinity;
@@ -1352,8 +1361,10 @@ class Player {
     this.hp -= amount;
     this.isInvulnerable = true;
     this.invulnerableTimer = 0.90;
+    if (game.boss && !game.boss.isDead) game.bossFightDamaged = true;
     if (typeof game.resetCombo === 'function') game.resetCombo();
     audio.playHit();
+    if (audio.vibrate) audio.vibrate([32, 20, 32]);
     game.triggerScreenShake(4, 0.12);
     game.spawnBlood(this.x + this.width / 2, this.y + this.height / 2);
 
@@ -1367,9 +1378,11 @@ class Player {
     this.hp = 0;
     this.lives = Math.max(0, this.lives - 1);
     this.respawnTimer = 2.5;
+    if (game.boss && !game.boss.isDead) game.bossFightDied = true;
     if (typeof game.resetCombo === 'function') game.resetCombo();
     game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 40);
     audio.playExplosion(false);
+    if (audio.vibrate) audio.vibrate([60, 35, 70]);
 
     if (this.lives <= 0) {
       game.checkAllPlayersDead();
@@ -1382,17 +1395,17 @@ class Player {
     this.hp = this.maxHp || 100;
     
     if (this.characterId === 'claudio') {
-      this.weapon = 'SWORD';
+      this.weapon = this.skin === 'classic' ? 'AXE' : 'SWORD';
       this.ammo = Infinity;
       this.hasWarPaint = true;
       this.swordStacks = 0;
       this.swordStackTimer = 0;
       this.grenades = 15;
     } else if (this.characterId === 'jessica') {
-      this.weapon = 'SNIPER';
+      this.weapon = this.skin === 'classic' ? 'BOW' : 'SNIPER';
       this.ammo = Infinity;
       this.headshotCount = 0;
-      this.grenades = 12;
+      this.grenades = this.skin === 'classic' ? 14 : 12;
     } else {
       this.weapon = 'PISTOL';
       this.ammo = Infinity;

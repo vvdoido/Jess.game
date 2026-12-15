@@ -502,6 +502,10 @@ class Game {
     }
 
 
+    if (typeof progression !== 'undefined' && progression.bindUI) {
+      progression.bindUI();
+    }
+
     requestAnimationFrame((t) => this.gameLoop(t));
   }
 
@@ -605,6 +609,9 @@ class Game {
       : (this.comboCount >= 25 ? 4
       : (this.comboCount >= 12 ? 3
       : (this.comboCount >= 5 ? 2 : 1)));
+    if (typeof progression !== 'undefined' && progression.recordCombo) {
+      progression.recordCombo(this.comboCount);
+    }
   }
 
   resetCombo() {
@@ -630,8 +637,11 @@ class Game {
       boss.maxHp = Math.round(boss.maxHp * diff.bossHpMult);
       boss.hp = boss.maxHp;
     }
+    this.bossFightDamaged = false;
+    this.bossFightDied = false;
+    const isFinalBoss = Boolean(boss.isKingKong || boss.isAnalfabetus);
     if (typeof audio !== 'undefined' && audio.setBossMusic) {
-      audio.setBossMusic(true);
+      audio.setBossMusic(true, isFinalBoss);
     }
     const spawnX = Math.max(80, Math.min(this.map.width - 360, boss.x - 420));
     this.checkpoint = {
@@ -650,6 +660,27 @@ class Game {
       } catch (e) {
         if (this.bossIntro) this.bossIntro.cancel();
       }
+    }
+  }
+
+  onBossDefeated(bossKey) {
+    if (!bossKey) return;
+    const diff = this.getDifficultyModifiers();
+    const usedClassic = (this.players || []).some(p => p && p.skin === 'classic');
+    if (typeof progression !== 'undefined' && progression.recordBossDefeated) {
+      progression.recordBossDefeated({
+        bossKey,
+        noDamage: !this.bossFightDamaged,
+        noDeath: !this.bossFightDied,
+        usedClassic,
+        diffMult: diff.scoreMult
+      });
+    }
+    if (this.bossIntro && this.bossIntro.showVictoryQuip) {
+      this.bossIntro.showVictoryQuip(bossKey);
+    }
+    if (typeof audio !== 'undefined' && audio.vibrate) {
+      audio.vibrate([45, 30, 65]);
     }
   }
 
@@ -959,7 +990,11 @@ class Game {
 
     audio.init();
     audio.resume();
+    if (audio.setMapTheme) audio.setMapTheme(this.selectedMap);
     if (audio.stopHomeAmbient) audio.stopHomeAmbient(0);
+    if (!activeCheckpoint && typeof progression !== 'undefined' && progression.startRun) {
+      progression.startRun();
+    }
 
     const charAnnounce1 = this.p1Character.toUpperCase();
     const charAnnounce2 = this.p2Character.toUpperCase();
@@ -1322,6 +1357,9 @@ class Game {
 
     renderer.update(dt);
     this.updateScheduledTasks(dt);
+    if (this.bossIntro && this.bossIntro.updateVictoryQuip) {
+      this.bossIntro.updateVictoryQuip(dt);
+    }
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -1438,6 +1476,9 @@ class Game {
 
     this.enemies = this.enemies.filter(e => {
       if (e.hp <= 0) {
+        if (!e.isSummon && typeof progression !== 'undefined' && progression.recordEnemyKill) {
+          progression.recordEnemyKill(this.getDifficultyModifiers().scoreMult);
+        }
 
         if (!e.isSummon && e.biome && this.biomeGates[e.biome] && !this.biomeGates[e.biome].cleared) {
           this.biomeGates[e.biome].enemiesKilled++;
@@ -2253,6 +2294,7 @@ class Game {
 
   beginGhidorahTransition(defeatedBoss) {
     if (this.bossStage !== 'MECHAGODZILLA' || this.state !== 'PLAYING') return;
+    this.onBossDefeated('MECHAGODZILLA');
 
 
 
@@ -2362,6 +2404,7 @@ class Game {
 
   completeGhidorahBattle(ghidorah) {
     if (this.bossStage !== 'GHIDORAH') return;
+    this.onBossDefeated('GHIDORAH');
     if (this.biomeGates) {
       ['tokyo', 'brazil', 'europe', 'egypt'].forEach(k => {
         if (this.biomeGates[k]) this.biomeGates[k].cleared = true;
@@ -2382,6 +2425,7 @@ class Game {
 
   completeKongBattle(kong) {
     if (this.bossStage !== 'KONG') return;
+    this.onBossDefeated('KONG');
 
     this.bossStage = 'COMPLETE';
     audio.setBossMusic(false);
@@ -2394,6 +2438,7 @@ class Game {
 
   completeVenomBattle(venom) {
     if (this.bossStage !== 'VENOM') return;
+    this.onBossDefeated('COCO');
     this.bossStage = 'DOOM';
     audio.setBossMusic(false);
     this.reviveFallenPartner();
@@ -2408,6 +2453,7 @@ class Game {
 
   completeDoomBattle(doom) {
     if (this.bossStage !== 'DOOM') return;
+    this.onBossDefeated('DOOM');
     this.bossStage = 'ANALFABETUS';
     audio.setBossMusic(false);
     this.reviveFallenPartner();
@@ -2422,6 +2468,7 @@ class Game {
 
   completeAnalfabetusBattle(boss) {
     if (this.bossStage !== 'ANALFABETUS') return;
+    this.onBossDefeated('ANALFABETUS');
     this.bossStage = 'COMPLETE';
     audio.setBossMusic(false);
     this.scheduleGameTask(2.6, () => {
@@ -2797,10 +2844,12 @@ class Game {
     this._currentMapHighScore = best;
     document.getElementById('final-score-gameover').textContent = String(totalScore).padStart(6, '0');
     const hiEl = document.getElementById('highscore-gameover');
+    const earnedCoins = (typeof progression !== 'undefined') ? progression.runCoins : 0;
+    const totalCoins = (typeof progression !== 'undefined') ? progression.getCoins() : 0;
     if (hiEl) {
-      hiEl.textContent = isNew
-        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}! (COMBO MÁX: ${this.maxCombo})`
-        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')} · COMBO MÁX: ${this.maxCombo}`;
+      hiEl.textContent = (isNew
+        ? `🏆 NOVO RECORDE: ${String(best).padStart(6, '0')}! · COMBO ${this.maxCombo}`
+        : `RECORDE: ${String(best).padStart(6, '0')} · COMBO ${this.maxCombo}`) + ` · +${earnedCoins} 🪙 (TOTAL: ${totalCoins})`;
     }
     const cpBtn = document.getElementById('btn-continue-checkpoint');
     if (cpBtn) {
@@ -2822,11 +2871,16 @@ class Game {
     const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
     this._currentMapHighScore = best;
     document.getElementById('final-score-victory').textContent = String(totalScore).padStart(6, '0');
+    if (typeof progression !== 'undefined' && progression.recordMapCleared) {
+      progression.recordMapCleared(this.selectedMap, this.getDifficultyModifiers().scoreMult);
+    }
     const hiEl = document.getElementById('highscore-victory');
+    const earnedCoins = (typeof progression !== 'undefined') ? progression.runCoins : 0;
+    const totalCoins = (typeof progression !== 'undefined') ? progression.getCoins() : 0;
     if (hiEl) {
-      hiEl.textContent = isNew
-        ? `🏆 NOVO RECORDE DO MAPA: ${String(best).padStart(6, '0')}! (COMBO MÁX: ${this.maxCombo})`
-        : `RECORDE DO MAPA: ${String(best).padStart(6, '0')} · COMBO MÁX: ${this.maxCombo}`;
+      hiEl.textContent = (isNew
+        ? `🏆 NOVO RECORDE: ${String(best).padStart(6, '0')}! · COMBO ${this.maxCombo}`
+        : `RECORDE: ${String(best).padStart(6, '0')} · COMBO ${this.maxCombo}`) + ` · +${earnedCoins} 🪙 (TOTAL: ${totalCoins})`;
     }
     const sub = document.getElementById('victory-subtitle');
     const nextMapBtn = document.getElementById('btn-next-map');
@@ -2893,6 +2947,9 @@ class Game {
 
     if (this.boss && !this.boss.hiddenByDragon) {
       renderer.drawBoss(this.ctx, cam, this.boss);
+      if (!this.boss.isVenom && !this.boss.isDoctorDoom && !this.boss.isAnalfabetus && !this.boss.isGhidorah && !this.boss.isKingKong && renderer.drawBossTelegraphAlert) {
+        renderer.drawBossTelegraphAlert(this.ctx, cam, this.boss);
+      }
     }
 
     if (this.dragon && this.dragon.state !== 'DONE') {
@@ -2947,6 +3004,9 @@ class Game {
 
 
     renderer.drawFloatingTexts(this.ctx, cam, this.floatingTexts);
+    if (this.bossIntro && this.bossIntro.drawVictoryQuip) {
+      this.bossIntro.drawVictoryQuip(this.ctx);
+    }
   }
 }
 

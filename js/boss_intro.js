@@ -34,11 +34,23 @@ const BOSS_INTRO_DATA = {
         ['boss', 'Fui construído com 40 mil toneladas de aço titânico!'],
         ['hero', 'E eu fui construída com café, rancor e munição hextech. Bora!']
       ],
+      jessica_classic: [
+        ['boss', 'ALVO IDENTIFICADO: humana com arco e flecha? Estamos na Idade Média?'],
+        ['hero', 'Arco Cyber, lata velha! E cada flecha fura essa tua blindagem fácil.'],
+        ['boss', 'Fui construído com 40 mil toneladas de aço titânico!'],
+        ['hero', 'Então segura essa chuva de flechas explosivas!']
+      ],
       claudio: [
         ['boss', 'DETECTADO: primata com espadinha de LED. Nível de ameaça: irrelevante.'],
         ['hero', 'Espadinha? Essa katana corta até o vento. Imagina uma lata velha.'],
         ['boss', 'Meus mísseis vão te mandar de volta para o tutorial.'],
         ['hero', 'Então capricha, porque eu não volto nem pra buscar o troco.']
+      ],
+      claudio_classic: [
+        ['boss', 'DETECTADO: humano com machado de lenhador. Vai cortar árvore aqui?'],
+        ['hero', 'Machado Leviatã, lata velha! Hoje eu vou rachar esse teu aço no meio.'],
+        ['boss', 'Meus mísseis vão te mandar de volta para o tutorial.'],
+        ['hero', 'Então segura o Spin 360° e o Degolar! Bora!']
       ]
     }
   },
@@ -168,6 +180,14 @@ const BOSS_INTRO_HEROES = {
     portrait: 'assets/portraits/claudio.jpg',
     fallbackSprite: (r) => r.claudioSprites && r.claudioSprites.idle
   },
+  claudio_classic: {
+    name: 'CLAUDIO',
+    title: 'MACHADO LEVIATÃ',
+    color: '#fb923c',
+    bgDark: '#240c05',
+    portrait: 'assets/portraits/claudio_classic.jpg',
+    fallbackSprite: (r) => r.claudioSprites && r.claudioSprites.idle
+  },
   jessica: {
     name: 'JESSICA',
     title: 'HEXTECH SNIPER',
@@ -175,6 +195,41 @@ const BOSS_INTRO_HEROES = {
     bgDark: '#170826',
     portrait: 'assets/portraits/jessica.jpg',
     fallbackSprite: (r) => r.jessicaSprites && r.jessicaSprites.idle
+  },
+  jessica_classic: {
+    name: 'JESSICA',
+    title: 'ARCO CYBER',
+    color: '#00d9ff',
+    bgDark: '#041c24',
+    portrait: 'assets/portraits/jessica_classic.jpg',
+    fallbackSprite: (r) => r.jessicaSprites && r.jessicaSprites.idle
+  }
+};
+
+const BOSS_VICTORY_QUIPS = {
+  MECHAGODZILLA: {
+    jessica: 'Virou sucata reciclável. Próximo!',
+    claudio: '40 mil toneladas de ferro-velho. Fácil demais.'
+  },
+  GHIDORAH: {
+    jessica: 'Três cabeças derrubadas. Alguém anota a placa!',
+    claudio: 'Cortei o cabelo das três cabeças de uma vez só.'
+  },
+  KONG: {
+    jessica: 'Pode descer do prédio, grandão. A conta do IPTU venceu!',
+    claudio: 'Bate no peito agora, macaco. Manhattan tá salva!'
+  },
+  COCO: {
+    jessica: 'Pronto, já deu pra fazer uma cocada pra praia inteira.',
+    claudio: 'Água de coco gelada liberada! Quem é o próximo?'
+  },
+  DOOM: {
+    jessica: 'Avisa o "DOOM" que o futuro agora é nosso.',
+    claudio: 'Amassou a máscara de panela de pressão. Inevitável, né?'
+  },
+  ANALFABETUS: {
+    jessica: 'Reprovado em português e na porrada. Pode fechar o caderno!',
+    claudio: 'Aprendeu a soletrar DERROTA? Biblioteca salva!'
   }
 };
 
@@ -185,11 +240,87 @@ class BossIntroCutscene {
     this.seen = {};
     this.W = 960;
     this.H = 540;
+    this.victoryQuip = null;
     this._onPointer = () => {
       // Pequena folga de 1.2s para quem estava apertando os controles touch no celular não pular sem querer
       if (this.active && this.total >= 1.2) this.skip();
     };
     this._preloadHeroPortraits();
+  }
+
+  _heroProfile(player) {
+    const base = (player && player.characterId) === 'jessica' ? 'jessica' : 'claudio';
+    const skin = (player && player.skin) || (typeof progression !== 'undefined' && progression.getSelectedSkin ? progression.getSelectedSkin(base) : 'default');
+    const key = (skin === 'classic') ? `${base}_classic` : base;
+    return BOSS_INTRO_HEROES[key] || BOSS_INTRO_HEROES[base];
+  }
+
+  showVictoryQuip(bossKey) {
+    const quips = BOSS_VICTORY_QUIPS[bossKey];
+    if (!quips) return;
+    const p1 = this.game && this.game.players && this.game.players[0];
+    const base = (p1 && p1.characterId) === 'jessica' ? 'jessica' : 'claudio';
+    const profile = this._heroProfile(p1);
+    this.victoryQuip = {
+      profile,
+      text: quips[base] || quips.claudio,
+      timer: 0,
+      duration: 3.4
+    };
+  }
+
+  updateVictoryQuip(dt) {
+    if (!this.victoryQuip) return;
+    this.victoryQuip.timer += dt;
+    if (this.victoryQuip.timer >= this.victoryQuip.duration) {
+      this.victoryQuip = null;
+    }
+  }
+
+  drawVictoryQuip(ctx) {
+    const q = this.victoryQuip;
+    if (!q) return;
+    const W = this.W;
+    const enter = Math.min(1, q.timer / 0.28);
+    const exit = q.timer > q.duration - 0.35 ? Math.max(0, (q.duration - q.timer) / 0.35) : 1;
+    const alpha = Math.min(enter, exit);
+    const slideY = (1 - this._easeOut(enter)) * 50;
+
+    const w = 680, h = 76;
+    const x = (W - w) / 2;
+    const y = 448 + slideY;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = alpha;
+    this._roundRect(ctx, x, y, w, h, 10);
+    ctx.fillStyle = 'rgba(8, 12, 24, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = q.profile.color;
+    ctx.stroke();
+
+    // Mini retrato do herói
+    ctx.save();
+    this._roundRect(ctx, x + 8, y + 8, 60, 60, 7);
+    ctx.clip();
+    const img = getIntroPortrait(q.profile.portrait);
+    this._drawPortraitCover(ctx, img, x + 8, y + 8, 60, 60, null, q.profile.bgDark, 1.05);
+    ctx.restore();
+
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = q.profile.color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`★ ${q.profile.name} · VITÓRIA!`, x + 82, y + 12);
+
+    ctx.font = '11px "Press Start 2P", monospace';
+    ctx.fillStyle = '#f8fafc';
+    const lines = this._wrap(ctx, `"${q.text}"`, w - 100);
+    lines.slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, x + 82, y + 32 + i * 19);
+    });
+    ctx.restore();
   }
 
   _preloadHeroPortraits() {
@@ -228,9 +359,12 @@ class BossIntroCutscene {
 
     const g = this.game;
     const players = (g.players || []).filter(Boolean);
-    const p1Char = (players[0] && players[0].characterId) || 'claudio';
+    const p1 = players[0];
+    const p1Char = (p1 && p1.characterId) || 'claudio';
+    const p1Skin = (p1 && p1.skin) || 'default';
     const data = BOSS_INTRO_DATA[key];
-    const script = data.scripts[p1Char] || data.scripts.claudio;
+    const scriptKey = (p1Skin === 'classic' && data.scripts[`${p1Char}_classic`]) ? `${p1Char}_classic` : p1Char;
+    const script = data.scripts[scriptKey] || data.scripts[p1Char] || data.scripts.claudio;
 
     // Garante carregamento imediato dos retratos desta luta
     getIntroPortrait(data.portrait);
@@ -238,6 +372,8 @@ class BossIntroCutscene {
 
     this.key = key;
     this.data = data;
+    this.heroProfiles = players.map(p => this._heroProfile(p));
+    if (this.heroProfiles.length === 0) this.heroProfiles = [BOSS_INTRO_HEROES.claudio];
     this.heroIds = players.map(p => p.characterId || 'claudio');
     if (this.heroIds.length === 0) this.heroIds = ['claudio'];
     this.lines = script.map(([who, text]) => ({ who, text }));
@@ -270,8 +406,14 @@ class BossIntroCutscene {
   _setPhase(p) {
     this.phase = p;
     this.phaseTime = 0;
-    if (p === 'SLIDE') this._impactThud();
-    if (p === 'FIGHT') this._fightSting();
+    if (p === 'SLIDE') {
+      this._impactThud();
+      if (typeof audio !== 'undefined' && audio.vibrate) audio.vibrate([35, 25, 55]);
+    }
+    if (p === 'FIGHT') {
+      this._fightSting();
+      if (typeof audio !== 'undefined' && audio.vibrate) audio.vibrate([45, 20, 45]);
+    }
     if (p === 'OUT') this._whoosh();
   }
 
@@ -471,8 +613,8 @@ class BossIntroCutscene {
   _drawVsScene(ctx) {
     const W = this.W, H = this.H;
     const d = this.data;
-    const h1 = BOSS_INTRO_HEROES[this.heroIds[0]] || BOSS_INTRO_HEROES.claudio;
-    const h2 = this.heroIds.length > 1 ? (BOSS_INTRO_HEROES[this.heroIds[1]] || BOSS_INTRO_HEROES.jessica) : null;
+    const h1 = (this.heroProfiles && this.heroProfiles[0]) || BOSS_INTRO_HEROES[this.heroIds[0]] || BOSS_INTRO_HEROES.claudio;
+    const h2 = (this.heroProfiles && this.heroProfiles.length > 1) ? this.heroProfiles[1] : null;
     const r = typeof renderer !== 'undefined' ? renderer : null;
     const t = this.total;
 

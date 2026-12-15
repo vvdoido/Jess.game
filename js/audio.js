@@ -1374,22 +1374,54 @@ class SoundSystem {
   }
 
 
-  setBossMusic(isBoss) {
-    const nextMode = isBoss ? 'BOSS' : 'STAGE';
+  vibrate(pattern = 25) {
+    if (this.isMuted) return;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (_) {}
+  }
+
+  setMapTheme(mapId) {
+    this.bgmMapId = (mapId === 2) ? 2 : 1;
+  }
+
+  setBossMusic(isBoss, isFinalBoss = false) {
+    const nextMode = isBoss ? (isFinalBoss ? 'FINAL_BOSS' : 'BOSS') : 'STAGE';
     if (this.bgmMode === nextMode) return;
     this.bgmMode = nextMode;
-    this.tempo = isBoss ? 158 : 135;
+    this.tempo = isBoss ? (isFinalBoss ? 168 : 158) : (this.bgmMapId === 2 ? 142 : 135);
     this.bgmStep = 0;
   }
 
   _scheduleBGMNote(step, time, stepDuration) {
-    const isBoss = this.bgmMode === 'BOSS';
-    const bassNotes = isBoss
-      ? [82.41, 82.41, 98.00, 82.41, 110.00, 82.41, 116.54, 98.00]
-      : [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
-    const leadNotes = isBoss
-      ? [329.63, 392.00, 440.00, 466.16, 440.00, 392.00, 329.63, 293.66]
-      : [220, 261.63, 293.66, 329.63, 392.00, 329.63, 293.66, 261.63];
+    const isFinalBoss = this.bgmMode === 'FINAL_BOSS';
+    const isBoss = this.bgmMode === 'BOSS' || isFinalBoss;
+    const isMap2 = this.bgmMapId === 2;
+
+    let bassNotes;
+    let leadNotes;
+    if (isFinalBoss) {
+      // Tema épico de chefe final (escala menor harmônica)
+      bassNotes = [73.42, 73.42, 87.31, 82.41, 110.00, 103.83, 87.31, 82.41];
+      leadNotes = [293.66, 349.23, 440.00, 466.16, 554.37, 466.16, 440.00, 349.23];
+    } else if (isBoss) {
+      bassNotes = isMap2
+        ? [92.50, 92.50, 110.00, 92.50, 123.47, 92.50, 130.81, 110.00]
+        : [82.41, 82.41, 98.00, 82.41, 110.00, 82.41, 116.54, 98.00];
+      leadNotes = isMap2
+        ? [369.99, 440.00, 493.88, 523.25, 493.88, 440.00, 369.99, 329.63]
+        : [329.63, 392.00, 440.00, 466.16, 440.00, 392.00, 329.63, 293.66];
+    } else if (isMap2) {
+      // Mapa 2: synthwave tropical-sombrio (Domínio do Caos)
+      bassNotes = [98.00, 98.00, 116.54, 130.81, 146.83, 130.81, 116.54, 98.00];
+      leadNotes = [196.00, 233.08, 293.66, 311.13, 392.00, 349.23, 293.66, 233.08];
+    } else {
+      // Mapa 1: Cyber Neo-Tokyo clássico
+      bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+      leadNotes = [220, 261.63, 293.66, 329.63, 392.00, 329.63, 293.66, 261.63];
+    }
 
     const bFreq = bassNotes[step % bassNotes.length];
     const bassOsc = this.ctx.createOscillator();
