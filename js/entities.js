@@ -12,6 +12,17 @@ function resolveGameInstance(...candidates) {
   return window.game || window.gameEngine || null;
 }
 
+function computeBossEffectiveDamage(amount, threshold, highRate, lowRate, game) {
+  const p = game && game.players && game.players[0];
+  const wasCrit = Boolean(game && game._lastHitCrit);
+  if (game) game._lastHitCrit = false;
+  const perkMult = (p ? ((p.perkDmgMult || 1) * (p.perkBossDmgMult || 1)) : 1) * (wasCrit ? 1.8 : 1);
+  const unboosted = perkMult > 1 ? (amount / perkMult) : amount;
+  const rate = unboosted >= threshold ? highRate : lowRate;
+  const rushMult = (game && game.isBossRush) ? 1.5 : 1;
+  return Math.round(amount * rate * rushMult);
+}
+
 function awardCombatPoints(game, basePoints, x, y, label = null, color = '#ffcc00', size = 13) {
   if (!game) return basePoints;
   const total = typeof game.awardScore === 'function'
@@ -2522,6 +2533,7 @@ class Boss {
     this.flashTimer = 0;
     this.phase = 1;
     this.isDead = false;
+    this.isBoss = true;
     this.lastAttack = null;
 
 
@@ -3056,7 +3068,7 @@ class Boss {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
 
-    const effectiveDamage = amount >= 300 ? Math.round(amount * 0.35) : Math.round(amount * 0.85);
+    const effectiveDamage = computeBossEffectiveDamage(amount, 300, 0.35, 0.85, game);
     this.hp -= effectiveDamage;
     this.flashTimer = 0.08;
     if (game && typeof game.registerComboHit === 'function') game.registerComboHit();
@@ -3274,6 +3286,7 @@ class KingGhidorahBoss {
     this.flashTimer = 0;
     this.phase = 1;
     this.isDead = false;
+    this.isBoss = true;
     this.isGhidorah = true;
     this.type = 'GHIDORAH';
     this.phaseLabels = ['TEMPESTADE DOURADA', 'SOBRECARGA GRAVITACIONAL', 'APOCALIPSE ANCESTRAL'];
@@ -3782,7 +3795,7 @@ class KingGhidorahBoss {
   takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
-    const effectiveDamage = amount >= 300 ? Math.round(amount * 0.42) : Math.round(amount * 0.82);
+    const effectiveDamage = computeBossEffectiveDamage(amount, 300, 0.42, 0.82, game);
     this.hp -= effectiveDamage;
     this.flashTimer = 0.08;
     if (game && typeof game.registerComboHit === 'function') game.registerComboHit();
@@ -3845,6 +3858,7 @@ class KingKongBoss {
     this.flashTimer = 0;
     this.phase = 1;
     this.isDead = false;
+    this.isBoss = true;
     this.isKingKong = true;
     this.type = 'KINGKONG';
     this.phaseLabels = ['FÚRIA URBANA', 'DESTRUIÇÃO TOTAL', 'APOCALIPSE PRIMORDIAL'];
@@ -4499,7 +4513,7 @@ class KingKongBoss {
   takeDamage(amount, arg2, arg3) {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
-    const effectiveDamage = amount >= 300 ? Math.round(amount * 0.4) : Math.round(amount * 0.8);
+    const effectiveDamage = computeBossEffectiveDamage(amount, 300, 0.4, 0.8, game);
     this.hp -= effectiveDamage;
     this.flashTimer = 0.08;
     if (game && typeof game.registerComboHit === 'function') game.registerComboHit();
@@ -4873,7 +4887,7 @@ class VenomBoss {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
-    const effective = amount >= 390 ? Math.round(amount * 0.62) : Math.round(amount * 0.88);
+    const effective = computeBossEffectiveDamage(amount, 390, 0.62, 0.88, game);
     this.hp -= effective;
     this.flashTimer = 0.12;
     if (typeof game.registerComboHit === 'function') game.registerComboHit();
@@ -5051,7 +5065,7 @@ class DoctorDoomBoss {
     if (this.isDead) return;
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
-    const mitigated = amount >= 390 ? Math.round(amount * 0.64) : Math.round(amount * 0.90);
+    const mitigated = computeBossEffectiveDamage(amount, 390, 0.64, 0.90, game);
     const actual = this.shieldTimer > 0 ? Math.round(mitigated * 0.35) : mitigated;
     this.hp -= actual;
     this.flashTimer = 0.1;
@@ -5272,8 +5286,13 @@ class AnalfabetusBoss {
     const game = resolveGameInstance(arg2, arg3);
     if (!game) return;
     const fromStudent = (arg3 === true || arg4 === true);
-    const baseMitigated = (!fromStudent && amount >= 390) ? Math.round(amount * 0.60) : Math.round(amount * 0.88);
-    const finalDmg = fromStudent ? Math.round(amount * 2.6) : baseMitigated;
+    let finalDmg;
+    if (fromStudent) {
+      if (game) game._lastHitCrit = false;
+      finalDmg = Math.round(amount * 2.6 * ((game && game.isBossRush) ? 1.5 : 1));
+    } else {
+      finalDmg = computeBossEffectiveDamage(amount, 390, 0.60, 0.88, game);
+    }
     this.hp -= finalDmg;
     this.flashTimer = 0.12;
     if (typeof game.registerComboHit === 'function') game.registerComboHit();

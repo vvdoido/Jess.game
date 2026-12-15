@@ -204,12 +204,13 @@ class ArcadeModesManager {
     const p = game && game.players && game.players[0];
     let dmg = baseDamage * (p ? (p.perkDmgMult || 1) : 1);
     if (isBossTarget) dmg *= (p ? (p.perkBossDmgMult || 1) : 1);
-    if (game && game.isBossRush) dmg *= 1.5;
+    else if (game && game.isBossRush) dmg *= 1.5;
     let isCrit = false;
     if (p && (p.perkCritChance || 0) > 0 && Math.random() < p.perkCritChance) {
       dmg *= 1.8;
       isCrit = true;
     }
+    if (game) game._lastHitCrit = isCrit;
     return { damage: Math.round(dmg), isCrit };
   }
 
