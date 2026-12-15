@@ -2565,3 +2565,357 @@ body.boss-intro-active #btn-toggle-fullscreen {
   .rogue-desc { font-size: 10.5px; }
   .roguelite-sub { font-size: 11px; margin-bottom: 8px; }
 }
+
+
+/* ============================================================================
+ * BOSS VS BOSS — STREET FIGHTER ARENA UI
+ * ============================================================================ */
+.mode-btn-versus {
+  background: linear-gradient(135deg, #b91c1c, #f97316) !important;
+  border-color: #fde047 !important;
+  color: #fff !important;
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.45);
+}
+.mode-btn-versus:hover {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+}
+.btn-versus-arcade,
+.btn-versus-fight {
+  background: linear-gradient(180deg, #f97316, #b91c1c) !important;
+  border-color: #fde047 !important;
+  box-shadow: 0 0 22px rgba(249, 115, 22, 0.55);
+}
+.bv-exit-pill {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(251, 191, 36, 0.7);
+  background: rgba(9, 13, 28, 0.85);
+  color: #fde047;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  cursor: pointer;
+}
+.bv-screen {
+  padding: 12px 16px !important;
+  gap: 8px !important;
+  justify-content: flex-start !important;
+  overflow-y: auto !important;
+}
+.bv-header {
+  text-align: center;
+}
+.bv-kicker {
+  display: inline-block;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  color: #fde047;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+.bv-title {
+  font-size: 26px !important;
+  margin: 0 !important;
+  background: linear-gradient(180deg, #fff7cc 0%, #fbbf24 55%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.bv-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 880px;
+}
+.bv-mode-toggle {
+  display: flex;
+  gap: 6px;
+}
+.bv-pill {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 2px solid #334155;
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.bv-pill.active {
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, #ea580c, #b91c1c);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.5);
+}
+.bv-arena-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+}
+.bv-arrow-btn {
+  border: none;
+  background: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-weight: 900;
+}
+.bv-select-layout {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 880px;
+}
+.bv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(9, 14, 29, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 10px;
+}
+.bv-side-title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  text-align: center;
+}
+.bv-side-title.p1 { color: #38bdf8; }
+.bv-side-title.p2 { color: #fb7185; }
+.bv-vs-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Impact, 'Arial Black', sans-serif;
+  font-style: italic;
+  font-size: 36px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 0 18px rgba(239, 68, 68, 0.8), 2px 3px 0 #000;
+}
+.bv-prev-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px;
+  border-radius: 10px;
+  border: 2px solid #f97316;
+  background: rgba(15, 23, 42, 0.92);
+}
+.bv-prev-img {
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255,255,255,0.25);
+  flex-shrink: 0;
+}
+.bv-prev-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.bv-prev-badge {
+  align-self: flex-start;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #fff;
+}
+.bv-prev-name {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bv-prev-title {
+  font-size: 10px;
+  color: #94a3b8;
+}
+.bv-stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+}
+.bv-stat-bars > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 8px;
+  font-family: monospace;
+  color: #cbd5e1;
+}
+.bv-stat-bars > div > i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+}
+.bv-moves-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 9.5px;
+  color: #e2e8f0;
+}
+.bv-moves-strip span {
+  background: rgba(30, 41, 59, 0.85);
+  border-radius: 5px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bv-moves-strip .bv-super-move {
+  color: #fde047;
+  font-weight: 700;
+}
+.bv-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.bv-boss-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 2px solid #334155;
+  background: rgba(15, 23, 42, 0.92);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.bv-boss-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--bv-accent, #fbbf24);
+}
+.bv-boss-card.active {
+  border-color: var(--bv-accent, #fbbf24);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--bv-accent, #fbbf24) 65%, transparent);
+  background: rgba(30, 41, 59, 0.98);
+}
+.bv-boss-portrait {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 56px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.bv-boss-name {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 6.8px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.bv-controls-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+  font-size: 10px;
+  color: #cbd5e1;
+  background: rgba(9, 14, 29, 0.78);
+  padding: 6px 12px;
+  border-radius: 8px;
+  max-width: 880px;
+  width: 100%;
+}
+.bv-actions-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 2px;
+}
+.bv-victory-card {
+  width: min(580px, 94vw);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.98), rgba(9, 13, 28, 0.98));
+  border: 2.5px solid #fbbf24;
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.8), 0 0 28px rgba(251, 191, 36, 0.35);
+}
+.bv-win-title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 15px;
+  color: #fde047;
+  margin: 0 0 14px;
+}
+.bv-win-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  margin-bottom: 16px;
+}
+.bv-win-img {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2.5px solid #fbbf24;
+  flex-shrink: 0;
+}
+.bv-win-boss {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.bv-win-quote {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  font-style: italic;
+  margin: 0 0 8px;
+}
+.bv-win-score {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  color: #38bdf8;
+}
+.bv-win-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .bv-screen { padding: 6px 10px !important; gap: 4px !important; }
+  .bv-title { font-size: 16px !important; }
+  .bv-prev-img { width: 46px; height: 46px; }
+  .bv-boss-portrait { max-height: 36px; }
+  .bv-moves-strip { display: none; }
+  .bv-controls-legend { display: none; }
+  .bv-vs-divider { font-size: 22px; }
+}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="2.6.0">
+  <meta name="version" content="3.4.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -24,7 +24,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2.6.0">
+  <link rel="stylesheet" href="css/style.css?v=3.4.0">
 </head>
 <body>
 
@@ -180,6 +180,7 @@
       <div class="mode-selector-container">
         <button id="btn-mode-1p" class="mode-btn active" data-mode="1P">👤 1 JOGADOR (SOLO)</button>
         <button id="btn-mode-2p" class="mode-btn" data-mode="2P">👥 2 JOGADORES (CO-OP)</button>
+        <button id="btn-mode-boss-versus" class="mode-btn mode-btn-versus" type="button">🥊 BOSS VS BOSS (FIGHT!)</button>
       </div>
 
       <div class="difficulty-selector" aria-label="Selecionar Dificuldade">
@@ -325,7 +326,7 @@
               <div class="map-boss-strip">
                 <div class="boss-chip"><img src="assets/mecha_idle.png" alt=""><span>MECHA-G</span></div>
                 <div class="boss-chip"><img src="assets/ghidorah/roaring_stand.png" alt=""><span>GHIDORAH</span></div>
-                <div class="boss-chip"><img src="assets/kong/portrait.png" alt=""><span>KONG</span></div>
+                <div class="boss-chip"><img src="assets/kong_hd/idle_1.png" alt=""><span>KONG</span></div>
               </div>
             </div>
           </div>
@@ -361,6 +362,7 @@
       <div class="map-actions-row">
         <button id="btn-back-to-chars" class="btn-arcade btn-secondary-arcade">◂ VOLTAR</button>
         <button id="btn-boss-rush" class="btn-arcade btn-boss-rush-arcade" type="button">🔥 BOSS RUSH (6 CHEFES)</button>
+        <button id="btn-map-boss-versus" class="btn-arcade btn-versus-arcade" type="button">🥊 BOSS VS BOSS</button>
         <button id="btn-launch-mission" class="btn-arcade">INICIAR MISSÃO ▸</button>
       </div>
     </div>
@@ -536,14 +538,81 @@
     </div>
   </div>
 
+  <button id="bv-exit-btn" type="button" class="bv-exit-pill" style="display: none;">◂ SAIR DA ARENA</button>
+
+  <div id="boss-versus-screen" class="overlay-screen bv-screen" style="display: none;">
+    <div class="bv-header">
+      <span class="bv-kicker">🥊 TITAN FIGHTER EDITION · MELHOR DE 3 ROUNDS</span>
+      <h1 class="game-title-logo bv-title">BOSS VS BOSS</h1>
+    </div>
+
+    <div class="bv-top-bar">
+      <div class="bv-mode-toggle">
+        <button id="bv-mode-pvp" type="button" class="bv-pill">👥 P1 VS P2 (TECLADO)</button>
+        <button id="bv-mode-cpu" type="button" class="bv-pill active">🤖 P1 VS CPU</button>
+      </div>
+      <div class="bv-arena-picker">
+        <button id="bv-arena-prev" type="button" class="bv-arrow-btn">◂</button>
+        <span class="bv-arena-label">🏟️ <strong id="bv-arena-name">MANHATTAN NEON</strong></span>
+        <button id="bv-arena-next" type="button" class="bv-arrow-btn">▸</button>
+      </div>
+    </div>
+
+    <div class="bv-select-layout">
+      <div class="bv-side bv-side-p1">
+        <div class="bv-side-title p1">🔵 JOGADOR 1 (P1)</div>
+        <div id="bv-p1-preview" class="bv-preview-box"></div>
+        <div id="bv-p1-grid" class="bv-roster-grid"></div>
+      </div>
+
+      <div class="bv-vs-divider">VS</div>
+
+      <div class="bv-side bv-side-p2">
+        <div id="bv-p2-heading" class="bv-side-title p2">🤖 RIVAL (CPU)</div>
+        <div id="bv-p2-preview" class="bv-preview-box"></div>
+        <div id="bv-p2-grid" class="bv-roster-grid"></div>
+      </div>
+    </div>
+
+    <div class="bv-controls-legend">
+      <span><strong style="color:#38bdf8;">P1:</strong> WASD Mover/Pular · S Defender · J Soco · K Especial · L Projétil · R Super · Shift Dash</span>
+      <span><strong style="color:#fb7185;">P2:</strong> Setas Mover/Pular · ⬇️ Defender · Num1/M Soco · Num2/, Esp · Num3/. Proj · Num4/U Super · Num0/I Dash</span>
+    </div>
+
+    <div class="bv-actions-row">
+      <button id="bv-btn-back" type="button" class="btn-arcade btn-secondary-arcade">◂ VOLTAR</button>
+      <button id="bv-btn-fight" type="button" class="btn-arcade btn-versus-fight">🔥 LUTAR AGORA! ▸</button>
+    </div>
+  </div>
+
+  <div id="boss-versus-victory" class="roguelite-modal bv-victory-modal" style="display: none;">
+    <div class="bv-victory-card">
+      <h2 id="bv-win-title" class="bv-win-title">🏆 JOGADOR 1 VENCEU!</h2>
+      <div class="bv-win-body">
+        <img id="bv-win-portrait" src="assets/portraits/kong.jpg" alt="Vencedor" class="bv-win-img">
+        <div class="bv-win-info">
+          <div id="bv-win-boss" class="bv-win-boss">KING KONG</div>
+          <p id="bv-win-quote" class="bv-win-quote">"UGH!"</p>
+          <div id="bv-win-score" class="bv-win-score">PLACAR FINAL: P1 2 × 0 CPU</div>
+        </div>
+      </div>
+      <div class="bv-win-actions">
+        <button id="bv-btn-rematch" type="button" class="btn-arcade btn-versus-fight">🔄 REVANCHE</button>
+        <button id="bv-btn-change" type="button" class="btn-arcade" style="background:linear-gradient(180deg,#0284c7,#0369a1);">🥊 TROCAR CHEFÕES</button>
+        <button id="bv-btn-home" type="button" class="btn-arcade btn-secondary-arcade">🏠 MENU</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/audio.js?v=3.3.0"></script>
   <script src="js/progression.js?v=3.1.1"></script>
   <script src="js/arcade_modes.js?v=3.3.2"></script>
-  <script src="js/renderer.js?v=3.2.0"></script>
+  <script src="js/renderer.js?v=3.4.0"></script>
   <script src="js/entities.js?v=3.3.2"></script>
   <script src="js/map.js?v=3.1.1"></script>
   <script src="js/boss_intro.js?v=3.1.1"></script>
-  <script src="js/game.js?v=3.3.1"></script>
+  <script src="js/boss_versus.js?v=3.4.0"></script>
+  <script src="js/game.js?v=3.4.0"></script>
 
   <div id="sw-update-toast" class="sw-update-toast" style="display: none;">
     <span>🔄 Nova versão disponível!</span>
@@ -551,7 +620,7 @@
   </div>
 
   <script>
-    const CURRENT_VERSION = '3.3.2';
+    const CURRENT_VERSION = '3.4.0';
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {

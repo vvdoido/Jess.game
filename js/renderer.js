@@ -100,29 +100,31 @@ class GameRenderer {
       hang: [],
       climb: [],
       fall: [],
+      victory: [],
       boulder: new Image(),
       loaded: false,
       _requested: false
     };
-    this._kongAnimations = {
-      idle: 4,
-      walk: 6,
-      run: 3,
-      punch: 4,
-      slam: 3,
-      throw: 3,
-      roar: 4,
-      hurt: 3,
-      death: 3,
-      jump: 4,
-      grab: 3,
-      hang: 3,
-      climb: 3,
-      fall: 4
+    this._kongHdManifest = {
+      idle: ['idle_1', 'idle_2'],
+      walk: ['walk_1', 'walk_2'],
+      run: ['walk_1', 'walk_2'],
+      punch: ['punch_1', 'punch_2'],
+      slam: ['slam_1', 'slam_2'],
+      throw: ['throw_1', 'throw_2'],
+      roar: ['roar_1', 'roar_2'],
+      hurt: ['hurt_1'],
+      death: ['death_1'],
+      jump: ['jump_1'],
+      grab: ['throw_1', 'punch_1'],
+      hang: ['roar_1', 'idle_2'],
+      climb: ['walk_1', 'slam_1'],
+      fall: ['jump_1', 'slam_1'],
+      victory: ['victory_1']
     };
-    Object.keys(this._kongAnimations).forEach(animName => {
-      const frameCount = this._kongAnimations[animName];
-      for (let i = 1; i <= frameCount; i++) {
+    Object.keys(this._kongHdManifest).forEach(animName => {
+      const files = this._kongHdManifest[animName];
+      for (let i = 0; i < files.length; i++) {
         const img = new Image();
         img.decoding = 'async';
         this.kongSprites[animName].push(img);
@@ -316,8 +318,8 @@ class GameRenderer {
 
     if (this.kongSprites && !this.kongSprites._requested) {
       this.kongSprites._requested = true;
-      const anims = this._kongAnimations || {};
-      const totalKongFrames = Object.values(anims).reduce((a, b) => a + b, 0) + 1;
+      const manifest = this._kongHdManifest || {};
+      const totalKongFrames = Object.values(manifest).reduce((a, b) => a + b.length, 0) + 1;
       let kCount = 0;
       const onKongDone = () => {
         kCount++;
@@ -332,13 +334,14 @@ class GameRenderer {
       } else {
         onKongDone();
       }
-      Object.keys(anims).forEach(animName => {
+      Object.keys(manifest).forEach(animName => {
+        const files = manifest[animName];
         const arr = this.kongSprites[animName] || [];
         for (let i = 0; i < arr.length; i++) {
           const img = arr[i];
           img.onload = onKongDone;
           img.onerror = onKongDone;
-          img.src = `assets/kong/${animName}_${i + 1}.png`;
+          img.src = `assets/kong_hd/${files[i]}.png`;
         }
       });
     }
@@ -5173,9 +5176,10 @@ class GameRenderer {
 
       const sprite = spriteArray[frameIndex];
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-        const spriteScale = boss.spriteScale || 3.0;
-        const w = sprite.width * spriteScale;
-        const h = sprite.height * spriteScale;
+        const targetH = (boss.height || 260) * 1.04;
+        const scale = targetH / Math.max(1, sprite.naturalHeight || sprite.height);
+        const w = (sprite.naturalWidth || sprite.width) * scale;
+        const h = (sprite.naturalHeight || sprite.height) * scale;
         
         ctx.save();
         // Anchor Kong at bottom-center so feet stay planted on the ground across all sprite sizes
@@ -5183,12 +5187,15 @@ class GameRenderer {
         ctx.scale(boss.facing, 1);
 
         if (boss.phase >= 2 && !boss.isDead) {
+          ctx.shadowColor = boss.phase >= 3 ? '#ff3300' : '#f59e0b';
+          ctx.shadowBlur = boss.phase >= 3 ? 22 : 12;
         }
 
-        const breathe = boss.state === 'IDLE' ? Math.sin((boss.animTimer || 0) * 3.5) * 1.5 : 0;
+        const breathe = boss.state === 'IDLE' ? Math.sin((boss.animTimer || 0) * 3.5) * 2.0 : 0;
         ctx.translate(0, breathe);
         ctx.rotate(boss.impactTilt || 0);
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         
         ctx.drawImage(sprite, -w / 2, -h, w, h);
         ctx.restore();

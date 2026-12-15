@@ -522,6 +522,70 @@ class Game {
         this.startBossRush();
       });
     }
+
+    // Modo Arena Street Fighter: Boss vs Boss (P1 vs P2 / P1 vs CPU)
+    const openVersus = () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.openSelectModal(this);
+    };
+    const bvOpenBtn1 = document.getElementById('btn-mode-boss-versus');
+    if (bvOpenBtn1) bvOpenBtn1.addEventListener('click', openVersus);
+    const bvOpenBtn2 = document.getElementById('btn-map-boss-versus');
+    if (bvOpenBtn2) bvOpenBtn2.addEventListener('click', openVersus);
+
+    const bvPvpBtn = document.getElementById('bv-mode-pvp');
+    if (bvPvpBtn) bvPvpBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') {
+        bossVersus.matchType = 'P1_VS_P2';
+        bossVersus._modePickedByUser = true;
+        bossVersus.renderSelectUI();
+      }
+    });
+    const bvCpuBtn = document.getElementById('bv-mode-cpu');
+    if (bvCpuBtn) bvCpuBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') {
+        bossVersus.matchType = 'P1_VS_CPU';
+        bossVersus._modePickedByUser = true;
+        bossVersus.renderSelectUI();
+      }
+    });
+    const bvArenaPrev = document.getElementById('bv-arena-prev');
+    if (bvArenaPrev) bvArenaPrev.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') {
+        bossVersus.arenaIdx = (bossVersus.arenaIdx + VERSUS_ARENAS.length - 1) % VERSUS_ARENAS.length;
+        bossVersus.renderSelectUI();
+      }
+    });
+    const bvArenaNext = document.getElementById('bv-arena-next');
+    if (bvArenaNext) bvArenaNext.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') {
+        bossVersus.arenaIdx = (bossVersus.arenaIdx + 1) % VERSUS_ARENAS.length;
+        bossVersus.renderSelectUI();
+      }
+    });
+    const bvBackBtn = document.getElementById('bv-btn-back');
+    if (bvBackBtn) bvBackBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.closeSelectModal();
+    });
+    const bvFightBtn = document.getElementById('bv-btn-fight');
+    if (bvFightBtn) bvFightBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.startMatch(this);
+    });
+    const bvExitBtn = document.getElementById('bv-exit-btn');
+    if (bvExitBtn) bvExitBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.exitToSelect();
+    });
+    const bvRematchBtn = document.getElementById('bv-btn-rematch');
+    if (bvRematchBtn) bvRematchBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.startMatch(this);
+    });
+    const bvChangeBtn = document.getElementById('bv-btn-change');
+    if (bvChangeBtn) bvChangeBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.exitToSelect();
+    });
+    const bvHomeBtn = document.getElementById('bv-btn-home');
+    if (bvHomeBtn) bvHomeBtn.addEventListener('click', () => {
+      if (typeof bossVersus !== 'undefined') bossVersus.exitToMainMenu();
+    });
     const shareVicBtn = document.getElementById('btn-share-victory');
     if (shareVicBtn) {
       shareVicBtn.addEventListener('click', () => {
@@ -1410,7 +1474,12 @@ class Game {
         this.input.clearPressed();
       }
 
-      if (cardsActive) {
+      if (this.state === 'BOSS_VERSUS' && typeof bossVersus !== 'undefined' && bossVersus.active) {
+        bossVersus.update(rawDt);
+        this.input.clearPressed();
+        this.accumulator = 0;
+        bossVersus.render(this.ctx, this.canvas.width, this.canvas.height);
+      } else if (cardsActive) {
         this.input.clearPressed();
         this.accumulator = 0;
         this.render(1);
