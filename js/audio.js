@@ -1374,6 +1374,42 @@ class SoundSystem {
   }
 
 
+  playDash() {
+    if (!this.ctx || this.isMuted) return;
+    try { this.playNoise(0.14, 0.22, 2600, 'bandpass'); } catch (_) {}
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.13);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  playPerfectDodge() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    [880, 1318.5, 1760].forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      const t = now + i * 0.035;
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.setValueAtTime(0.14, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  }
+
   vibrate(pattern = 25) {
     if (this.isMuted) return;
     try {

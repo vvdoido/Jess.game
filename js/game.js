@@ -79,6 +79,7 @@ class InputManager {
       case 'enter': return !!(this.keys['KeyE'] || this.keys['KeyC'] || this.keys['TouchEnter'] || this.gamepadKeys.enter);
       case 'execution': return !!(this.keys['KeyR'] || this.keys['TouchSpecial'] || this.gamepadKeys.execution);
       case 'companion': return !!(this.keys['KeyCedilla'] || this.keys['Semicolon'] || this.keys['TouchCompanion'] || this.gamepadKeys.companion);
+      case 'dash': return !!(this.keys['ShiftLeft'] || (soloArrows && this.keys['ShiftRight']) || this.keys['KeyQ'] || this.keys['TouchDash'] || this.gamepadKeys.dash);
       case 'pause': return !!(this.keys['Escape'] || this.keys['KeyP'] || this.gamepadKeys.pause);
 
 
@@ -91,12 +92,14 @@ class InputManager {
       case 'p2_bomb': return !!(this.keys['Numpad3'] || this.keys['Period']);
       case 'p2_execution': return !!(this.keys['Numpad4'] || this.keys['KeyU']);
       case 'p2_companion': return !!(this.keys['Numpad5'] || this.keys['KeyI']);
+      case 'p2_dash': return !!(this.keys['Numpad6'] || this.keys['KeyN'] || this.keys['ShiftRight']);
       case 'p2_enter': return !!(this.keys['Numpad0'] || this.keys['KeyO']);
       default: return false;
     }
   }
 
   isPressed(action) {
+    const soloArrows = this.isSoloMode;
     switch (action) {
 
       case 'jump': return !!(this.pressed['Space'] || this.pressed['KeyJ'] || this.pressed['TouchJump'] || this.pressed['GamepadJump']);
@@ -105,6 +108,7 @@ class InputManager {
       case 'enter': return !!(this.pressed['KeyE'] || this.pressed['KeyC'] || this.pressed['TouchEnter'] || this.pressed['GamepadEnter']);
       case 'execution': return !!(this.pressed['KeyR'] || this.pressed['TouchSpecial'] || this.pressed['GamepadExecution']);
       case 'companion': return !!(this.pressed['KeyCedilla'] || this.pressed['Semicolon'] || this.pressed['TouchCompanion'] || this.pressed['GamepadCompanion']);
+      case 'dash': return !!(this.pressed['ShiftLeft'] || (soloArrows && this.pressed['ShiftRight']) || this.pressed['KeyQ'] || this.pressed['TouchDash'] || this.pressed['GamepadDash']);
       case 'pause': return !!(this.pressed['Escape'] || this.pressed['KeyP'] || this.pressed['GamepadPause']);
 
 
@@ -113,6 +117,7 @@ class InputManager {
       case 'p2_bomb': return !!(this.pressed['Numpad3'] || this.pressed['Period']);
       case 'p2_execution': return !!(this.pressed['Numpad4'] || this.pressed['KeyU']);
       case 'p2_companion': return !!(this.pressed['Numpad5'] || this.pressed['KeyI']);
+      case 'p2_dash': return !!(this.pressed['Numpad6'] || this.pressed['KeyN'] || this.pressed['ShiftRight']);
       case 'p2_enter': return !!(this.pressed['Numpad0'] || this.pressed['KeyO']);
       default: return false;
     }
@@ -164,6 +169,7 @@ class InputManager {
     bindTouch('btn-touch-bomb', 'TouchBomb');
     bindTouch('btn-touch-special', 'TouchSpecial');
     bindTouch('btn-touch-companion', 'TouchCompanion');
+    bindTouch('btn-touch-dash', 'TouchDash');
     bindTouch('btn-touch-enter', 'TouchEnter');
   }
 
@@ -194,6 +200,7 @@ class InputManager {
     updateGamepadAction('enter', gp.buttons[3]?.pressed, 'GamepadEnter');
     updateGamepadAction('execution', gp.buttons[4]?.pressed || gp.buttons[6]?.pressed, 'GamepadExecution');
     updateGamepadAction('companion', gp.buttons[5]?.pressed || gp.buttons[7]?.pressed, 'GamepadCompanion');
+    updateGamepadAction('dash', gp.buttons[8]?.pressed || gp.buttons[10]?.pressed, 'GamepadDash');
     updateGamepadAction('pause', gp.buttons[9]?.pressed, 'GamepadPause');
   }
 }
@@ -506,6 +513,25 @@ class Game {
       progression.bindUI();
     }
 
+    const bossRushBtn = document.getElementById('btn-boss-rush');
+    if (bossRushBtn) {
+      bossRushBtn.addEventListener('click', () => {
+        this.startBossRush();
+      });
+    }
+    const shareVicBtn = document.getElementById('btn-share-victory');
+    if (shareVicBtn) {
+      shareVicBtn.addEventListener('click', () => {
+        if (typeof arcadeModes !== 'undefined') arcadeModes.shareOrDownloadScorecard(this, true);
+      });
+    }
+    const shareGoBtn = document.getElementById('btn-share-gameover');
+    if (shareGoBtn) {
+      shareGoBtn.addEventListener('click', () => {
+        if (typeof arcadeModes !== 'undefined') arcadeModes.shareOrDownloadScorecard(this, false);
+      });
+    }
+
     requestAnimationFrame((t) => this.gameLoop(t));
   }
 
@@ -611,6 +637,9 @@ class Game {
       : (this.comboCount >= 5 ? 2 : 1)));
     if (typeof progression !== 'undefined' && progression.recordCombo) {
       progression.recordCombo(this.comboCount);
+    }
+    if (typeof arcadeModes !== 'undefined' && arcadeModes.onComboProgress) {
+      arcadeModes.onComboProgress(this, this.comboCount);
     }
   }
 
@@ -946,7 +975,63 @@ class Game {
     }
   }
 
-  async startGame(mapOverride = null, useCheckpoint = false) {
+  async startBossRush() {
+    this.isBossRush = true;
+    this.bossRushIndex = 0;
+    this.bossRushDefeated = 0;
+    await this.startGame(1, false, true);
+  }
+
+  advanceBossRush() {
+    if (!this.isBossRush || this.state !== 'PLAYING') return;
+    this.bossRushDefeated = (this.bossRushDefeated || 0) + 1;
+    this.bossRushIndex = (this.bossRushIndex || 0) + 1;
+    audio.setBossMusic(false);
+    this.reviveFallenPartner();
+    this.players.forEach(p => {
+      if (p && !p.isDead) {
+        p.hp = Math.min(p.maxHp || 120, Math.round(p.hp + (p.maxHp || 120) * 0.45));
+      }
+    });
+
+    if (this.bossRushIndex >= BOSS_RUSH_ORDER.length) {
+      this.bossStage = 'COMPLETE';
+      this.scheduleGameTask(2.2, () => {
+        if (this.state === 'PLAYING') this.missionComplete();
+      });
+      return;
+    }
+
+    const nextEntry = BOSS_RUSH_ORDER[this.bossRushIndex];
+    this.scheduleGameTask(1.8, () => {
+      if (this.state !== 'PLAYING') return;
+      this.boss = null;
+      if (this.bossHud) this.bossHud.style.display = 'none';
+      const spawnNext = () => {
+        if (this.state !== 'PLAYING') return;
+        this.addFloatingText(this.camera.x + 480, 110, `🔥 ${nextEntry.announce} 🔥`, '#fbbf24', 15);
+        arcadeModes.spawnBossByKey(this, nextEntry.key);
+      };
+      if (typeof arcadeModes !== 'undefined' && arcadeModes.offerRogueliteCards) {
+        arcadeModes.offerRogueliteCards(
+          this,
+          `BOSS ${this.bossRushIndex}/6 DERROTADO! ESCOLHA 1 CARTA ANTES DE ${nextEntry.name}:`,
+          spawnNext
+        );
+      } else {
+        spawnNext();
+      }
+    });
+  }
+
+  async startGame(mapOverride = null, useCheckpoint = false, bossRushMode = false) {
+    this.isBossRush = Boolean(bossRushMode);
+    if (!this.isBossRush) {
+      this.bossRushIndex = 0;
+      this.bossRushDefeated = 0;
+    }
+    this.runElapsed = 0;
+    this.runDeaths = 0;
     if (mapOverride === 1 || mapOverride === 2) {
       if (this.selectedMap !== mapOverride) this.checkpoint = null;
       this.selectedMap = mapOverride;
@@ -970,6 +1055,10 @@ class Game {
       if (activeCheckpoint) this.bossIntro.cancel();
       else this.bossIntro.resetRun();
       this.bossIntro.preloadForMap(this.selectedMap);
+      if (this.isBossRush) {
+        this.bossIntro.preloadForMap(1);
+        this.bossIntro.preloadForMap(2);
+      }
     }
 
     // Free the 1672x941 (~6.3 MB) home canvas backing store before gameplay
@@ -1108,8 +1197,12 @@ class Game {
     }
 
     this.players.forEach(p => {
-      const badge = p.characterId === 'claudio' ? '⚔️ CLAUDIO — KATANA DO VENTO ⚔️' :
-                   (p.characterId === 'jessica' ? '🎯 JESSICA — HEXTECH SNIPER 🎯' : `${p.characterId.toUpperCase()} READY!`);
+      const isClassic = (p.skin === 'classic');
+      const badge = p.characterId === 'claudio'
+        ? (isClassic ? '🪓 CLAUDIO — MACHADO LEVIATÃ 🪓' : '⚔️ CLAUDIO — KATANA DO VENTO ⚔️')
+        : (p.characterId === 'jessica'
+          ? (isClassic ? '🏹 JESSICA — ARCO CYBER 🏹' : '🎯 JESSICA — HEXTECH SNIPER 🎯')
+          : `${p.characterId.toUpperCase()} READY!`);
       this.addFloatingText(p.x + 10, p.y - 35, badge, p.playerIndex === 0 ? '#ffcc00' : '#00d9ff', 13);
     });
 
@@ -1149,6 +1242,35 @@ class Game {
       renderer.evictUnusedMapCaches(this.selectedMap);
       renderer.ensureMapBossSprites(this.selectedMap);
       if (loadingScreen) loadingScreen.style.display = 'none';
+    }
+
+    if (this.isBossRush) {
+      // Modo Boss Rush: limpa inimigos comuns e cria arena direta com os 6 chefões
+      if (this.map) {
+        this.map.enemySpawners = [];
+        this.map.bossSpawn = null;
+        this.map.finalBossSpawn = null;
+        this.map.venomSpawn = null;
+        this.map.doomSpawn = null;
+        this.map.analfabetusSpawn = null;
+      }
+      if (typeof renderer !== 'undefined' && renderer.ensureMapBossSprites) {
+        renderer.ensureMapBossSprites(1);
+        renderer.ensureMapBossSprites(2);
+      }
+      if (this.biomeGates) {
+        Object.values(this.biomeGates).forEach(g => { g.cleared = true; g.active = false; });
+      }
+      this.bossStage = 'VENOM';
+      audio.startBGM();
+      this.state = 'PLAYING';
+      this.addFloatingText(this.camera.x + 480, 110, '🔥 MODO BOSS RUSH · 6 CHEFÕES EM SEQUÊNCIA! 🔥', '#fbbf24', 16);
+      this.scheduleGameTask(0.9, () => {
+        if (this.state === 'PLAYING' && this.isBossRush && typeof arcadeModes !== 'undefined') {
+          arcadeModes.spawnBossByKey(this, BOSS_RUSH_ORDER[0].key);
+        }
+      });
+      return;
     }
 
     audio.startBGM();
@@ -1231,13 +1353,18 @@ class Game {
       this.input.updateGamepad();
 
       const introActive = this.state === 'PLAYING' && this.bossIntro && this.bossIntro.active;
+      const cardsActive = this.state === 'PLAYING' && typeof arcadeModes !== 'undefined' && arcadeModes.cardModalActive;
 
-      if (this.state === 'PLAYING' && !introActive && this.input.isPressed('pause')) {
+      if (this.state === 'PLAYING' && !introActive && !cardsActive && this.input.isPressed('pause')) {
         this.togglePause();
         this.input.clearPressed();
       }
 
-      if (introActive && !this.isPaused) {
+      if (cardsActive) {
+        this.input.clearPressed();
+        this.accumulator = 0;
+        this.render(1);
+      } else if (introActive && !this.isPaused) {
         // Cena de apresentação do chefão: gameplay congelada por baixo
         this.bossIntro.update(rawDt, this.input);
         this.input.clearPressed();
@@ -1357,6 +1484,7 @@ class Game {
 
     renderer.update(dt);
     this.updateScheduledTasks(dt);
+    this.runElapsed = (this.runElapsed || 0) + dt;
     if (this.bossIntro && this.bossIntro.updateVictoryQuip) {
       this.bossIntro.updateVictoryQuip(dt);
     }
@@ -1491,6 +1619,13 @@ class Game {
             audio.announce(`${e.biome.toUpperCase()} CLEARED!`);
             this.addFloatingText(gate.x, 200, `🎯 ${e.biome.toUpperCase()} ZONE CLEARED! 🎯`, '#00ff00', 16);
             this.triggerScreenShake(8, 0.4);
+            if (!this.isBossRush && (e.biome === 'brazil' || e.biome === 'europe' || e.biome === 'latveria') && typeof arcadeModes !== 'undefined') {
+              this.scheduleGameTask(0.7, () => {
+                if (this.state === 'PLAYING' && !this.boss) {
+                  arcadeModes.offerRogueliteCards(this, `SETOR ${e.biome.toUpperCase()} LIMPO! ESCOLHA 1 CARTA:`);
+                }
+              });
+            }
           }
         }
         return false;
@@ -1740,7 +1875,13 @@ class Game {
           const e = this.enemies[j];
           if (p.hitSet && p.hitSet.has(e)) continue;
           if (p.x + pad > e.x && p.x - pad < e.x + e.width && p.y + pad > e.y && p.y - pad < e.y + e.height) {
-            e.takeDamage(p.damage, Math.atan2(p.vy, p.vx), this);
+            let finalDmg = p.damage;
+            if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+              const prk = arcadeModes.applyDamagePerks(this, p.damage, false);
+              finalDmg = prk.damage;
+              if (prk.isCrit) this.addFloatingText(e.x, e.y - 18, `💥 CRIT ${finalDmg}!`, '#fde047', 11);
+            }
+            e.takeDamage(finalDmg, Math.atan2(p.vy, p.vx), this);
             if (typeof p.type === 'string' && p.type.startsWith('pet_')) {
               this.spawnSpark(p.x, p.y);
               if (Math.random() < 0.35) {
@@ -1766,10 +1907,16 @@ class Game {
           if (!(p.hitSet && p.hitSet.has(this.boss))) {
             if (p.x + pad > this.boss.x && p.x - pad < this.boss.x + this.boss.width && p.y + pad > this.boss.y && p.y - pad < this.boss.y + this.boss.height) {
               const hitBossRef = this.boss;
+              let finalBossDmg = p.damage;
+              if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+                const prk = arcadeModes.applyDamagePerks(this, p.damage, true);
+                finalBossDmg = prk.damage;
+                if (prk.isCrit) this.addFloatingText(p.x, p.y - 18, `💥 CRIT ${finalBossDmg}!`, '#fde047', 12);
+              }
               if (this.boss.isAnalfabetus && isStudentProj) {
-                this.boss.takeDamage(p.damage, this, true);
+                this.boss.takeDamage(finalBossDmg, this, true);
               } else {
-                this.boss.takeDamage(p.damage, this);
+                this.boss.takeDamage(finalBossDmg, this);
               }
               if (typeof p.type === 'string' && p.type.startsWith('pet_')) {
                 this.spawnSpark(p.x, p.y);
@@ -2255,6 +2402,13 @@ class Game {
   }
 
   startDragonFinale(boss) {
+    if (this.isBossRush) {
+      if (this.boss === boss) {
+        this.onBossDefeated('MECHAGODZILLA');
+        this.advanceBossRush();
+      }
+      return;
+    }
     if (this.dragon || !boss) {
       debugWarn('startDragonFinale: dragão já existe ou boss é nulo');
       return;
@@ -2293,6 +2447,11 @@ class Game {
   }
 
   beginGhidorahTransition(defeatedBoss) {
+    if (this.isBossRush) {
+      this.onBossDefeated('MECHAGODZILLA');
+      this.advanceBossRush();
+      return;
+    }
     if (this.bossStage !== 'MECHAGODZILLA' || this.state !== 'PLAYING') return;
     this.onBossDefeated('MECHAGODZILLA');
 
@@ -2403,6 +2562,12 @@ class Game {
   }
 
   completeGhidorahBattle(ghidorah) {
+    if (this.isBossRush) {
+      if (this.boss !== ghidorah) return;
+      this.onBossDefeated('GHIDORAH');
+      this.advanceBossRush();
+      return;
+    }
     if (this.bossStage !== 'GHIDORAH') return;
     this.onBossDefeated('GHIDORAH');
     if (this.biomeGates) {
@@ -2420,10 +2585,19 @@ class Game {
       if (this.bossHud) this.bossHud.style.display = 'none';
       this.addFloatingText(this.camera.x + 480, 120, '🗽 AVANCE PARA NOVA YORK! A BATALHA FINAL COMEÇA! 🗽', '#00ffcc', 18);
       audio.announce('AVANCE PARA NOVA YORK! MISSÃO FINAL');
+      if (typeof arcadeModes !== 'undefined') {
+        arcadeModes.offerRogueliteCards(this, 'KING GHIDORAH DERROTADO! ESCOLHA 1 CARTA PARA NOVA YORK:');
+      }
     });
   }
 
   completeKongBattle(kong) {
+    if (this.isBossRush) {
+      if (this.boss !== kong) return;
+      this.onBossDefeated('KONG');
+      this.advanceBossRush();
+      return;
+    }
     if (this.bossStage !== 'KONG') return;
     this.onBossDefeated('KONG');
 
@@ -2437,6 +2611,12 @@ class Game {
   }
 
   completeVenomBattle(venom) {
+    if (this.isBossRush) {
+      if (this.boss !== venom) return;
+      this.onBossDefeated('COCO');
+      this.advanceBossRush();
+      return;
+    }
     if (this.bossStage !== 'VENOM') return;
     this.onBossDefeated('COCO');
     this.bossStage = 'DOOM';
@@ -2448,10 +2628,19 @@ class Game {
       if (this.bossHud) this.bossHud.style.display = 'none';
       this.addFloatingText(this.camera.x + 480, 120, '⚡ AVANCE PARA LATVÉRIA! DOCTOR DOOM AGUARDA! ⚡', '#34d399', 17);
       audio.announce('AVANCE PARA LATVÉRIA');
+      if (typeof arcadeModes !== 'undefined') {
+        arcadeModes.offerRogueliteCards(this, 'COCO RALADO DERROTADO! ESCOLHA 1 CARTA PARA LATVÉRIA:');
+      }
     });
   }
 
   completeDoomBattle(doom) {
+    if (this.isBossRush) {
+      if (this.boss !== doom) return;
+      this.onBossDefeated('DOOM');
+      this.advanceBossRush();
+      return;
+    }
     if (this.bossStage !== 'DOOM') return;
     this.onBossDefeated('DOOM');
     this.bossStage = 'ANALFABETUS';
@@ -2463,10 +2652,19 @@ class Game {
       if (this.bossHud) this.bossHud.style.display = 'none';
       this.addFloatingText(this.camera.x + 480, 120, '📚 AVANCE PARA A BIBLIOTECA! DERROTE A NÃO-ALFABETIZAÇÃO! 📚', '#fde047', 17);
       audio.announce('SETOR FINAL: BIBLIOTECA');
+      if (typeof arcadeModes !== 'undefined') {
+        arcadeModes.offerRogueliteCards(this, 'DOCTOR DOOM DERROTADO! ESCOLHA 1 CARTA PARA A BIBLIOTECA:');
+      }
     });
   }
 
   completeAnalfabetusBattle(boss) {
+    if (this.isBossRush) {
+      if (this.boss !== boss) return;
+      this.onBossDefeated('ANALFABETUS');
+      this.advanceBossRush();
+      return;
+    }
     if (this.bossStage !== 'ANALFABETUS') return;
     this.onBossDefeated('ANALFABETUS');
     this.bossStage = 'COMPLETE';
@@ -2688,6 +2886,14 @@ class Game {
     const liveBest = Math.max(this._currentMapHighScore || 0, totalScore);
     setText(this.hudScore, 'totalScore', String(totalScore).padStart(6, '0'));
     setText(this.hudHighScore, 'hiScore', `REC ${String(liveBest).padStart(6, '0')}`);
+    const timerEl = this._hudTimerEl || (this._hudTimerEl = document.getElementById('hud-run-timer'));
+    if (timerEl && typeof arcadeModes !== 'undefined') {
+      const tStr = arcadeModes.formatTime(this.runElapsed || 0);
+      const label = this.isBossRush
+        ? `🔥 BOSS ${Math.min(6, (this.bossRushIndex || 0) + 1)}/6 · ⏱️ ${tStr}`
+        : `⏱️ ${tStr}`;
+      setText(timerEl, 'runTimer', label);
+    }
     if (this.hudCombo) {
       const showCombo = this.comboCount >= 3;
       setStyle(this.hudCombo, 'display', 'comboDisp', showCombo ? 'inline-block' : 'none');
@@ -2696,11 +2902,13 @@ class Game {
       }
     }
 
+    const weaponPt = (w) => ({
+      SWORD: 'ESPADA', AXE: 'MACHADO', SNIPER: 'RIFLE', BOW: 'ARCO',
+      HMG: 'METRALH.', SHOTGUN: 'ESCOPETA', ROCKET: 'BAZUCA',
+      FLAME: 'CHAMAS', LASER: 'LASER', PISTOL: 'PISTOLA'
+    }[w] || w);
+
     if (p1) {
-      const weaponPt = (w) => ({
-        SWORD: 'ESPADA', SNIPER: 'RIFLE', HMG: 'METRALH.', SHOTGUN: 'ESCOPETA',
-        ROCKET: 'BAZUCA', FLAME: 'CHAMAS', LASER: 'LASER', PISTOL: 'PISTOLA'
-      }[w] || w);
       const hpPct1 = `${Math.round(Math.max(0, Math.min(100, (p1.hp / p1.maxHp) * 100)) * 10) / 10}%`;
       setStyle(this.hudHpFill, 'width', 'p1Hp', hpPct1);
       setText(this.hudWeaponName, 'p1Wep', weaponPt(p1.weapon));
@@ -2720,23 +2928,40 @@ class Game {
 
       if (this.hudSkillsBar) {
         const isClaudio = p1.characterId === 'claudio';
-        const s1Cd = isClaudio ? (p1.grenades > 0 ? 0 : 99) : Math.ceil(p1.studentCooldown || 0);
-        const s2Cd = isClaudio ? Math.ceil(p1.cloneCooldown || 0) : Math.ceil(p1.shootCooldown || 0);
+        const isClassic = p1.skin === 'classic';
+        const s1Cd = (isClaudio || isClassic) ? (p1.grenades > 0 ? 0 : 99) : Math.ceil(p1.studentCooldown || 0);
+        const s2Cd = isClaudio
+          ? (isClassic ? Math.ceil(p1.meleeTimer || 0) : Math.ceil(p1.cloneCooldown || 0))
+          : Math.ceil(p1.shootCooldown || 0);
         const s3Cd = isClaudio ? Math.ceil(p1.petCooldown || 0) : Math.ceil(p1.orbitalCooldown || 0);
-        const keySig = `${p1.characterId}|${s1Cd}|${s2Cd}|${s3Cd}`;
+        const sDashCd = Math.ceil(p1.dashCooldown || 0);
+        const keySig = `${p1.characterId}|${p1.skin || 'default'}|${s1Cd}|${s2Cd}|${s3Cd}|${sDashCd}`;
         if (hs.skillsSig !== keySig) {
           hs.skillsSig = keySig;
           const chips = isClaudio
-            ? [
-                { k: 'L', ico: '🌀', cd: s1Cd, lbl: s1Cd === 0 ? 'OK' : '0' },
-                { k: 'R', ico: '👻', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
-                { k: 'Ç', ico: '🐾', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
-              ]
-            : [
-                { k: 'L', ico: '🎓', cd: s1Cd, lbl: s1Cd > 0 ? `${s1Cd}s` : 'OK' },
-                { k: 'R', ico: '🎯', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
-                { k: 'Ç', ico: '🛰️', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
-              ];
+            ? (isClassic
+              ? [
+                  { k: 'L', ico: '🔥', cd: s1Cd, lbl: s1Cd === 0 ? 'OK' : '0' },
+                  { k: 'R', ico: '⚡', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
+                  { k: 'Ç', ico: '🐾', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
+                ]
+              : [
+                  { k: 'L', ico: '🌀', cd: s1Cd, lbl: s1Cd === 0 ? 'OK' : '0' },
+                  { k: 'R', ico: '👻', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
+                  { k: 'Ç', ico: '🐾', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
+                ])
+            : (isClassic
+              ? [
+                  { k: 'L', ico: '💥', cd: s1Cd, lbl: s1Cd === 0 ? 'OK' : '0' },
+                  { k: 'R', ico: '🏹', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
+                  { k: 'Ç', ico: '🛰️', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
+                ]
+              : [
+                  { k: 'L', ico: '🎓', cd: s1Cd, lbl: s1Cd > 0 ? `${s1Cd}s` : 'OK' },
+                  { k: 'R', ico: '🎯', cd: s2Cd, lbl: s2Cd > 0 ? `${s2Cd}s` : 'OK' },
+                  { k: 'Ç', ico: '🛰️', cd: s3Cd, lbl: s3Cd > 0 ? `${s3Cd}s` : 'OK' }
+                ]);
+          chips.push({ k: '⇧', ico: '💨', cd: sDashCd, lbl: sDashCd > 0 ? `${sDashCd}s` : 'OK' });
           this.hudSkillsBar.innerHTML = chips.map(c =>
             `<span class="skill-chip ${c.cd > 0 ? 'on-cd' : 'ready'}"><b>${c.k}</b> ${c.ico} <em>${c.lbl}</em></span>`
           ).join('');
@@ -2759,7 +2984,7 @@ class Game {
       const p2 = this.players[1];
       const hpPct2 = `${Math.round(Math.max(0, Math.min(100, (p2.hp / p2.maxHp) * 100)) * 10) / 10}%`;
       setStyle(this.hudP2HpFill, 'width', 'p2Hp', hpPct2);
-      setText(this.hudP2WeaponName, 'p2Wep', p2.weapon);
+      setText(this.hudP2WeaponName, 'p2Wep', weaponPt(p2.weapon));
       setText(this.hudP2WeaponAmmo, 'p2Ammo', p2.ammo === Infinity ? '∞' : String(p2.ammo));
       setText(this.hudP2WeaponIcon, 'p2Icon', weaponIconFor(p2.weapon));
       setText(this.hudP2Grenades, 'p2Gren', `x${p2.grenades}`);
@@ -2846,6 +3071,19 @@ class Game {
     const hiEl = document.getElementById('highscore-gameover');
     const earnedCoins = (typeof progression !== 'undefined') ? progression.runCoins : 0;
     const totalCoins = (typeof progression !== 'undefined') ? progression.getCoins() : 0;
+    const rankGoEl = document.getElementById('rank-badge-gameover');
+    if (rankGoEl && typeof arcadeModes !== 'undefined') {
+      const rk = arcadeModes.computeRank({
+        deaths: this.runDeaths || 1,
+        maxCombo: this.maxCombo || 0,
+        timeSec: this.runElapsed || 0,
+        difficulty: this.difficulty,
+        isBossRush: Boolean(this.isBossRush),
+        isVictory: false
+      });
+      rankGoEl.textContent = `NOTA ${rk.grade} · ${rk.label} · ⏱️ ${arcadeModes.formatTime(this.runElapsed || 0)}`;
+      rankGoEl.style.color = rk.color;
+    }
     if (hiEl) {
       hiEl.textContent = (isNew
         ? `🏆 NOVO RECORDE: ${String(best).padStart(6, '0')}! · COMBO ${this.maxCombo}`
@@ -2853,7 +3091,7 @@ class Game {
     }
     const cpBtn = document.getElementById('btn-continue-checkpoint');
     if (cpBtn) {
-      cpBtn.style.display = (this.checkpoint && this.checkpoint.mapId === this.selectedMap) ? 'inline-block' : 'none';
+      cpBtn.style.display = (!this.isBossRush && this.checkpoint && this.checkpoint.mapId === this.selectedMap) ? 'inline-block' : 'none';
     }
     document.getElementById('gameover-screen').style.display = 'flex';
   }
@@ -2874,6 +3112,19 @@ class Game {
     if (typeof progression !== 'undefined' && progression.recordMapCleared) {
       progression.recordMapCleared(this.selectedMap, this.getDifficultyModifiers().scoreMult);
     }
+    const rankVicEl = document.getElementById('rank-badge-victory');
+    if (rankVicEl && typeof arcadeModes !== 'undefined') {
+      const rk = arcadeModes.computeRank({
+        deaths: this.runDeaths || 0,
+        maxCombo: this.maxCombo || 0,
+        timeSec: this.runElapsed || 0,
+        difficulty: this.difficulty,
+        isBossRush: Boolean(this.isBossRush),
+        isVictory: true
+      });
+      rankVicEl.textContent = `🏆 NOTA ${rk.grade} — ${rk.label} · ⏱️ ${arcadeModes.formatTime(this.runElapsed || 0)}`;
+      rankVicEl.style.color = rk.color;
+    }
     const hiEl = document.getElementById('highscore-victory');
     const earnedCoins = (typeof progression !== 'undefined') ? progression.runCoins : 0;
     const totalCoins = (typeof progression !== 'undefined') ? progression.getCoins() : 0;
@@ -2884,7 +3135,10 @@ class Game {
     }
     const sub = document.getElementById('victory-subtitle');
     const nextMapBtn = document.getElementById('btn-next-map');
-    if (this.selectedMap === 2) {
+    if (this.isBossRush) {
+      if (sub) sub.textContent = 'TODOS OS 6 CHEFÕES DO BOSS RUSH FORAM DESTRUÍDOS EM SEQUÊNCIA! LENDA ABSOLUTA!';
+      if (nextMapBtn) nextMapBtn.style.display = 'none';
+    } else if (this.selectedMap === 2) {
       if (sub) sub.textContent = 'COCO RALADO, DOCTOR DOOM E A NÃO-ALFABETIZAÇÃO FORAM DERROTADOS! O CONHECIMENTO VENCEU!';
       if (nextMapBtn) nextMapBtn.style.display = 'none';
     } else {

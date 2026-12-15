@@ -1,0 +1,504 @@
+/* =====================================================================
+ * ARCADE MODES (v3.1.0):
+ * 1) Cartas Roguelite entre chefões e setores
+ * 2) Modo BOSS RUSH (6 chefões em sequência com cronômetro)
+ * 3) Nota S / A / B / C + Gerador de Placar 1080x1080 para WhatsApp
+ * ===================================================================== */
+
+const ROGUELITE_CARDS = [
+  {
+    id: 'electric_dmg',
+    icon: '⚡',
+    rarity: 'RARO',
+    color: '#38bdf8',
+    name: 'SOBRECARGA ELÉTRICA',
+    desc: '+22% de dano em todos os seus ataques e projéteis.',
+    apply: (p) => { p.perkDmgMult = (p.perkDmgMult || 1) * 1.22; }
+  },
+  {
+    id: 'turbo_cd',
+    icon: '⏱️',
+    rarity: 'RARO',
+    color: '#a855f7',
+    name: 'RECARGA TURBO',
+    desc: 'Cooldown das skills e do Dash reduzido em 25%.',
+    apply: (p) => { p.perkCooldownMult = Math.max(0.4, (p.perkCooldownMult || 1) * 0.75); }
+  },
+  {
+    id: 'cyber_shield',
+    icon: '🛡️',
+    rarity: 'ÉPICO',
+    color: '#22d3ee',
+    name: 'ESCUDO CYBER',
+    desc: 'Ganha uma barreira que absorve 1 golpe a cada 18 segundos.',
+    apply: (p) => { p.perkShieldEnabled = true; p.perkShieldReady = true; p.perkShieldTimer = 0; }
+  },
+  {
+    id: 'turbo_boots',
+    icon: '💨',
+    rarity: 'COMUM',
+    color: '#4ade80',
+    name: 'BOTAS TURBO',
+    desc: '+18% velocidade de corrida e mobilidade na arena.',
+    apply: (p) => { p.perkSpeedMult = Math.min(1.65, (p.perkSpeedMult || 1) * 1.18); }
+  },
+  {
+    id: 'combo_vamp',
+    icon: '🩸',
+    rarity: 'ÉPICO',
+    color: '#fb7185',
+    name: 'VAMPIRISMO DE COMBO',
+    desc: 'Recupera +10 HP automaticamente a cada 10 hits de combo.',
+    apply: (p) => { p.perkVampEnabled = true; }
+  },
+  {
+    id: 'lethal_crit',
+    icon: '💥',
+    rarity: 'ÉPICO',
+    color: '#fbbf24',
+    name: 'CRÍTICO LETAL',
+    desc: '+25% de chance de acerto crítico causando 1.8x de dano!',
+    apply: (p) => { p.perkCritChance = Math.min(0.75, (p.perkCritChance || 0) + 0.25); }
+  },
+  {
+    id: 'full_arsenal',
+    icon: '🎒',
+    rarity: 'COMUM',
+    color: '#f97316',
+    name: 'ARSENAL CHEIO',
+    desc: '+8 Granadas/Especiais e cura +45 HP na hora.',
+    apply: (p) => {
+      p.grenades = (p.grenades || 0) + 8;
+      p.hp = Math.min(p.maxHp || 120, (p.hp || 0) + 45);
+    }
+  },
+  {
+    id: 'titan_fury',
+    icon: '🔥',
+    rarity: 'ÉPICO',
+    color: '#ef4444',
+    name: 'FÚRIA CAÇA-TITÃS',
+    desc: '+30% de dano extra direto contra Chefões.',
+    apply: (p) => { p.perkBossDmgMult = (p.perkBossDmgMult || 1) * 1.30; }
+  },
+  {
+    id: 'extra_life',
+    icon: '💚',
+    rarity: 'LENDÁRIO',
+    color: '#10b981',
+    name: 'SEGUNDA CHANCE',
+    desc: '+1 Vida extra e restaura 100% do HP agora!',
+    apply: (p) => {
+      p.lives = Math.min(6, (p.lives || 1) + 1);
+      p.hp = p.maxHp || 120;
+    }
+  }
+];
+
+const BOSS_RUSH_ORDER = [
+  { key: 'COCO', name: 'MONSTRO DO COCO RALADO', announce: 'BOSS RUSH 1 DE 6: COCO RALADO' },
+  { key: 'MECHAGODZILLA', name: 'MECHAGODZILLA', announce: 'BOSS RUSH 2 DE 6: MECHAGODZILLA' },
+  { key: 'DOOM', name: 'DOCTOR DOOM', announce: 'BOSS RUSH 3 DE 6: DOCTOR DOOM' },
+  { key: 'GHIDORAH', name: 'KING GHIDORAH', announce: 'BOSS RUSH 4 DE 6: KING GHIDORAH' },
+  { key: 'KONG', name: 'KING KONG', announce: 'BOSS RUSH 5 DE 6: KING KONG' },
+  { key: 'ANALFABETUS', name: 'ANALFABETUS', announce: 'CHEFE FINAL DO BOSS RUSH: ANALFABETUS' }
+];
+
+class ArcadeModesManager {
+  constructor() {
+    this.cardModalActive = false;
+    this._onPickedCb = null;
+    this._currentChoices = [];
+    this._keyHandler = (e) => {
+      if (!this.cardModalActive) return;
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const idx = parseInt(e.key, 10) - 1;
+        if (this._currentChoices[idx]) this._pickCard(idx);
+      }
+    };
+    window.addEventListener('keydown', this._keyHandler);
+  }
+
+  // =========================================================================
+  // 1) CARTAS ROGUELITE
+  // =========================================================================
+  offerRogueliteCards(game, subtitle, onDone) {
+    const modal = document.getElementById('roguelite-modal');
+    const grid = document.getElementById('roguelite-cards-grid');
+    const subEl = document.getElementById('roguelite-subtitle');
+    if (!modal || !grid) {
+      if (onDone) onDone();
+      return;
+    }
+
+    // Embaralha e escolhe 3 cartas distintas
+    const pool = [...ROGUELITE_CARDS];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    this._currentChoices = pool.slice(0, 3);
+    this._gameRef = game;
+    this._onPickedCb = onDone || null;
+    this.cardModalActive = true;
+
+    if (subEl) subEl.textContent = subtitle || 'ESCOLHA 1 MELHORIA PARA ESTA PARTIDA (OU TECLAS 1, 2, 3)';
+
+    grid.innerHTML = this._currentChoices.map((card, i) => `
+      <button type="button" class="rogue-card" data-idx="${i}" style="--card-accent: ${card.color}">
+        <span class="rogue-key">${i + 1}</span>
+        <span class="rogue-rarity">${card.rarity}</span>
+        <span class="rogue-icon">${card.icon}</span>
+        <strong class="rogue-name">${card.name}</strong>
+        <span class="rogue-desc">${card.desc}</span>
+      </button>
+    `).join('');
+
+    grid.querySelectorAll('.rogue-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx, 10);
+        this._pickCard(idx);
+      });
+    });
+
+    modal.style.display = 'flex';
+    if (game && game.input) game.input.reset();
+    if (typeof audio !== 'undefined' && audio.playAnnounceJingle) audio.playAnnounceJingle();
+  }
+
+  _pickCard(idx) {
+    if (!this.cardModalActive) return;
+    const card = this._currentChoices[idx];
+    const game = this._gameRef;
+    const cb = this._onPickedCb;
+    this.cardModalActive = false;
+    this._onPickedCb = null;
+
+    const modal = document.getElementById('roguelite-modal');
+    if (modal) modal.style.display = 'none';
+
+    if (card && game && game.players) {
+      game.players.forEach(p => {
+        if (!p) return;
+        card.apply(p);
+        if (!p.activePerks) p.activePerks = [];
+        p.activePerks.push({ id: card.id, icon: card.icon, name: card.name });
+      });
+      if (game.player) {
+        game.addFloatingText(
+          game.player.x + 20,
+          game.player.y - 36,
+          `${card.icon} ${card.name} ATIVADO!`,
+          card.color,
+          14
+        );
+      }
+      if (typeof audio !== 'undefined' && audio.playItemPickup) audio.playItemPickup();
+      if (typeof audio !== 'undefined' && audio.vibrate) audio.vibrate([25, 20, 35]);
+      if (game.updateHUD) game.updateHUD();
+    }
+    if (cb) cb();
+  }
+
+  applyDamagePerks(game, baseDamage, isBossTarget = false) {
+    const p = game && game.players && game.players[0];
+    if (!p) return { damage: baseDamage, isCrit: false };
+    let dmg = baseDamage * (p.perkDmgMult || 1);
+    if (isBossTarget) dmg *= (p.perkBossDmgMult || 1);
+    let isCrit = false;
+    if ((p.perkCritChance || 0) > 0 && Math.random() < p.perkCritChance) {
+      dmg *= 1.8;
+      isCrit = true;
+    }
+    return { damage: Math.round(dmg), isCrit };
+  }
+
+  onComboProgress(game, comboCount) {
+    if (!game || !game.players || comboCount <= 0 || comboCount % 10 !== 0) return;
+    game.players.forEach(p => {
+      if (p && !p.isDead && p.perkVampEnabled) {
+        p.hp = Math.min(p.maxHp || 120, p.hp + 10);
+        game.addFloatingText(p.x + p.width / 2, p.y - 22, '🩸 +10 HP', '#fb7185', 11);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 2) CRONÔMETRO & BOSS RUSH
+  // =========================================================================
+  formatTime(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const mins = Math.floor(s / 60);
+    const rem = s - mins * 60;
+    const whole = Math.floor(rem);
+    const tenths = Math.floor((rem - whole) * 10);
+    return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+  }
+
+  spawnBossByKey(game, key) {
+    const spawnX = Math.min((game.map ? game.map.width - 220 : 1200), game.camera.x + 680);
+    const groundY = game.canvas ? game.canvas.height - 190 : 350;
+    let boss = null;
+    if (key === 'COCO') {
+      game.bossStage = 'VENOM';
+      boss = new VenomBoss(spawnX, groundY + 10);
+      audio.playVenomRoar();
+    } else if (key === 'MECHAGODZILLA') {
+      game.bossStage = 'MECHAGODZILLA';
+      boss = new Boss(spawnX, groundY - 60);
+      audio.playMechaRoar();
+    } else if (key === 'DOOM') {
+      game.bossStage = 'DOOM';
+      boss = new DoctorDoomBoss(spawnX, groundY - 20);
+      audio.playDoomBlast();
+    } else if (key === 'GHIDORAH') {
+      game.bossStage = 'GHIDORAH';
+      boss = new KingGhidorahBoss(spawnX, 180);
+      audio.playGhidorahRoar();
+    } else if (key === 'KONG') {
+      game.bossStage = 'KONG';
+      boss = new KingKongBoss(spawnX, groundY - 60);
+      audio.playKongRoar();
+    } else if (key === 'ANALFABETUS') {
+      game.bossStage = 'ANALFABETUS';
+      boss = new AnalfabetusBoss(spawnX, groundY - 30);
+      audio.playAnalfabetusGlitch();
+    }
+    if (boss) {
+      boss.minArenaX = Math.max(40, game.camera.x + 20);
+      boss.maxArenaX = Math.min((game.map ? game.map.width - 140 : 1400), game.camera.x + game.canvas.width - 120);
+      game.boss = boss;
+      game.onBossSpawned(boss);
+      audio.playBossWarning();
+      if (game.bossHud) game.bossHud.style.display = 'flex';
+    }
+    return boss;
+  }
+
+  // =========================================================================
+  // 3) NOTA S / A / B / C & CARD COMPARTILHÁVEL PARA WHATSAPP (1080x1080)
+  // =========================================================================
+  computeRank({ deaths = 0, maxCombo = 0, timeSec = 0, difficulty = 'ARCADE', isBossRush = false, isVictory = true }) {
+    if (!isVictory) {
+      const pts = (maxCombo >= 25 ? 25 : 0) + (difficulty === 'INSANO' ? 15 : 0);
+      return pts >= 25
+        ? { grade: 'B', color: '#38bdf8', label: 'GUERREIRO VALENTE' }
+        : { grade: 'C', color: '#fb923c', label: 'NÃO DESISTA!' };
+    }
+    let pts = 60;
+    if (deaths === 0) pts += 30;
+    else if (deaths === 1) pts += 15;
+    else pts -= Math.min(20, deaths * 6);
+
+    if (maxCombo >= 35) pts += 20;
+    else if (maxCombo >= 18) pts += 12;
+    else if (maxCombo >= 8) pts += 6;
+
+    if (difficulty === 'INSANO') pts += 15;
+    else if (difficulty === 'ARCADE') pts += 6;
+
+    const parTime = isBossRush ? 240 : 300;
+    if (timeSec > 0 && timeSec <= parTime) pts += 12;
+
+    if (pts >= 100) return { grade: 'S', color: '#fde047', label: 'LENDA CYBER!' };
+    if (pts >= 82)  return { grade: 'A', color: '#4ade80', label: 'ELITE ARCADE' };
+    if (pts >= 65)  return { grade: 'B', color: '#38bdf8', label: 'SOLDADO FIRME' };
+    return { grade: 'C', color: '#fb923c', label: 'SOBREVIVENTE' };
+  }
+
+  async shareOrDownloadScorecard(game, isVictory) {
+    const W = 1080, H = 1080;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const p1 = (game.players && game.players[0]) || { characterId: game.p1Character || 'claudio', skin: 'default', activePerks: [] };
+    const charId = p1.characterId === 'jessica' ? 'jessica' : 'claudio';
+    const isClassic = p1.skin === 'classic';
+    const portraitPath = isClassic ? `assets/portraits/${charId}_classic.jpg` : `assets/portraits/${charId}.jpg`;
+
+    const totalScore = (game.players || []).reduce((sum, p) => sum + (p.score || 0), 0);
+    const timeSec = game.runElapsed || 0;
+    const rank = this.computeRank({
+      deaths: game.runDeaths || 0,
+      maxCombo: game.maxCombo || 0,
+      timeSec,
+      difficulty: game.difficulty || 'ARCADE',
+      isBossRush: Boolean(game.isBossRush),
+      isVictory
+    });
+
+    const modeLabel = game.isBossRush
+      ? `BOSS RUSH (${Math.min(6, game.bossRushDefeated || 0)}/6)`
+      : (game.selectedMap === 2 ? 'MAPA 2 · DOMÍNIO DO CAOS' : 'MAPA 1 · FRONT NEON');
+    const heroName = charId === 'jessica'
+      ? (isClassic ? 'JESSICA CLÁSSICA · ARCO CYBER' : 'JESSICA · HEXTECH SNIPER')
+      : (isClassic ? 'CLAUDIO CLÁSSICO · MACHADO LEVIATÃ' : 'CLAUDIO · KATANA DO VENTO');
+    const accent = isVictory ? rank.color : '#f43f5e';
+
+    // Fundo neon escuro
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#070b18');
+    bg.addColorStop(0.55, '#11182c');
+    bg.addColorStop(1, '#1c0b22');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Linhas diagonais sutis
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 3;
+    for (let x = -H; x < W + H; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + H, H);
+      ctx.stroke();
+    }
+
+    // Moldura neon
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+
+    // Cabeçalho
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 34px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('CYBER CLÁSSICA', W / 2, 108);
+
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 42px "Press Start 2P", monospace';
+    ctx.fillText(isVictory ? 'MISSÃO CONCLUÍDA!' : 'FIM DE JOGO', W / 2, 174);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 20px "Press Start 2P", monospace';
+    ctx.fillText(`${modeLabel} · ${game.difficulty || 'ARCADE'}`, W / 2, 224);
+
+    // Retrato do herói à esquerda
+    const px = 76, py = 270, pw = 420, ph = 520;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(px, py, pw, ph, 22) : ctx.rect(px, py, pw, ph);
+    ctx.clip();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px, py, pw, ph);
+    try {
+      const img = await new Promise((resolve) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => resolve(null);
+        im.src = portraitPath;
+      });
+      if (img && img.naturalWidth > 0) {
+        const sc = Math.max(pw / img.naturalWidth, ph / img.naturalHeight);
+        const dw = img.naturalWidth * sc;
+        const dh = img.naturalHeight * sc;
+        ctx.drawImage(img, px + (pw - dw) / 2, py + (ph - dh) * 0.14, dw, dh);
+      }
+    } catch (_) {}
+    ctx.restore();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(px, py, pw, ph);
+
+    // Emblema gigante de NOTA à direita
+    const rx = 770, ry = 400;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 12, 24, 0.9)';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 130, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = rank.color;
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 22px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('NOTA', rx, ry - 72);
+
+    ctx.fillStyle = rank.color;
+    ctx.font = 'bold 124px "Press Start 2P", monospace';
+    ctx.fillText(rank.grade, rx, ry + 48);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 16px "Press Start 2P", monospace';
+    ctx.fillText(rank.label, rx, ry + 165);
+    ctx.restore();
+
+    // Estatísticas à direita (abaixo da nota)
+    const stats = [
+      ['PONTOS', String(totalScore).padStart(6, '0'), '#fde047'],
+      ['TEMPO', this.formatTime(timeSec), '#38bdf8'],
+      ['COMBO MÁX', `${game.maxCombo || 0} HITS`, '#fb923c'],
+      ['FICHAS', `+${(typeof progression !== 'undefined' ? progression.runCoins : 0)}`, '#4ade80']
+    ];
+    stats.forEach(([lbl, val, col], idx) => {
+      const sy = 622 + idx * 54;
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 18px "Press Start 2P", monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(lbl, 540, sy);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = col;
+      ctx.fillText(val, W - 76, sy);
+    });
+
+    // Barra inferior: herói + cartas coletadas
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.fillRect(76, 840, W - 152, 146);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(76, 840, W - 152, 146);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 20px "Press Start 2P", monospace';
+    ctx.fillText(heroName, W / 2, 888);
+
+    const perks = (p1.activePerks || []).map(pk => `${pk.icon} ${pk.name}`).slice(0, 3);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(
+      perks.length > 0 ? `CARTAS: ${perks.join('  ·  ')}` : 'DESAFIE SEUS AMIGOS NO CYBER CLÁSSICA!',
+      W / 2,
+      934
+    );
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 14px "Press Start 2P", monospace';
+    ctx.fillText('JOGUE AGORA · CYBER CLÁSSICA ARCADE', W / 2, 1026);
+
+    const fileName = `CyberClassica_Rank${rank.grade}_${totalScore}.png`;
+    try {
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      if (blob && navigator.share && navigator.canShare) {
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: `Cyber Clássica — Nota ${rank.grade}!`,
+            text: `Fiz ${totalScore} pontos (Nota ${rank.grade} · ${this.formatTime(timeSec)}) no Cyber Clássica!`,
+            files: [file]
+          });
+          return;
+        }
+      }
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (_) {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = fileName;
+      a.click();
+    }
+  }
+}
+
+window.ROGUELITE_CARDS = ROGUELITE_CARDS;
+window.BOSS_RUSH_ORDER = BOSS_RUSH_ORDER;
+window.arcadeModes = new ArcadeModesManager();

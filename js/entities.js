@@ -83,6 +83,23 @@ class Player {
     this.executionDirection = 1;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
+    this.dashTimer = 0;
+    this.dashCooldown = 0;
+    this.dashDir = 1;
+    this.dashAfterimages = [];
+    this.perfectDodgeTriggered = false;
+
+    // Modificadores de Cartas Roguelite (acumulados na partida)
+    this.perkDmgMult = 1.0;
+    this.perkBossDmgMult = 1.0;
+    this.perkCooldownMult = 1.0;
+    this.perkSpeedMult = 1.0;
+    this.perkCritChance = 0;
+    this.perkShieldEnabled = false;
+    this.perkShieldReady = false;
+    this.perkShieldTimer = 0;
+    this.perkVampEnabled = false;
+    this.activePerks = [];
 
 
     this.skin = (typeof progression !== 'undefined' && progression.getSelectedSkin)
@@ -262,6 +279,7 @@ class Player {
       enterPressed = input.isPressed('enter');
       executionPressed = input.isPressed('execution');
       var companionPressed = input.isPressed('companion');
+      var dashPressed = input.isPressed('dash');
     } else {
 
       moveLeft = input.isDown('p2_left');
@@ -274,6 +292,95 @@ class Player {
       enterPressed = input.isPressed('p2_enter');
       executionPressed = input.isPressed('p2_execution');
       var companionPressed = input.isPressed('p2_companion');
+      var dashPressed = input.isPressed('p2_dash');
+    }
+
+    // Regeneração do Escudo Cyber (carta roguelite)
+    if (this.perkShieldEnabled && !this.perkShieldReady) {
+      this.perkShieldTimer -= dt;
+      if (this.perkShieldTimer <= 0) {
+        this.perkShieldReady = true;
+        game.addFloatingText(this.x + this.width / 2, this.y - 24, '🛡️ ESCUDO RECARREGADO!', '#38bdf8', 11);
+      }
+    }
+
+    // Dash com Invencibilidade (i-frames) + Esquiva Perfeita
+    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.dashAfterimages && this.dashAfterimages.length > 0) {
+      for (let i = this.dashAfterimages.length - 1; i >= 0; i--) {
+        this.dashAfterimages[i].life -= dt;
+        if (this.dashAfterimages[i].life <= 0) this.dashAfterimages.splice(i, 1);
+      }
+    }
+    if (dashPressed && !this.inSlug && !this.isExecuting && this.dashCooldown <= 0 && this.dashTimer <= 0) {
+      this.dashDir = (moveLeft && !moveRight) ? -1 : ((moveRight && !moveLeft) ? 1 : (this.facing || 1));
+      this.facing = this.dashDir;
+      this.dashTimer = 0.22;
+      this.dashCooldown = 1.15 * (this.perkCooldownMult || 1);
+      this.isInvulnerable = true;
+      this.invulnerableTimer = Math.max(this.invulnerableTimer, 0.28);
+      this.perfectDodgeTriggered = false;
+      this.vy = Math.min(this.vy, 0);
+      if (audio.playDash) audio.playDash();
+      game.spawnDust(this.x + this.width / 2, this.y + this.height);
+    }
+
+    if (this.dashTimer > 0) {
+      this.dashTimer = Math.max(0, this.dashTimer - dt);
+      this.dashAfterimages.push({ x: this.x, y: this.y, facing: this.facing, life: 0.18, maxLife: 0.18 });
+      if (this.dashAfterimages.length > 6) this.dashAfterimages.shift();
+
+      // Checa ESQUIVA PERFEITA (passou raspando por projétil ou ataque inimigo/boss!)
+      if (!this.perfectDodgeTriggered) {
+        const pcx = this.x + this.width / 2;
+        const pcy = this.y + this.height / 2;
+        let nearThreat = false;
+        for (let i = 0; i < (game.projectiles || []).length; i++) {
+          const pr = game.projectiles[i];
+          if (pr && !pr.isPlayer && Math.hypot(pr.x - pcx, pr.y - pcy) < 52) {
+            nearThreat = true;
+            break;
+          }
+        }
+        if (!nearThreat && game.boss && !game.boss.isDead) {
+          const bcx = game.boss.x + (game.boss.width || 100) / 2;
+          const bcy = game.boss.y + (game.boss.height || 100) / 2;
+          if (Math.hypot(bcx - pcx, bcy - pcy) < Math.max(82, (game.boss.width || 100) * 0.65)) {
+            nearThreat = true;
+          }
+        }
+        if (!nearThreat) {
+          for (let i = 0; i < (game.enemies || []).length; i++) {
+            const en = game.enemies[i];
+            if (en && en.hp > 0 && Math.hypot((en.x + en.width / 2) - pcx, (en.y + en.height / 2) - pcy) < 48) {
+              nearThreat = true;
+              break;
+            }
+          }
+        }
+        if (nearThreat) {
+          this.perfectDodgeTriggered = true;
+          this.cloneCooldown = Math.max(0, (this.cloneCooldown || 0) - 2.0);
+          this.petCooldown = Math.max(0, (this.petCooldown || 0) - 2.0);
+          this.studentCooldown = Math.max(0, (this.studentCooldown || 0) - 2.0);
+          this.orbitalCooldown = Math.max(0, (this.orbitalCooldown || 0) - 2.0);
+          this.dashCooldown = Math.max(0.25, this.dashCooldown - 0.5);
+          if (game.triggerHitStop) game.triggerHitStop(0.05);
+          if (game.registerComboHit) game.registerComboHit();
+          if (game.awardScore) game.awardScore(500);
+          if (audio.playPerfectDodge) audio.playPerfectDodge();
+          if (audio.vibrate) audio.vibrate([20, 15, 35]);
+          game.addFloatingText(pcx, this.y - 34, '⚡ ESQUIVA PERFEITA! -2s CD ⚡', '#fde047', 14);
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2;
+            game.particles.push({
+              type: 'spark', x: pcx, y: pcy,
+              vx: Math.cos(a) * 6, vy: Math.sin(a) * 6,
+              life: 0.32, maxLife: 0.32
+            });
+          }
+        }
+      }
     }
 
 
@@ -283,20 +390,24 @@ class Player {
     else this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
 
 
-    this.isCrouching = lookDown && this.onGround;
+    this.isCrouching = lookDown && this.onGround && this.dashTimer <= 0;
 
 
-    if (this.isExecuting) {
+    const effSpeed = this.speed * (this.perkSpeedMult || 1);
+    if (this.dashTimer > 0) {
+      this.vx = this.dashDir * 15.5;
+      this.vy = 0;
+    } else if (this.isExecuting) {
 
 
       this.vx = this.executionDirection * 8.5;
       this.facing = this.executionDirection;
     } else if (!this.isCrouching) {
       if (moveLeft && !moveRight) {
-        this.vx = -this.speed;
+        this.vx = -effSpeed;
         this.facing = -1;
       } else if (moveRight && !moveLeft) {
-        this.vx = this.speed;
+        this.vx = effSpeed;
         this.facing = 1;
       } else {
         this.vx = 0;
@@ -607,7 +718,7 @@ class Player {
         audio.playAxeHit();
       } else {
         audio.playAxeSwing();
-        setTimeout(() => audio.playExplosion(false), 120);
+        game.scheduleGameTask(0.12, () => audio.playExplosion(false));
       }
       
       const shakeIntensity = 7 + this.meleeComboStep * 2;
@@ -618,10 +729,18 @@ class Player {
         const comboDamage = baseDamage * (1 + this.meleeComboStep * 0.35);
         
         if (enemy.takeDamage) {
+          let finalDmg = comboDamage;
+          if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+            const perkRes = arcadeModes.applyDamagePerks(game, comboDamage, Boolean(enemy.isBoss));
+            finalDmg = perkRes.damage;
+            if (perkRes.isCrit) {
+              game.addFloatingText(enemy.x + (enemy.width || 40) / 2, enemy.y - 20, `💥 CRIT ${finalDmg}!`, '#fde047', 12);
+            }
+          }
           if (enemy.isBoss) {
-            enemy.takeDamage(comboDamage, game);
+            enemy.takeDamage(finalDmg, game);
           } else {
-            enemy.takeDamage(comboDamage, Math.atan2(0, this.facing), game);
+            enemy.takeDamage(finalDmg, Math.atan2(0, this.facing), game);
           }
         }
         
@@ -759,8 +878,8 @@ class Player {
     
 
     audio.playAxeSwing();
-    setTimeout(() => audio.playAxeHit(), 150);
-    setTimeout(() => audio.playExplosion(true), 300);
+    game.scheduleGameTask(0.15, () => audio.playAxeHit());
+    game.scheduleGameTask(0.30, () => audio.playExplosion(true));
     
 
     game.triggerScreenShake(10, 0.6);
@@ -1058,13 +1177,14 @@ class Player {
 
 
     for (let i = 0; i < 8; i++) {
-      setTimeout(() => {
+      game.scheduleGameTask(i * 0.055, () => {
+        if (this.isDead || game.state !== 'PLAYING') return;
         const arrowX = this.x - 140 + i * 48;
         const arr = new Projectile(arrowX, -30, (Math.random() - 0.5) * 2, 17, 'arrow', 135, true, 8, 1.6);
         arr.fromJessica = true;
         game.projectiles.push(arr);
         audio.playBowShot();
-      }, i * 55);
+      });
     }
     return true;
   }
@@ -1347,6 +1467,17 @@ class Player {
       return;
     }
 
+    if (this.perkShieldEnabled && this.perkShieldReady) {
+      this.perkShieldReady = false;
+      this.perkShieldTimer = 18 * (this.perkCooldownMult || 1);
+      this.isInvulnerable = true;
+      this.invulnerableTimer = 0.7;
+      if (audio.playPerfectDodge) audio.playPerfectDodge();
+      if (audio.vibrate) audio.vibrate([25, 15, 25]);
+      game.addFloatingText(this.x + this.width / 2, this.y - 24, '🛡️ ESCUDO ABSORVEU!', '#38bdf8', 13);
+      return;
+    }
+
 
     if (this.damageResistance) {
       amount *= this.damageResistance;
@@ -1379,6 +1510,7 @@ class Player {
     this.lives = Math.max(0, this.lives - 1);
     this.respawnTimer = 2.5;
     if (game.boss && !game.boss.isDead) game.bossFightDied = true;
+    game.runDeaths = (game.runDeaths || 0) + 1;
     if (typeof game.resetCombo === 'function') game.resetCombo();
     game.spawnExplosion(this.x + this.width / 2, this.y + this.height / 2, 40);
     audio.playExplosion(false);
@@ -1423,8 +1555,13 @@ class Player {
   equipWeapon(type, ammoCount, game) {
 
     if (this.characterId === 'claudio' && type !== 'AXE' && type !== 'SWORD') {
-      game.addFloatingText(this.x, this.y - 20, 'ESPADA DO VENTO ETERNA!', '#38bdf8', 11);
-      audio.playSwordSlash(0);
+      if (this.skin === 'classic') {
+        game.addFloatingText(this.x, this.y - 20, 'MACHADO LEVIATÃ ETERNO!', '#fb923c', 11);
+        audio.playAxeSwing();
+      } else {
+        game.addFloatingText(this.x, this.y - 20, 'ESPADA DO VENTO ETERNA!', '#38bdf8', 11);
+        audio.playSwordSlash(0);
+      }
       return;
     }
 
@@ -2731,7 +2868,7 @@ class Boss {
 
     const count = this.phase === 3 ? 10 : (this.phase === 2 ? 7 : 5);
     for (let i = 0; i < count; i++) {
-      setTimeout(() => {
+      game.scheduleGameTask(i * 0.14, () => {
         if (game.runId !== attackRunId || game.boss !== this || this.isDead || game.cinematicActive || game.state !== 'PLAYING') return;
         const sx = this.x + (this.facing === 1 ? 40 + i * 15 : this.width - 40 - i * 15);
         const sy = this.y - 15;
@@ -2747,7 +2884,7 @@ class Boss {
         ));
         audio.playShootRocket();
         game.spawnSmoke(sx, sy, 8);
-      }, i * 140);
+      });
     }
   }
 
@@ -2762,7 +2899,7 @@ class Boss {
 
     const waveCount = this.phase === 3 ? 16 : 13;
     for (let i = 0; i < waveCount; i++) {
-      setTimeout(() => {
+      game.scheduleGameTask(i * 0.055, () => {
         if (game.runId !== attackRunId || game.boss !== this || this.isDead || game.cinematicActive || game.state !== 'PLAYING') return;
         const groundY = this.y + this.height - 10;
         const sx1 = this.x - i * 40;
@@ -2781,7 +2918,7 @@ class Boss {
           game.projectiles.push(new Projectile(cannonX, cannonY, this.facing * 17, (Math.random() - 0.5) * 1.5, 'laser', this.phase === 3 ? 36 : 29, false, 6, 1.2));
           audio.playShootLaser();
         }
-      }, i * 55);
+      });
     }
   }
 

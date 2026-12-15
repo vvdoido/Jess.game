@@ -1907,7 +1907,35 @@ class GameRenderer {
       ctx.save();
       const px = p.x - camera.x + p.width / 2;
       const py = p.y - camera.y + p.height;
+
+      // Rastro fantasma do Dash com Invencibilidade
+      if (p.dashAfterimages && p.dashAfterimages.length > 0) {
+        p.dashAfterimages.forEach(ai => {
+          const a = Math.max(0, ai.life / ai.maxLife) * 0.45;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.perfectDodgeTriggered ? '#fde047' : '#38bdf8';
+          ctx.beginPath();
+          ctx.ellipse(ai.x - camera.x + p.width / 2, ai.y - camera.y + p.height * 0.55, 18, 28, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
       ctx.translate(px, py);
+
+      // Bolha do Escudo Cyber (carta roguelite)
+      if (p.perkShieldEnabled && p.perkShieldReady) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -34, 34 + Math.sin(this.time * 8) * 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.beginPath();

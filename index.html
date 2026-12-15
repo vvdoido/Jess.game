@@ -99,6 +99,7 @@
           <span class="score-title">PONTOS</span>
           <span id="hud-score" class="score-value">000000</span>
           <span id="hud-highscore" class="highscore-value">REC 000000</span>
+          <span id="hud-run-timer" class="run-timer-badge">⏱️ 00:00.0</span>
           <span id="hud-combo" class="combo-badge" style="display: none;">🔥 3 HIT · x1</span>
         </div>
 
@@ -288,7 +289,7 @@
       <div class="menu-card">
         <h3 style="color: #ffcc00; font-size: 10px; margin-bottom: 6px;">🎮 CONTROLES TÁTICOS (100% NO MESMO TECLADO)</h3>
         <div class="controls-grid">
-          <div><strong style="color: #00d9ff;">1P (WASD / Setas no Solo):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Espada / Rifle | <span class="key-badge">L</span> Spin / 3 Estudantes | <span class="key-badge">R</span> Espírito Gêmeo / Ás na Manga | <span class="key-badge">Ç</span> 3 Pets / Orbital Hextech | <span class="key-badge">E</span> Slug</div>
+          <div><strong style="color: #00d9ff;">1P (WASD / Setas no Solo):</strong> <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> Mover | <span class="key-badge">J</span>/<span class="key-badge">Espaço</span> Pular | <span class="key-badge">K</span> Atacar | <span class="key-badge">L</span> Especial | <span class="key-badge">R</span> Ult | <span class="key-badge">Ç</span> Pets/Orbital | <span class="key-badge">Shift</span>/<span class="key-badge">Q</span> Esquiva (Dash) | <span class="key-badge">E</span> Slug</div>
           <div><strong style="color: #ffaa00;">2P (Setas + Num 1–5 ou M , . U I O):</strong> <span class="key-badge">⬅️</span><span class="key-badge">⬆️</span><span class="key-badge">⬇️</span><span class="key-badge">➡️</span> Mover | <span class="key-badge">Num1</span>/<span class="key-badge">M</span> Pular | <span class="key-badge">Num2</span>/<span class="key-badge">,</span> Atacar | <span class="key-badge">Num3</span>/<span class="key-badge">.</span> Spin/Estudantes | <span class="key-badge">Num4</span>/<span class="key-badge">U</span> Ult | <span class="key-badge">Num5</span>/<span class="key-badge">I</span> Pets/Orbital | <span class="key-badge">Num0</span>/<span class="key-badge">O</span> Slug</div>
         </div>
       </div>
@@ -359,6 +360,7 @@
 
       <div class="map-actions-row">
         <button id="btn-back-to-chars" class="btn-arcade btn-secondary-arcade">◂ VOLTAR</button>
+        <button id="btn-boss-rush" class="btn-arcade btn-boss-rush-arcade" type="button">🔥 BOSS RUSH (6 CHEFES)</button>
         <button id="btn-launch-mission" class="btn-arcade">INICIAR MISSÃO ▸</button>
       </div>
     </div>
@@ -370,10 +372,12 @@
       <div class="menu-card" style="text-align: center;">
         <p style="color: #88a0c7; font-size: 10px; margin-bottom: 8px;">PONTUAÇÃO FINAL:</p>
         <h2 id="final-score-gameover" style="color: #ffcc00; font-size: 24px;">000000</h2>
+        <p id="rank-badge-gameover" class="rank-badge-line">NOTA C</p>
         <p id="highscore-gameover" style="color: #00d9ff; font-size: 10px; margin-top: 8px;">RECORDE DO MAPA: 000000</p>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
         <button id="btn-continue-checkpoint" class="btn-arcade" style="background: linear-gradient(180deg, #10b981, #047857); display: none;">🚩 CONTINUAR DO CHECKPOINT</button>
+        <button id="btn-share-gameover" class="btn-arcade" style="background: linear-gradient(180deg, #25d366, #128c7e);">📸 BAIXAR PLACAR (WHATSAPP)</button>
         <button id="btn-restart-game" class="btn-arcade">🔄 JOGAR NOVAMENTE</button>
         <button id="btn-char-select-gameover" class="btn-arcade" style="background: linear-gradient(180deg, #9933ff, #6600cc);">👤 TROCAR PERSONAGEM</button>
       </div>
@@ -414,9 +418,11 @@
       <div class="menu-card" style="text-align: center;">
         <p style="color: #88a0c7; font-size: 10px; margin-bottom: 8px;">PONTUAÇÃO DA VITÓRIA:</p>
         <h2 id="final-score-victory" style="color: #00ff66; font-size: 24px;">000000</h2>
+        <p id="rank-badge-victory" class="rank-badge-line">🏆 NOTA S</p>
         <p id="highscore-victory" style="color: #ffcc00; font-size: 10px; margin-top: 8px;">RECORDE DO MAPA: 000000</p>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
+        <button id="btn-share-victory" class="btn-arcade" style="background: linear-gradient(180deg, #25d366, #128c7e);">📸 COMPARTILHAR PLACAR (WHATSAPP)</button>
         <button id="btn-next-map" class="btn-arcade" style="background: linear-gradient(180deg, #a855f7, #6b21a8); display: none;">🔥 PRÓXIMO MAPA: DOMÍNIO DO CAOS</button>
         <button id="btn-play-again" class="btn-arcade">🏆 JOGAR DE NOVO</button>
         <button id="btn-char-select-victory" class="btn-arcade" style="background: linear-gradient(180deg, #9933ff, #6600cc);">👤 TROCAR PERSONAGEM</button>
@@ -464,6 +470,10 @@
           </button>
         </div>
         <div class="action-row action-row-main">
+          <button id="btn-touch-dash" class="touch-btn action-btn btn-dash" type="button" aria-label="Esquiva com invencibilidade">
+            <span class="touch-btn-icon">💨</span>
+            <span class="touch-btn-lbl">DASH</span>
+          </button>
           <button id="btn-touch-jump" class="touch-btn action-btn btn-jump btn-primary-touch" type="button">JUMP</button>
           <button id="btn-touch-shoot" class="touch-btn action-btn btn-shoot btn-primary-touch" type="button">FIRE</button>
         </div>
@@ -517,13 +527,23 @@
     </div>
   </div>
 
-  <script src="js/audio.js?v=3.0.0"></script>
-  <script src="js/progression.js?v=3.0.0"></script>
-  <script src="js/renderer.js?v=3.0.0"></script>
-  <script src="js/entities.js?v=3.0.0"></script>
-  <script src="js/map.js?v=3.0.0"></script>
-  <script src="js/boss_intro.js?v=3.0.0"></script>
-  <script src="js/game.js?v=3.0.0"></script>
+    <div id="roguelite-modal" class="roguelite-modal" style="display: none;">
+    <div class="roguelite-container">
+      <div class="roguelite-kicker">⚡ MELHORIA DE COMBATE ⚡</div>
+      <h2 class="roguelite-title">ESCOLHA UMA CARTA</h2>
+      <p id="roguelite-subtitle" class="roguelite-sub">ESCOLHA 1 MELHORIA PARA ESTA PARTIDA (OU TECLAS 1, 2, 3)</p>
+      <div id="roguelite-cards-grid" class="roguelite-cards-grid"></div>
+    </div>
+  </div>
+
+  <script src="js/audio.js?v=3.1.0"></script>
+  <script src="js/progression.js?v=3.1.0"></script>
+  <script src="js/arcade_modes.js?v=3.1.0"></script>
+  <script src="js/renderer.js?v=3.1.0"></script>
+  <script src="js/entities.js?v=3.1.0"></script>
+  <script src="js/map.js?v=3.1.0"></script>
+  <script src="js/boss_intro.js?v=3.1.0"></script>
+  <script src="js/game.js?v=3.1.0"></script>
 
   <div id="sw-update-toast" class="sw-update-toast" style="display: none;">
     <span>🔄 Nova versão disponível!</span>
@@ -531,7 +551,7 @@
   </div>
 
   <script>
-    const CURRENT_VERSION = '3.0.0';
+    const CURRENT_VERSION = '3.1.0';
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {

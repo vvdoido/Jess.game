@@ -766,16 +766,24 @@ body {
   #start-screen .char-badge-special { font-size: 5.5px; padding: 2px 4px; }
   #start-screen .stat-bar-group { font-size: 5px; }
   #start-screen .stat-bar { height: 3px; }
+  #start-screen .meta-bar { margin: 2px 0 4px; gap: 6px; }
+  #start-screen .meta-coins-pill, #start-screen .meta-ach-btn { font-size: 7px; padding: 4px 8px; }
+  #start-screen .skin-toggle-btn { margin-top: 4px; font-size: 6px; padding: 4px 5px; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
   #start-screen .menu-card { display: none; }
-  #start-screen .game-title-logo { font-size: 20px; }
-  #start-screen .mode-selector-container { margin-bottom: 5px; }
-  #start-screen .character-select-section { margin-bottom: 4px; }
-  #start-screen .char-avatar-box { width: 58px; height: 64px; }
+  #start-screen .game-title-logo { font-size: 18px; margin-bottom: 2px; }
+  #start-screen .mode-selector-container { margin-bottom: 3px; }
+  #start-screen .difficulty-selector { margin-bottom: 3px; }
+  #start-screen .meta-bar { margin: 2px 0 3px; gap: 6px; }
+  #start-screen .meta-coins-pill, #start-screen .meta-ach-btn { font-size: 6.5px; padding: 3px 7px; }
+  #start-screen .character-select-section { margin-bottom: 3px; }
+  #start-screen .char-avatar-box { width: 54px; height: 60px; }
   #start-screen .char-perk { display: none; }
-  #start-screen .char-card { padding: 4px 6px; }
+  #start-screen .char-card { padding: 3px 6px; }
+  #start-screen .skin-toggle-btn { margin-top: 3px; font-size: 6px; padding: 3px 4px; }
+  #start-screen #btn-start-game { padding: 7px 16px; font-size: 10px; }
 }
 
 .overlay-screen::-webkit-scrollbar {
@@ -2432,3 +2440,128 @@ body.boss-intro-active #btn-toggle-fullscreen {
 .ach-item-name { font-size: 8.5px; color: #f8fafc; margin-bottom: 3px; }
 .ach-item-desc { font-family: system-ui, sans-serif; font-size: 11.5px; color: #94a3b8; }
 .ach-item-reward { font-size: 8.5px; color: #fde047; white-space: nowrap; }
+
+/* =====================================================================
+ * DASH, BOSS RUSH, CARTAS ROGUELITE & RANKING S/A/B/C (v3.1.0)
+ * ===================================================================== */
+.run-timer-badge {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 8px;
+  color: #38bdf8;
+  letter-spacing: 0.5px;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}
+.rank-badge-line {
+  font-size: 11px;
+  margin: 6px 0 2px;
+  font-weight: bold;
+  letter-spacing: 0.6px;
+  text-shadow: 0 0 12px currentColor;
+}
+.btn-boss-rush-arcade {
+  background: linear-gradient(180deg, #ff3b30, #991b1b) !important;
+  border-color: #fde047 !important;
+  color: #fff !important;
+  box-shadow: 0 0 18px rgba(255, 59, 48, 0.55) !important;
+}
+.btn-dash {
+  background: rgba(14, 116, 144, 0.72) !important;
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+}
+
+.roguelite-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(4, 7, 18, 0.88);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.roguelite-container {
+  width: min(95vw, 820px);
+  text-align: center;
+}
+.roguelite-kicker {
+  font-size: 9px;
+  color: #fde047;
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+.roguelite-title {
+  font-size: clamp(15px, 3vw, 24px);
+  color: #ffffff;
+  margin: 0 0 6px;
+  text-shadow: 0 0 18px rgba(56, 189, 248, 0.7);
+}
+.roguelite-sub {
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  color: #cbd5e1;
+  margin: 0 0 16px;
+}
+.roguelite-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.rogue-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(9, 13, 28, 0.96));
+  border: 2.5px solid var(--card-accent, #38bdf8);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px color-mix(in srgb, var(--card-accent, #38bdf8) 28%, transparent);
+}
+.rogue-card:hover, .rogue-card:active {
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 0 26px color-mix(in srgb, var(--card-accent, #38bdf8) 65%, transparent);
+}
+.rogue-key {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.9);
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.rogue-rarity {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7.5px;
+  color: var(--card-accent, #38bdf8);
+  letter-spacing: 1px;
+}
+.rogue-icon { font-size: 36px; line-height: 1.1; }
+.rogue-name {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: #ffffff;
+}
+.rogue-desc {
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .rogue-card { padding: 10px 8px; gap: 4px; }
+  .rogue-icon { font-size: 24px; }
+  .rogue-name { font-size: 7.5px; }
+  .rogue-desc { font-size: 10.5px; }
+  .roguelite-sub { font-size: 11px; margin-bottom: 8px; }
+}
