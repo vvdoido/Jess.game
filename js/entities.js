@@ -221,7 +221,10 @@ class Player {
           const dist = Math.hypot((e.x + e.width / 2) - pcx, (e.y + e.height / 2) - pcy);
           if (dist < spinRange) {
             if (e.takeDamage) {
-              e.takeDamage(spinDamage / 4, Math.atan2(e.y - this.y, e.x - this.x), game);
+              const tickDmg = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+                ? arcadeModes.applyDamagePerks(game, spinDamage / 4, false).damage
+                : (spinDamage / 4) * (game && game.isBossRush ? 1.5 : 1);
+              e.takeDamage(tickDmg, Math.atan2(e.y - this.y, e.x - this.x), game);
             }
             if (e.vx !== undefined) {
               const angle = Math.atan2(e.y - this.y, e.x - this.x);
@@ -234,7 +237,10 @@ class Player {
         if (game.boss && !game.boss.isDead) {
           const bDist = Math.hypot((game.boss.x + game.boss.width / 2) - pcx, (game.boss.y + game.boss.height / 2) - pcy);
           if (bDist < spinRange + 100) {
-            game.boss.takeDamage(spinDamage / 4, game);
+            const bossTickDmg = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+              ? arcadeModes.applyDamagePerks(game, spinDamage / 4, true).damage
+              : (spinDamage / 4) * (game && game.isBossRush ? 1.5 : 1);
+            game.boss.takeDamage(bossTickDmg, game);
           }
         }
 
@@ -609,10 +615,20 @@ class Player {
 
       hitTargets.forEach(t => {
         if (t.takeDamage) {
+          let finalDmg = dmg;
+          if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+            const perkRes = arcadeModes.applyDamagePerks(game, dmg, Boolean(t.isBoss));
+            finalDmg = perkRes.damage;
+            if (perkRes.isCrit) {
+              game.addFloatingText(t.x + (t.width || 40) / 2, t.y - 20, `💥 CRIT ${finalDmg}!`, '#fde047', 12);
+            }
+          } else if (game && game.isBossRush) {
+            finalDmg = Math.round(dmg * 1.5);
+          }
           if (t.isBoss) {
-            t.takeDamage(dmg, game);
+            t.takeDamage(finalDmg, game);
           } else {
-            t.takeDamage(dmg, Math.atan2(0, this.facing), game);
+            t.takeDamage(finalDmg, Math.atan2(0, this.facing), game);
           }
         }
         if (t.vx !== undefined && !t.isBoss) {
@@ -983,7 +999,9 @@ class Player {
     game.enemies.forEach(e => {
       const dist = Math.hypot((e.x + e.width / 2) - impactX, (e.y + e.height / 2) - impactY);
       if (dist < cleaveRadius) {
-        const damage = 780;
+        const damage = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+          ? arcadeModes.applyDamagePerks(game, 780, false).damage
+          : (game && game.isBossRush ? Math.round(780 * 1.5) : 780);
         if (game.addExecutionSplit) game.addExecutionSplit(e, this.facing);
         e.takeDamage(damage, Math.atan2(0, this.facing), game);
         hitCount++;
@@ -1010,7 +1028,15 @@ class Player {
     if (game.boss && !game.boss.isDead) {
       const bDist = Math.hypot((game.boss.x + game.boss.width / 2) - impactX, (game.boss.y + game.boss.height / 2) - impactY);
       if (bDist < cleaveRadius + 80) {
-        game.boss.takeDamage(640, game);
+        let bossExecDmg = 640;
+        if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+          const prk = arcadeModes.applyDamagePerks(game, bossExecDmg, true);
+          bossExecDmg = prk.damage;
+          if (prk.isCrit) game.addFloatingText(impactX, impactY - 72, `💥 CRIT ${bossExecDmg}!`, '#fde047', 13);
+        } else if (game && game.isBossRush) {
+          bossExecDmg = Math.round(bossExecDmg * 1.5);
+        }
+        game.boss.takeDamage(bossExecDmg, game);
         hitCount++;
       }
     }
@@ -1680,7 +1706,10 @@ class WindCloneAlly {
       const ecy = e.y + e.height / 2;
       const dx = ecx - cx;
       if (Math.hypot(dx, ecy - cy) < range && (dx * this.facing > -28) && Math.abs(ecy - cy) < 86) {
-        if (e.takeDamage) e.takeDamage(slashDmg, Math.atan2(0, this.facing), game);
+        const finalSlash = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+          ? arcadeModes.applyDamagePerks(game, slashDmg, false).damage
+          : (game && game.isBossRush ? Math.round(slashDmg * 1.5) : slashDmg);
+        if (e.takeDamage) e.takeDamage(finalSlash, Math.atan2(0, this.facing), game);
         if (e.vx !== undefined && !e.isBoss) {
           e.vx = this.facing * 6;
           e.vy = -2.5;
@@ -1694,7 +1723,10 @@ class WindCloneAlly {
       const bcy = game.boss.y + game.boss.height / 2;
       const bossPad = Math.max(36, (game.boss.width || 60) * 0.55);
       if (Math.hypot(bcx - cx, bcy - cy) < range + bossPad) {
-        game.boss.takeDamage(slashDmg, game);
+        const finalBossSlash = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+          ? arcadeModes.applyDamagePerks(game, slashDmg, true).damage
+          : (game && game.isBossRush ? Math.round(slashDmg * 1.5) : slashDmg);
+        game.boss.takeDamage(finalBossSlash, game);
         game.spawnSpark(bcx, bcy);
       }
     }
@@ -1775,7 +1807,10 @@ class WindCloneAlly {
       const ecx = e.x + e.width / 2;
       const ecy = e.y + e.height / 2;
       if (distToSegment(ecx, ecy) < 92) {
-        if (e.takeDamage) e.takeDamage(snapDmg, 0, game);
+        const finalSnap = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+          ? arcadeModes.applyDamagePerks(game, snapDmg, false).damage
+          : (game && game.isBossRush ? Math.round(snapDmg * 1.5) : snapDmg);
+        if (e.takeDamage) e.takeDamage(finalSnap, 0, game);
         e.vy = -7;
         game.spawnSpark(ecx, ecy);
         hitAny++;
@@ -1787,7 +1822,10 @@ class WindCloneAlly {
       const bcy = game.boss.y + game.boss.height / 2;
       const pad = Math.max(55, (game.boss.width || 80) * 0.6);
       if (distToSegment(bcx, bcy) < 96 + pad) {
-        game.boss.takeDamage(snapDmg, game);
+        const finalBossSnap = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+          ? arcadeModes.applyDamagePerks(game, snapDmg, true).damage
+          : (game && game.isBossRush ? Math.round(snapDmg * 1.5) : snapDmg);
+        game.boss.takeDamage(finalBossSnap, game);
         game.spawnSpark(bcx, bcy);
         hitAny++;
       }
@@ -1843,12 +1881,18 @@ class WindCloneAlly {
         const cy = this.y + this.height / 2;
         game.enemies.forEach(e => {
           if (Math.hypot((e.x + e.width / 2) - cx, (e.y + e.height / 2) - cy) < 122) {
-            if (e.takeDamage) e.takeDamage(95, 0, game);
+            const cloneSpinDmg = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+              ? arcadeModes.applyDamagePerks(game, 95, false).damage
+              : (game && game.isBossRush ? Math.round(95 * 1.5) : 95);
+            if (e.takeDamage) e.takeDamage(cloneSpinDmg, 0, game);
           }
         });
         if (game.boss && !game.boss.isDead) {
           if (Math.hypot((game.boss.x + game.boss.width / 2) - cx, (game.boss.y + game.boss.height / 2) - cy) < 195) {
-            game.boss.takeDamage(95, game);
+            const cloneBossSpinDmg = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+              ? arcadeModes.applyDamagePerks(game, 95, true).damage
+              : (game && game.isBossRush ? Math.round(95 * 1.5) : 95);
+            game.boss.takeDamage(cloneBossSpinDmg, game);
           }
         }
       }
@@ -2156,9 +2200,12 @@ class PetAlly {
         this.onGround = false;
         this.pounceTimer = 0.30;
         this.attackCooldown = 0.55;
-        if (target.takeDamage) target.takeDamage(110, game, true);
+        const pounceDmg = (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks)
+          ? arcadeModes.applyDamagePerks(game, 110, Boolean(target.isBoss)).damage
+          : (game && game.isBossRush ? Math.round(110 * 1.5) : 110);
+        if (target.takeDamage) target.takeDamage(pounceDmg, game, true);
         game.spawnSpark(tx, ty);
-        game.addFloatingText(tx, ty - 18, '🐾 BOTE! -110', '#fbbf24', 10);
+        game.addFloatingText(tx, ty - 18, `🐾 BOTE! -${pounceDmg}`, '#fbbf24', 10);
       } else if (dist < 580) {
         const ndx = (tx - sx) / (dist || 1);
         const ndy = (ty - sy) / (dist || 1);

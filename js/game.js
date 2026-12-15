@@ -1313,7 +1313,7 @@ class Game {
       if (this.pauseBtn) this.pauseBtn.style.display = 'flex';
       this.accumulator = 0;
       this.lastTime = performance.now();
-      this.addFloatingText(480, 110, '🔥 MODO BOSS RUSH · 6 CHEFÕES EM SEQUÊNCIA! 🔥', '#fbbf24', 16);
+      this.addFloatingText(480, 110, '🔥 MODO BOSS RUSH · 6 CHEFÕES · +50% DANO! 🔥', '#fbbf24', 16);
       this.scheduleGameTask(0.9, () => {
         if (this.state === 'PLAYING' && this.isBossRush && typeof arcadeModes !== 'undefined') {
           arcadeModes.spawnBossByKey(this, BOSS_RUSH_ORDER[0].key);
@@ -1940,7 +1940,7 @@ class Game {
             if (typeof p.type === 'string' && p.type.startsWith('pet_')) {
               this.spawnSpark(p.x, p.y);
               if (Math.random() < 0.35) {
-                this.addFloatingText(e.x, e.y - 16, `🐾 -${p.damage}`, '#fbbf24', 10);
+                this.addFloatingText(e.x, e.y - 16, `🐾 -${finalDmg}`, '#fbbf24', 10);
               }
             }
             if (isTornadoProj) {
@@ -1976,7 +1976,7 @@ class Game {
               if (typeof p.type === 'string' && p.type.startsWith('pet_')) {
                 this.spawnSpark(p.x, p.y);
                 if (Math.random() < 0.35) {
-                  this.addFloatingText(p.x, p.y - 14, `🐾 -${p.damage}`, '#fbbf24', 11);
+                  this.addFloatingText(p.x, p.y - 14, `🐾 -${finalBossDmg}`, '#fbbf24', 11);
                 }
               }
 
@@ -2890,17 +2890,32 @@ class Game {
               const en = this.enemies[ei];
               const ecx = en.x + en.width * 0.5;
               if (Math.abs(ecx - beam.x) <= 56 + en.width * 0.5) {
-                en.takeDamage(520, 0, this);
+                let orbDmg = 520;
+                if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+                  const prk = arcadeModes.applyDamagePerks(this, orbDmg, false);
+                  orbDmg = prk.damage;
+                } else if (this.isBossRush) {
+                  orbDmg = Math.round(orbDmg * 1.5);
+                }
+                en.takeDamage(orbDmg, 0, this);
               }
             }
 
             // Heavy damage to active Boss
             if (this.boss && !this.boss.isDead) {
               if (beam.x >= this.boss.x - 44 && beam.x <= this.boss.x + this.boss.width + 44) {
+                let orbBossDmg = this.boss.isAnalfabetus ? 340 : 380;
+                if (typeof arcadeModes !== 'undefined' && arcadeModes.applyDamagePerks) {
+                  const prk = arcadeModes.applyDamagePerks(this, orbBossDmg, true);
+                  orbBossDmg = prk.damage;
+                  if (prk.isCrit) this.addFloatingText(beam.x, this.boss.y - 14, `💥 CRIT ${orbBossDmg}!`, '#fde047', 12);
+                } else if (this.isBossRush) {
+                  orbBossDmg = Math.round(orbBossDmg * 1.5);
+                }
                 if (this.boss.isAnalfabetus) {
-                  this.boss.takeDamage(340, this, true);
+                  this.boss.takeDamage(orbBossDmg, this, true);
                 } else {
-                  this.boss.takeDamage(380, this);
+                  this.boss.takeDamage(orbBossDmg, this);
                 }
               }
             }

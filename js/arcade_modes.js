@@ -202,11 +202,11 @@ class ArcadeModesManager {
 
   applyDamagePerks(game, baseDamage, isBossTarget = false) {
     const p = game && game.players && game.players[0];
-    if (!p) return { damage: baseDamage, isCrit: false };
-    let dmg = baseDamage * (p.perkDmgMult || 1);
-    if (isBossTarget) dmg *= (p.perkBossDmgMult || 1);
+    let dmg = baseDamage * (p ? (p.perkDmgMult || 1) : 1);
+    if (isBossTarget) dmg *= (p ? (p.perkBossDmgMult || 1) : 1);
+    if (game && game.isBossRush) dmg *= 1.5;
     let isCrit = false;
-    if ((p.perkCritChance || 0) > 0 && Math.random() < p.perkCritChance) {
+    if (p && (p.perkCritChance || 0) > 0 && Math.random() < p.perkCritChance) {
       dmg *= 1.8;
       isCrit = true;
     }
