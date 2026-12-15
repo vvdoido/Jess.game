@@ -685,6 +685,9 @@ class Game {
     this.addFloatingText(this.camera.x + this.canvas.width * 0.5, 110, '🚩 CHECKPOINT DE ARENA SALVO!', '#00ff66', 13);
 
     // Filminho de apresentação estilo Pokémon (só na primeira vez em cada partida)
+    if (typeof coupleVictory !== 'undefined' && coupleVictory.cancel) {
+      coupleVictory.cancel();
+    }
     if (typeof BossIntroCutscene !== 'undefined') {
       if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
       try {
@@ -1005,8 +1008,13 @@ class Game {
 
     if (this.bossRushIndex >= BOSS_RUSH_ORDER.length) {
       this.bossStage = 'COMPLETE';
-      this.scheduleGameTask(2.2, () => {
-        if (this.state === 'PLAYING') this.missionComplete();
+      this.scheduleGameTask(2.0, () => {
+        if (this.state !== 'PLAYING') return;
+        if (this.gameMode === '2P' && typeof coupleVictory !== 'undefined') {
+          coupleVictory.start(this, () => this.missionComplete());
+        } else {
+          this.missionComplete();
+        }
       });
       return;
     }
@@ -1059,6 +1067,9 @@ class Game {
       : null;
     if (!activeCheckpoint) this.checkpoint = null;
 
+    if (typeof coupleVictory !== 'undefined' && coupleVictory.cancel) {
+      coupleVictory.cancel();
+    }
     if (typeof BossIntroCutscene !== 'undefined') {
       if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
       // Nova partida: as cenas voltam a aparecer. Voltando do checkpoint: pula direto pra luta.
@@ -1292,6 +1303,9 @@ class Game {
       if (this.biomeGates) {
         Object.values(this.biomeGates).forEach(g => { g.cleared = true; g.active = false; });
       }
+      if (this.gameMode === '2P' && typeof coupleVictory !== 'undefined') {
+        coupleVictory.preload();
+      }
       this.bossStage = 'VENOM';
       audio.startBGM();
       this.input.reset();
@@ -1388,9 +1402,10 @@ class Game {
       this.input.updateGamepad();
 
       const introActive = this.state === 'PLAYING' && this.bossIntro && this.bossIntro.active;
+      const coupleActive = this.state === 'PLAYING' && typeof coupleVictory !== 'undefined' && coupleVictory.active;
       const cardsActive = this.state === 'PLAYING' && typeof arcadeModes !== 'undefined' && arcadeModes.cardModalActive;
 
-      if (this.state === 'PLAYING' && !introActive && !cardsActive && this.input.isPressed('pause')) {
+      if (this.state === 'PLAYING' && !introActive && !coupleActive && !cardsActive && this.input.isPressed('pause')) {
         this.togglePause();
         this.input.clearPressed();
       }
@@ -1399,6 +1414,11 @@ class Game {
         this.input.clearPressed();
         this.accumulator = 0;
         this.render(1);
+      } else if (coupleActive && !this.isPaused) {
+        coupleVictory.update(rawDt, this.input);
+        this.input.clearPressed();
+        this.accumulator = 0;
+        coupleVictory.draw(this.ctx);
       } else if (introActive && !this.isPaused) {
         // Cena de apresentação do chefão: gameplay congelada por baixo
         this.bossIntro.update(rawDt, this.input);

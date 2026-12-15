@@ -509,6 +509,423 @@ class ArcadeModesManager {
   }
 }
 
+const COUPLE_SPRITE_CACHE = {};
+
+function getCoupleSprite(variant, pose) {
+  const key = `${variant}_${pose}`;
+  if (!COUPLE_SPRITE_CACHE[key]) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = `assets/couple_victory/${key}.png`;
+    COUPLE_SPRITE_CACHE[key] = img;
+  }
+  return COUPLE_SPRITE_CACHE[key];
+}
+
+class CoupleVictoryCutscene {
+  constructor() {
+    this.active = false;
+    this.timer = 0;
+    this.phase = 'RUN';      // RUN -> DANCE -> HUG -> KISS -> FADE
+    this.phaseTimer = 0;
+    this.meetX = 480;
+    this.variant = 'normal';
+    this.hearts = [];
+    this.fireworks = [];
+    this._fwTimer = 0;
+    this._heartTimer = 0;
+    this._dustTimer = 0;
+    this._kissTriggered = false;
+    this._onComplete = null;
+    this._game = null;
+    this._onPointer = () => {
+      if (this.active && this.timer >= 1.8) this.finish();
+    };
+  }
+
+  preload() {
+    ['normal', 'classic'].forEach(v => {
+      ['dance1', 'dance2', 'hug', 'kiss'].forEach(p => getCoupleSprite(v, p));
+    });
+  }
+
+  start(game, onComplete) {
+    this.preload();
+    const W = (game.canvas && game.canvas.width) ? game.canvas.width : 960;
+    const H = (game.canvas && game.canvas.height) ? game.canvas.height : 540;
+    const groundY = H - 80;
+    const players = (game.players || []).filter(Boolean);
+    const anyClassic = players.some(p => p.skin === 'classic');
+    this.variant = anyClassic ? 'classic' : 'normal';
+    this._game = game;
+    this._onComplete = onComplete || null;
+    this.active = true;
+    this.timer = 0;
+    this.phase = 'RUN';
+    this.phaseTimer = 0;
+    this.hearts = [];
+    this.fireworks = [];
+    this._fwTimer = 0;
+    this._heartTimer = 0;
+    this._dustTimer = 0;
+    this._kissTriggered = false;
+
+    // Limpa tela de combate e garante os dois jogadores vivos nas posições reais onde terminaram
+    game.boss = null;
+    game.projectiles = [];
+    game.enemies = [];
+    if (game.bossHud) game.bossHud.style.display = 'none';
+    if (game.reviveFallenPartner) game.reviveFallenPartner();
+
+    const aliveRef = players.find(p => !p.isDead);
+    players.forEach((p, idx) => {
+      const wasDead = p.isDead;
+      p.isDead = false;
+      p.inSlug = false;
+      p.isAttacking = false;
+      p.isSpinning = false;
+      p.isExecuting = false;
+      p.isCrouching = false;
+      p.dashTimer = 0;
+      p.aimY = 0;
+      p.vx = 0;
+      p.vy = 0;
+      if (wasDead) {
+        // Parceiro revivido entra correndo do outro lado da arena para encontrar o par!
+        const refX = aliveRef ? aliveRef.x : W * 0.5;
+        p.x = refX < W * 0.5 ? W - 90 : 60;
+        p.y = groundY - p.height;
+        p.onGround = true;
+      } else {
+        // Mantém a posição real onde o jogador terminou a luta (dentro dos limites da tela)
+        p.x = Math.max(24, Math.min(W - p.width - 24, p.x));
+        if (p.y >= groundY - p.height) {
+          p.y = groundY - p.height;
+          p.onGround = true;
+        }
+      }
+    });
+
+    // Calcula ponto de encontro natural entre os dois (bem enquadrado na tela)
+    if (players.length >= 2) {
+      const midX = ((players[0].x + players[0].width / 2) + (players[1].x + players[1].width / 2)) * 0.5;
+      this.meetX = Math.max(210, Math.min(W - 210, Math.round(midX)));
+    } else {
+      this.meetX = Math.round(W * 0.5);
+    }
+
+    // Define quem fica na esquerda (Claudio) e na direita (Jessica) no encontro
+    let leftP = players.find(p => p.characterId === 'claudio') || players[0];
+    let rightP = players.find(p => p !== leftP) || players[1];
+    this._leftPlayer = leftP || null;
+    this._rightPlayer = rightP || null;
+
+    document.body.classList.add('boss-intro-active');
+    if (game.canvas) game.canvas.addEventListener('pointerdown', this._onPointer);
+    if (typeof audio !== 'undefined' && audio.stopBGM) audio.stopBGM();
+  }
+
+  cancel() {
+    if (!this.active) return;
+    this.active = false;
+    document.body.classList.remove('boss-intro-active');
+    if (this._game && this._game.canvas) {
+      this._game.canvas.removeEventListener('pointerdown', this._onPointer);
+    }
+  }
+
+  finish() {
+    if (!this.active) return;
+    const cb = this._onComplete;
+    this.cancel();
+    if (cb) cb();
+  }
+
+  _setPhase(next) {
+    this.phase = next;
+    this.phaseTimer = 0;
+    if (next === 'DANCE') {
+      if (typeof audio !== 'undefined' && audio.playVictoryRomance) audio.playVictoryRomance();
+    } else if (next === 'KISS' && !this._kissTriggered) {
+      this._kissTriggered = true;
+      for (let k = 0; k < 10; k++) this._spawnHeart(false);
+      if (typeof audio !== 'undefined' && audio.vibrate) audio.vibrate([25, 40, 25]);
+    }
+  }
+
+  _spawnFirework() {
+    const colors = ['#fde047', '#38bdf8', '#fb7185', '#c084fc', '#4ade80'];
+    const cx = 120 + Math.random() * 720;
+    const cy = 95 + Math.random() * 145;
+    const col = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + Math.random() * 0.15;
+      const spd = 45 + Math.random() * 80;
+      this.fireworks.push({
+        x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        color: col, life: 0.9 + Math.random() * 0.4, maxLife: 1.2, size: 3 + Math.random() * 2
+      });
+    }
+  }
+
+  _spawnHeart(isNote = false) {
+    const cx = this.meetX + (Math.random() - 0.5) * 130;
+    const cy = 355 + (Math.random() - 0.5) * 40;
+    const glyphs = isNote ? ['♪', '♫', '✨'] : ['❤️', '💖', '💕', '✨'];
+    this.hearts.push({
+      x: cx, y: cy,
+      vx: (Math.random() - 0.5) * 28,
+      vy: -(40 + Math.random() * 48),
+      glyph: glyphs[Math.floor(Math.random() * glyphs.length)],
+      size: isNote ? 18 : (18 + Math.random() * 10),
+      life: 1.5, maxLife: 1.5
+    });
+  }
+
+  update(dt, input) {
+    if (!this.active) return;
+    dt = Math.min(dt, 0.05);
+    this.timer += dt;
+    this.phaseTimer += dt;
+    if (typeof renderer !== 'undefined' && renderer.update) renderer.update(dt);
+
+    if (input && input.isPressed('pause') && this.timer >= 1.4) {
+      this.finish();
+      return;
+    }
+
+    const g = this._game;
+    const H = (g && g.canvas && g.canvas.height) ? g.canvas.height : 540;
+    const groundY = H - 80;
+
+    // FASE 1 (RUN): correm um em direção ao outro até se encontrarem de verdade!
+    if (this.phase === 'RUN') {
+      let bothReady = true;
+      const runSpeed = 5.4;
+      const pairs = [
+        [this._leftPlayer, this.meetX - 24, 1],
+        [this._rightPlayer, this.meetX + 24, -1]
+      ];
+      this._dustTimer -= dt;
+      pairs.forEach(([p, targetCenterX, finalFacing]) => {
+        if (!p) return;
+        const floorTop = groundY - p.height;
+        if (p.y < floorTop) {
+          p.vy = Math.min(12, (p.vy || 0) + 0.65);
+          p.y = Math.min(floorTop, p.y + p.vy);
+          p.onGround = (p.y >= floorTop);
+          if (p.onGround) p.vy = 0;
+          else bothReady = false;
+        } else {
+          p.y = floorTop;
+          p.onGround = true;
+        }
+
+        const targetX = targetCenterX - p.width / 2;
+        const diff = targetX - p.x;
+        if (Math.abs(diff) > 6) {
+          bothReady = false;
+          const step = Math.sign(diff) * Math.min(Math.abs(diff), runSpeed * (dt * 60));
+          p.vx = Math.sign(diff) * runSpeed;
+          p.x += step;
+          p.facing = Math.sign(diff);
+          if (this._dustTimer <= 0 && p.onGround && g && g.spawnDust) {
+            g.spawnDust(p.x + p.width / 2, groundY);
+          }
+        } else {
+          p.x = targetX;
+          p.vx = 0;
+          p.facing = finalFacing;
+        }
+      });
+      if (this._dustTimer <= 0) this._dustTimer = 0.14;
+
+      if (bothReady || this.phaseTimer >= 3.2) {
+        this._setPhase('DANCE');
+      }
+    } else if (this.phase === 'DANCE') {
+      if (this.phaseTimer >= 3.1) this._setPhase('HUG');
+    } else if (this.phase === 'HUG') {
+      if (this.phaseTimer >= 0.85) this._setPhase('KISS');
+    } else if (this.phase === 'KISS') {
+      if (this.phaseTimer >= 1.85) this._setPhase('FADE');
+    } else if (this.phase === 'FADE') {
+      if (this.phaseTimer >= 0.65) {
+        this.finish();
+        return;
+      }
+    }
+
+    // Fogos de artifício no céu
+    this._fwTimer -= dt;
+    if (this._fwTimer <= 0 && this.phase !== 'FADE') {
+      this._spawnFirework();
+      this._fwTimer = 0.55 + Math.random() * 0.35;
+    }
+    for (let i = this.fireworks.length - 1; i >= 0; i--) {
+      const f = this.fireworks[i];
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy += 65 * dt;
+      f.life -= dt;
+      if (f.life <= 0) this.fireworks.splice(i, 1);
+    }
+
+    // Notas musicais durante a dança + chuva de corações no abraço e beijo
+    this._heartTimer -= dt;
+    if (this.phase === 'DANCE' && this._heartTimer <= 0) {
+      this._spawnHeart(true);
+      this._heartTimer = 0.26;
+    } else if ((this.phase === 'HUG' || this.phase === 'KISS') && this._heartTimer <= 0) {
+      this._spawnHeart(false);
+      this._heartTimer = this.phase === 'KISS' ? 0.11 : 0.22;
+    }
+
+    for (let i = this.hearts.length - 1; i >= 0; i--) {
+      const h = this.hearts[i];
+      h.x += h.vx * dt + Math.sin(this.timer * 5 + i) * 14 * dt;
+      h.y += h.vy * dt;
+      h.life -= dt;
+      if (h.life <= 0) this.hearts.splice(i, 1);
+    }
+
+    // Atualiza poeirinha dos passos enquanto correm
+    if (g && g.updateParticles) g.updateParticles(dt);
+  }
+
+  draw(ctx) {
+    if (!this.active) return;
+    const W = 960, H = 540;
+    const g = this._game;
+    const groundY = H - 80;
+    const t = this.timer;
+    const mx = this.meetX;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    // 1) Fundo real da arena (Tóquio) + chão
+    if (typeof renderer !== 'undefined' && g && g.map) {
+      renderer.drawParallaxBackground(ctx, { x: 0, y: 0 }, W, H, g.map.width, 1);
+      renderer.drawMapElements(ctx, { x: 0, y: 0 }, g.map);
+    } else {
+      ctx.fillStyle = '#090d1c';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 2) Fogos de artifício no céu
+    this.fireworks.forEach(f => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = f.color;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 3) Holofote romântico no ponto exato do encontro
+    if (this.phase !== 'RUN') {
+      const spotA = (this.phase === 'DANCE') ? Math.min(1, this.phaseTimer / 0.5) : 1;
+      const grad = ctx.createRadialGradient(mx, groundY - 60, 20, mx, groundY - 60, 220);
+      const isWarm = (this.phase === 'KISS' || this.phase === 'FADE');
+      grad.addColorStop(0, isWarm ? `rgba(251, 113, 133, ${0.34 * spotA})` : `rgba(253, 224, 71, ${0.26 * spotA})`);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 4) Correndo um em direção ao outro (RUN) OU Sprite do Casal (DANCE / HUG / KISS / FADE)
+    if (this.phase === 'RUN') {
+      if (g && g.particles && typeof renderer !== 'undefined') {
+        renderer.drawParticles(ctx, { x: 0, y: 0 }, g.particles);
+      }
+      if (g && g.players && typeof renderer !== 'undefined') {
+        g.players.forEach(p => {
+          if (p && !p.isDead) renderer.drawPlayer(ctx, { x: 0, y: 0 }, p);
+        });
+      }
+    } else {
+      let pose = 'dance1';
+      if (this.phase === 'DANCE') {
+        pose = (Math.floor(this.phaseTimer / 0.42) % 2 === 0) ? 'dance1' : 'dance2';
+      } else if (this.phase === 'HUG') {
+        pose = 'hug';
+      } else {
+        pose = 'kiss';
+      }
+
+      const img = getCoupleSprite(this.variant, pose);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(mx, groundY - 2, 54, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (img && img.complete && img.naturalWidth > 0) {
+        const targetH = 114;
+        const sc = targetH / img.naturalHeight;
+        const dw = img.naturalWidth * sc;
+        const dh = targetH;
+        const bounce = (this.phase === 'DANCE') ? -Math.abs(Math.sin(this.phaseTimer * 7.5)) * 7 : 0;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, mx - dw / 2, groundY - dh + 3 + bounce, dw, dh);
+      }
+    }
+
+    // 5) Flash suave dourado/rosa no momento do beijo
+    if (this.phase === 'KISS' && this.phaseTimer <= 0.35) {
+      const fa = 1 - this.phaseTimer / 0.35;
+      ctx.fillStyle = `rgba(255, 228, 240, ${0.42 * fa})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 6) Notas musicais e corações subindo
+    this.hearts.forEach(h => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, h.life / h.maxLife));
+      ctx.font = `${Math.round(h.size)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(h.glyph, h.x, h.y);
+      ctx.restore();
+    });
+
+    // 7) Barras de cinema (letterbox) + legenda
+    const barH = Math.min(54, t * 95);
+    ctx.fillStyle = '#05070e';
+    ctx.fillRect(0, 0, W, barH);
+    ctx.fillRect(0, H - barH, W, barH);
+
+    if (barH >= 48) {
+      ctx.font = '12px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (this.phase === 'KISS' || this.phase === 'FADE') {
+        ctx.fillStyle = '#fb7185';
+        ctx.fillText('💖 CLAUDIO & JESSICA — VITÓRIA DO CASAL! 💖', W / 2, H - barH / 2);
+      } else {
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('✨ TODOS OS 6 CHEFÕES DERROTADOS! ✨', W / 2, H - barH / 2);
+      }
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillText('BOSS RUSH 2P · FINAL ESPECIAL', W / 2, barH / 2);
+    }
+
+    // 8) Fade suave para a tela de vitória
+    if (this.phase === 'FADE') {
+      const fade = Math.min(1, this.phaseTimer / 0.65);
+      ctx.fillStyle = `rgba(6, 9, 18, ${fade})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+}
+
 window.ROGUELITE_CARDS = ROGUELITE_CARDS;
 window.BOSS_RUSH_ORDER = BOSS_RUSH_ORDER;
+window.CoupleVictoryCutscene = CoupleVictoryCutscene;
+window.coupleVictory = new CoupleVictoryCutscene();
 window.arcadeModes = new ArcadeModesManager();

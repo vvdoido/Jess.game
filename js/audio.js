@@ -1374,6 +1374,32 @@ class SoundSystem {
   }
 
 
+  playVictoryRomance() {
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    // Melodia alegre e romântica em estilo 16-bit (C major arpeggio + fanfarra doce)
+    const melody = [
+      [523.25, 0.00, 0.22], [659.25, 0.24, 0.22], [783.99, 0.48, 0.22], [1046.50, 0.72, 0.44],
+      [987.77, 1.20, 0.22], [880.00, 1.44, 0.22], [783.99, 1.68, 0.42],
+      [659.25, 2.20, 0.22], [783.99, 2.44, 0.22], [880.00, 2.68, 0.22], [1046.50, 2.92, 0.55],
+      [1174.66, 3.55, 0.25], [1318.51, 3.85, 0.85]
+    ];
+    melody.forEach(([freq, offset, dur]) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + offset;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.setValueAtTime(0.14, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
+  }
+
   playDash() {
     if (!this.ctx || this.isMuted) return;
     try { this.playNoise(0.14, 0.22, 2600, 'bandpass'); } catch (_) {}
