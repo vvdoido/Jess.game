@@ -982,11 +982,17 @@ class Game {
     this.isBossRush = true;
     this.bossRushIndex = 0;
     this.bossRushDefeated = 0;
+    this._bossRushAdvancing = false;
     await this.startGame(1, false, true);
   }
 
-  advanceBossRush() {
+  advanceBossRush(defeatedBoss = null) {
     if (!this.isBossRush || this.state !== 'PLAYING') return;
+    if (this._bossRushAdvancing) return;
+    if (defeatedBoss && defeatedBoss._rushHandled) return;
+    if (defeatedBoss) defeatedBoss._rushHandled = true;
+    this._bossRushAdvancing = true;
+
     this.bossRushDefeated = (this.bossRushDefeated || 0) + 1;
     this.bossRushIndex = (this.bossRushIndex || 0) + 1;
     audio.setBossMusic(false);
@@ -1012,7 +1018,8 @@ class Game {
       if (this.bossHud) this.bossHud.style.display = 'none';
       const spawnNext = () => {
         if (this.state !== 'PLAYING') return;
-        this.addFloatingText(this.camera.x + 480, 110, `🔥 ${nextEntry.announce} 🔥`, '#fbbf24', 15);
+        this._bossRushAdvancing = false;
+        this.addFloatingText(480, 110, `🔥 ${nextEntry.announce} 🔥`, '#fbbf24', 15);
         arcadeModes.spawnBossByKey(this, nextEntry.key);
       };
       if (typeof arcadeModes !== 'undefined' && arcadeModes.offerRogueliteCards) {
@@ -1736,7 +1743,7 @@ class Game {
 
 
 
-      if (this.boss && this.selectedMap === 1 && this.boss.isDead && !this.boss.isGhidorah && !this.boss.isKingKong && !this.cinematicActive && !this.dragon) {
+      if (this.boss && !this.isBossRush && this.selectedMap === 1 && this.boss.isDead && !this.boss.isGhidorah && !this.boss.isKingKong && !this.boss.isVenom && !this.boss.isDoctorDoom && !this.boss.isAnalfabetus && !this.cinematicActive && !this.dragon) {
         this.beginGhidorahTransition(this.boss);
       }
     }
@@ -2440,9 +2447,9 @@ class Game {
 
   startDragonFinale(boss) {
     if (this.isBossRush) {
-      if (this.boss === boss) {
+      if (this.boss === boss && !boss._rushHandled) {
         this.onBossDefeated('MECHAGODZILLA');
-        this.advanceBossRush();
+        this.advanceBossRush(boss);
       }
       return;
     }
@@ -2485,8 +2492,10 @@ class Game {
 
   beginGhidorahTransition(defeatedBoss) {
     if (this.isBossRush) {
-      this.onBossDefeated('MECHAGODZILLA');
-      this.advanceBossRush();
+      if (this.boss === defeatedBoss && !defeatedBoss._rushHandled) {
+        this.onBossDefeated('MECHAGODZILLA');
+        this.advanceBossRush(defeatedBoss);
+      }
       return;
     }
     if (this.bossStage !== 'MECHAGODZILLA' || this.state !== 'PLAYING') return;
@@ -2600,9 +2609,9 @@ class Game {
 
   completeGhidorahBattle(ghidorah) {
     if (this.isBossRush) {
-      if (this.boss !== ghidorah) return;
+      if (this.boss !== ghidorah || ghidorah._rushHandled) return;
       this.onBossDefeated('GHIDORAH');
-      this.advanceBossRush();
+      this.advanceBossRush(ghidorah);
       return;
     }
     if (this.bossStage !== 'GHIDORAH') return;
@@ -2630,9 +2639,9 @@ class Game {
 
   completeKongBattle(kong) {
     if (this.isBossRush) {
-      if (this.boss !== kong) return;
+      if (this.boss !== kong || kong._rushHandled) return;
       this.onBossDefeated('KONG');
-      this.advanceBossRush();
+      this.advanceBossRush(kong);
       return;
     }
     if (this.bossStage !== 'KONG') return;
@@ -2649,9 +2658,9 @@ class Game {
 
   completeVenomBattle(venom) {
     if (this.isBossRush) {
-      if (this.boss !== venom) return;
+      if (this.boss !== venom || venom._rushHandled) return;
       this.onBossDefeated('COCO');
-      this.advanceBossRush();
+      this.advanceBossRush(venom);
       return;
     }
     if (this.bossStage !== 'VENOM') return;
@@ -2673,9 +2682,9 @@ class Game {
 
   completeDoomBattle(doom) {
     if (this.isBossRush) {
-      if (this.boss !== doom) return;
+      if (this.boss !== doom || doom._rushHandled) return;
       this.onBossDefeated('DOOM');
-      this.advanceBossRush();
+      this.advanceBossRush(doom);
       return;
     }
     if (this.bossStage !== 'DOOM') return;
@@ -2697,9 +2706,9 @@ class Game {
 
   completeAnalfabetusBattle(boss) {
     if (this.isBossRush) {
-      if (this.boss !== boss) return;
+      if (this.boss !== boss || boss._rushHandled) return;
       this.onBossDefeated('ANALFABETUS');
-      this.advanceBossRush();
+      this.advanceBossRush(boss);
       return;
     }
     if (this.bossStage !== 'ANALFABETUS') return;
