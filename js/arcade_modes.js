@@ -260,9 +260,9 @@ class ArcadeModesManager {
       audio.playGhidorahRoar();
     } else if (key === 'KONG') {
       game.bossStage = 'KONG';
-      boss = new KingKongBoss(spawnX, groundFloor - 220);
-      boss.climbPending = false;
-      boss.buildingClimbCooldown = 9999;
+      boss = new KingKongBoss(spawnX, groundFloor - 205);
+      boss.climbPending = true;
+      boss.buildingClimbCooldown = 8.5;
       audio.playKongRoar();
     } else if (key === 'ANALFABETUS') {
       game.bossStage = 'ANALFABETUS';

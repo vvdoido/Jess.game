@@ -1918,7 +1918,7 @@ class BossVersusMode {
       else if (st === 'PROJ') arr = ks.throw;
       else if (st === 'JUMP' || st === 'DASH') arr = ks.jump;
       else if (st === 'WALK') arr = ks.walk;
-      else if (st === 'BLOCK') arr = ks.idle;
+      else if (st === 'BLOCK') arr = (ks.block && ks.block.length) ? ks.block : ks.idle;
       if (!arr || !arr.length) arr = ks.idle;
       const idx = (st === 'LIGHT' || st === 'HEAVY' || st === 'PROJ')
         ? Math.min(arr.length - 1, Math.floor((1 - Math.max(0, f.stateTimer) / Math.max(0.05, f.stateDuration)) * arr.length))
@@ -2045,9 +2045,19 @@ class BossVersusMode {
     }
 
     const breathe = f.state === 'IDLE' ? Math.sin(f.animTime * 4) * 2 : 0;
-    const tilt = f.state === 'HURT' ? -0.14 : (f.state === 'DASH' ? 0.12 : 0);
-    ctx.translate(0, breathe);
+    let tilt = f.state === 'HURT' ? -0.18 : (f.state === 'DASH' ? 0.12 : 0);
+    let scaleY = f.state === 'BLOCK' ? 0.93 : 1;
+    let offsetY = breathe;
+    // Mechagodzilla has no dedicated fallen KO sprite: collapse cleanly onto the floor!
+    if (f.id === 'MECHAGODZILLA' && f.state === 'KO') {
+      tilt = -1.28;
+      offsetY = -22;
+    } else if (f.id === 'MECHAGODZILLA' && f.state === 'HURT') {
+      tilt = -0.24;
+    }
+    ctx.translate(0, offsetY);
     ctx.rotate(tilt);
+    ctx.scale(1, scaleY);
 
     if (img && img.complete && img.naturalWidth > 0) {
       const targetH = f.state === 'KO' ? f.def.targetH * 0.78 : f.def.targetH;
@@ -2307,13 +2317,47 @@ class BossVersusMode {
         ctx.restore();
       }
 
+      // Intuitive 4-Move Live Cooldown Chips above SUPER bar
+      const smW = 304;
+      const smH = 13;
+      const smX = isLeft ? 20 : W - 20 - smW;
+      const smY = H - 28;
+      const moveKeys = isLeft ? ['J', 'K', 'L', 'R'] : (this.matchType === 'P1_VS_P2' ? ['1/M', '2/,', '3/.', '4/U'] : ['—', '—', '—', '★']);
+      const moveDefs = [
+        { key: moveKeys[0], label: 'SOCO', cd: Math.max(0, f.lightCd), max: 0.22, col: '#38bdf8' },
+        { key: moveKeys[1], label: 'ESP', cd: Math.max(0, f.heavyCd), max: 1.55, col: '#f97316' },
+        { key: moveKeys[2], label: 'PROJ', cd: Math.max(0, f.projCd), max: 1.45, col: '#a855f7' },
+        { key: moveKeys[3], label: 'SUPER', cd: f.superMeter >= 100 ? 0 : (100 - f.superMeter), max: 100, col: '#fde047', isSuper: true }
+      ];
+      const chipW = 72;
+      const chipH = 20;
+      const chipGap = 5;
+      const chipY = smY - 25;
+      moveDefs.forEach((m, idx) => {
+        const cx = smX + idx * (chipW + chipGap);
+        const readyNow = m.cd <= 0.01;
+        const pct = m.isSuper ? Math.min(1, f.superMeter / 100) : Math.max(0, Math.min(1, 1 - m.cd / Math.max(0.01, m.max)));
+        ctx.save();
+        ctx.fillStyle = readyNow ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.65)';
+        ctx.fillRect(cx, chipY, chipW, chipH);
+        ctx.fillStyle = readyNow ? m.col : 'rgba(100, 116, 139, 0.45)';
+        ctx.globalAlpha = readyNow ? 0.28 : 0.35;
+        ctx.fillRect(cx + 1, chipY + 1, (chipW - 2) * pct, chipH - 2);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = readyNow ? m.col : '#334155';
+        ctx.lineWidth = readyNow ? 1.8 : 1;
+        ctx.strokeRect(cx, chipY, chipW, chipH);
+        ctx.font = 'bold 9px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = readyNow ? '#fff' : '#94a3b8';
+        ctx.fillText(`[${m.key}] ${m.label}`, cx + chipW * 0.5, chipY + chipH * 0.52);
+        ctx.restore();
+      });
+
       // Bottom SUPER Meter
-      const smW = 240;
-      const smH = 14;
-      const smX = isLeft ? 24 : W - 24 - smW;
-      const smY = H - 30;
       const smRatio = Math.min(1, f.superMeter / 100);
-      ctx.fillStyle = 'rgba(10, 15, 30, 0.85)';
+      ctx.fillStyle = 'rgba(10, 15, 30, 0.88)';
       ctx.fillRect(smX, smY, smW, smH);
       const ready = f.superMeter >= 100;
       ctx.fillStyle = ready ? (Math.floor(this.matchTime * 10) % 2 === 0 ? '#fde047' : '#f97316') : '#38bdf8';
@@ -2323,13 +2367,11 @@ class BossVersusMode {
       ctx.lineWidth = 2;
       ctx.strokeRect(smX, smY, smW, smH);
 
-      ctx.font = 'bold 9px "Press Start 2P", Arial, sans-serif';
-      ctx.textAlign = isLeft ? 'left' : 'right';
-      ctx.fillStyle = ready ? '#fde047' : '#cbd5e1';
-      const superHint = ready
-        ? (isLeft ? '★ SUPER PRONTO! [R]' : (this.matchType === 'P1_VS_P2' ? '[Num4/U] SUPER PRONTO! ★' : 'SUPER PRONTO! ★'))
-        : `SUPER ${Math.floor(f.superMeter)}%`;
-      ctx.fillText(superHint, isLeft ? smX : smX + smW, smY - 6);
+      ctx.font = 'bold 8px "Press Start 2P", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ready ? '#000' : '#fff';
+      const superHint = ready ? '★ SUPER PRONTO! ★' : `SUPER ${Math.floor(f.superMeter)}%`;
+      ctx.fillText(superHint, smX + smW * 0.5, smY + 10);
     };
 
     drawSide(this.f1, true);

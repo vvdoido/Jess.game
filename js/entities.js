@@ -3849,9 +3849,9 @@ class KingKongBoss {
     this.x = x;
     this.y = y;
     this.groundY = y;
-    this.width = 210;
-    this.height = 260;
-    this.spriteScale = 3.1;
+    this.width = 175;
+    this.height = 205;
+    this.spriteScale = 2.4;
 
     this.hp = 26000;
     this.maxHp = 26000;
@@ -3987,7 +3987,7 @@ class KingKongBoss {
         this.vx = 0;
         this.bodyBob = Math.sin(this.animTime * 6) * 2;
         
-        if (!game.isBossRush && (this.climbPending || (this.phase >= 2 && this.buildingClimbCooldown <= 0 && Math.random() < 0.35))) {
+        if (this.climbPending || (this.phase >= 2 && this.buildingClimbCooldown <= 0 && Math.random() < 0.35)) {
           this.climbPending = false;
           this.startBuildingClimb(targetP, game);
           break;
@@ -4409,9 +4409,15 @@ class KingKongBoss {
   }
 
   startBuildingClimb(targetP, game) {
-    const goRight = (this.x + this.width / 2) >= 6150;
-    this.buildingX = goRight ? 6840 : 5320;
-    this.facing = goRight ? 1 : -1;
+    if (game && game.isBossRush) {
+      const goRight = (this.x + this.width / 2) >= 480;
+      this.buildingX = goRight ? 745 : 28;
+      this.facing = goRight ? 1 : -1;
+    } else {
+      const goRight = (this.x + this.width / 2) >= 6150;
+      this.buildingX = goRight ? 6840 : 5320;
+      this.facing = goRight ? 1 : -1;
+    }
     this.targetFacing = this.facing;
     this.onGround = false;
     this.vy = -4.2;

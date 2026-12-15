@@ -101,6 +101,7 @@ class GameRenderer {
       climb: [],
       fall: [],
       victory: [],
+      block: [],
       boulder: new Image(),
       loaded: false,
       _requested: false
@@ -117,10 +118,11 @@ class GameRenderer {
       death: ['death_1'],
       jump: ['jump_1'],
       grab: ['throw_1', 'punch_1'],
-      hang: ['roar_1', 'idle_2'],
-      climb: ['walk_1', 'slam_1'],
+      hang: ['hang_1', 'roar_2'],
+      climb: ['climb_1', 'climb_2'],
       fall: ['jump_1', 'slam_1'],
-      victory: ['victory_1']
+      victory: ['victory_1'],
+      block: ['block_1']
     };
     Object.keys(this._kongHdManifest).forEach(animName => {
       const files = this._kongHdManifest[animName];
@@ -5176,7 +5178,7 @@ class GameRenderer {
 
       const sprite = spriteArray[frameIndex];
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-        const targetH = (boss.height || 260) * 1.04;
+        const targetH = Math.round((boss.height || 205) * 1.02);
         const scale = targetH / Math.max(1, sprite.naturalHeight || sprite.height);
         const w = (sprite.naturalWidth || sprite.width) * scale;
         const h = (sprite.naturalHeight || sprite.height) * scale;
@@ -5214,8 +5216,8 @@ class GameRenderer {
     ctx.font = 'bold 14px Arial';
     ctx.textAlign = 'center';
     const title = boss.phase === 3 ? 'KING KONG [BERSERK]' : 'KING KONG';
-    ctx.strokeText(title, screenX + boss.width / 2, screenY + boss.height - 228);
-    ctx.fillText(title, screenX + boss.width / 2, screenY + boss.height - 228);
+    ctx.strokeText(title, screenX + boss.width / 2, screenY + boss.height - 216);
+    ctx.fillText(title, screenX + boss.width / 2, screenY + boss.height - 216);
   }
   
 

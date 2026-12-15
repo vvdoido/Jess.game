@@ -244,7 +244,7 @@ class LevelMap {
 
 
 
-    this.finalBossSpawn = { x: 6800, y: H - 340, triggerX: 6500 };
+    this.finalBossSpawn = { x: 6800, y: H - 285, triggerX: 6500 };
   }
 
   initLevel2() {
