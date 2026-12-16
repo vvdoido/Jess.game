@@ -187,36 +187,45 @@ const VERSUS_BOSS_ROSTER = [
 const VERSUS_ARENAS = [
   {
     id: 'manhattan',
-    name: 'MANHATTAN NEON',
+    name: 'MANHATTAN NEON 3D',
+    bgPath: 'assets/arenas/manhattan_3d.jpg',
+    weather: 'rain',
+    reflectAlpha: 0.20,
     skyTop: '#080b1c',
     skyMid: '#1b1442',
     skyBot: '#3a1a47',
     floorTop: '#262b40',
     floorBot: '#0f1320',
     lineColor: '#38bdf8',
-    accent: '#f97316'
+    accent: '#00d9ff'
   },
   {
     id: 'volcano',
-    name: 'CALDEIRA APEX',
+    name: 'CALDEIRA APEX 3D',
+    bgPath: 'assets/arenas/volcano_3d.jpg',
+    weather: 'embers',
+    reflectAlpha: 0.12,
     skyTop: '#160606',
     skyMid: '#3d0e0a',
     skyBot: '#7c1f0c',
     floorTop: '#331c18',
     floorBot: '#140b09',
     lineColor: '#f97316',
-    accent: '#ef4444'
+    accent: '#ff5500'
   },
   {
     id: 'library',
-    name: 'TEMPLO DO CAOS',
+    name: 'TEMPLO DO CAOS 3D',
+    bgPath: 'assets/arenas/temple_3d.jpg',
+    weather: 'arcane',
+    reflectAlpha: 0.18,
     skyTop: '#09071a',
     skyMid: '#1f103d',
     skyBot: '#42124d',
     floorTop: '#291c3a',
     floorBot: '#100a19',
     lineColor: '#c084fc',
-    accent: '#ec4899'
+    accent: '#a855f7'
   }
 ];
 
@@ -315,6 +324,17 @@ class BossVersusMode {
 
     this.keys = {};
     this.portraitCache = {};
+    this.camPanX = 0;
+    this.weatherParticles = [];
+    for (let i = 0; i < 42; i++) {
+      this.weatherParticles.push({
+        x: Math.random() * 960,
+        y: Math.random() * 540,
+        speed: 0.6 + Math.random() * 1.4,
+        size: 1.5 + Math.random() * 2.5,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
     this.gameRef = null;
     this._bound = false;
     this._rafLast = 0;
@@ -431,6 +451,7 @@ class BossVersusMode {
       renderer.ensureMapBossSprites(2);
     }
     VERSUS_BOSS_ROSTER.forEach(b => this.getPortrait(b.portrait));
+    VERSUS_ARENAS.forEach(a => this.getPortrait(a.bgPath));
 
     const isTouch = (typeof window !== 'undefined') && (
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window)
@@ -831,6 +852,33 @@ class BossVersusMode {
 
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - clampedDt);
+    }
+
+    // Smooth 2.5D/3D camera pan tracking midpoint of both titans
+    if (this.f1 && this.f2) {
+      const midX = (this.f1.centerX + this.f2.centerX) * 0.5;
+      const targetPan = Math.max(-240, Math.min(240, midX - 480));
+      this.camPanX += (targetPan - this.camPanX) * Math.min(1, clampedDt * 4.5);
+    }
+
+    // Update atmospheric 3D weather particles
+    const curArena = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length];
+    for (let i = 0; i < this.weatherParticles.length; i++) {
+      const wp = this.weatherParticles[i];
+      if (curArena.weather === 'rain') {
+        wp.y += 420 * wp.speed * clampedDt;
+        wp.x -= 95 * wp.speed * clampedDt;
+        if (wp.y > 540) { wp.y = -12; wp.x = Math.random() * 1080; }
+        if (wp.x < -20) wp.x = 980;
+      } else if (curArena.weather === 'embers') {
+        wp.y -= 75 * wp.speed * clampedDt;
+        wp.x += Math.sin(this.matchTime * 2.5 + wp.phase) * 32 * clampedDt;
+        if (wp.y < -10) { wp.y = 535; wp.x = Math.random() * 960; }
+      } else {
+        wp.y -= 32 * wp.speed * clampedDt;
+        wp.x += Math.cos(this.matchTime * 1.8 + wp.phase) * 26 * clampedDt;
+        if (wp.y < -10) { wp.y = 535; wp.x = Math.random() * 960; }
+      }
     }
 
     // Update particles & floating texts even during freeze
@@ -1814,86 +1862,88 @@ class BossVersusMode {
   renderArena(ctx, W, H) {
     const a = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length];
     const groundY = H - 72;
+    const bgImg = this.getPortrait(a.bgPath);
 
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+      // 3D Parallax Stage Background (overscaled horizontally so camera pan reveals depth!)
+      const extraW = 84;
+      const extraH = 18;
+      const panShift = Math.max(-extraW * 0.45, Math.min(extraW * 0.45, -this.camPanX * 0.14));
+      const drawX = -extraW * 0.5 + panShift;
+      const drawY = -extraH * 0.5;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bgImg, drawX, drawY, W + extraW, H + extraH);
+      ctx.restore();
+
+      // Subtle atmospheric volumetric light sweep
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const sway = Math.sin(this.matchTime * 0.9) * 85;
+      const beamGrad = ctx.createLinearGradient(W * 0.5 + sway, 0, W * 0.5 - sway * 0.4, groundY);
+      beamGrad.addColorStop(0, a.weather === 'embers' ? 'rgba(255, 110, 30, 0.14)' : (a.weather === 'arcane' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(0, 217, 255, 0.12)'));
+      beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(0, 0, W, groundY);
+      ctx.restore();
+
+      // Live 3D Weather Particles (neon rain / rising lava embers / arcane motes)
+      ctx.save();
+      for (let i = 0; i < this.weatherParticles.length; i++) {
+        const wp = this.weatherParticles[i];
+        if (a.weather === 'rain') {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.34)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(wp.x, wp.y);
+          ctx.lineTo(wp.x - 5, wp.y + 16);
+          ctx.stroke();
+        } else if (a.weather === 'embers') {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 160, 40, 0.78)' : 'rgba(255, 70, 20, 0.75)';
+          ctx.shadowColor = '#ff5500';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, wp.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(192, 132, 252, 0.72)' : 'rgba(52, 211, 153, 0.68)';
+          ctx.shadowColor = '#a855f7';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, wp.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Top & bottom contrast vignettes so Street Fighter HP bars & Move HUD stay ultra-readable
+      const topShade = ctx.createLinearGradient(0, 0, 0, 74);
+      topShade.addColorStop(0, 'rgba(4, 7, 19, 0.78)');
+      topShade.addColorStop(1, 'rgba(4, 7, 19, 0)');
+      ctx.fillStyle = topShade;
+      ctx.fillRect(0, 0, W, 74);
+
+      const botShade = ctx.createLinearGradient(0, H - 78, 0, H);
+      botShade.addColorStop(0, 'rgba(4, 7, 19, 0)');
+      botShade.addColorStop(1, 'rgba(4, 7, 19, 0.84)');
+      ctx.fillStyle = botShade;
+      ctx.fillRect(0, H - 78, W, 78);
+      return;
+    }
+
+    // Fallback gradient if image still loading
     const sky = ctx.createLinearGradient(0, 0, 0, groundY);
     sky.addColorStop(0, a.skyTop);
     sky.addColorStop(0.58, a.skyMid);
     sky.addColorStop(1, a.skyBot);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, groundY);
-
-    // Moon / dramatic halo
-    ctx.save();
-    const moonGrad = ctx.createRadialGradient(W * 0.5, 165, 18, W * 0.5, 165, 155);
-    moonGrad.addColorStop(0, 'rgba(255,245,210,0.45)');
-    moonGrad.addColorStop(0.5, 'rgba(255,140,60,0.16)');
-    moonGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = moonGrad;
-    ctx.fillRect(W * 0.5 - 160, 10, 320, 320);
-    ctx.restore();
-
-    // City/Temple silhouette skyline
-    ctx.fillStyle = 'rgba(8, 10, 22, 0.72)';
-    const towers = [
-      [20, 150, 74], [104, 210, 62], [176, 130, 86], [280, 240, 58],
-      [360, 170, 92], [510, 225, 76], [608, 145, 88], [712, 235, 68],
-      [796, 175, 78], [886, 140, 70]
-    ];
-    towers.forEach(([tx, th, tw], idx) => {
-      ctx.fillRect(tx, groundY - th, tw, th);
-      ctx.fillStyle = idx % 2 === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(251, 191, 36, 0.22)';
-      for (let wy = groundY - th + 14; wy < groundY - 18; wy += 18) {
-        for (let wx = tx + 10; wx < tx + tw - 12; wx += 14) {
-          if ((wx + wy + idx) % 3 !== 0) ctx.fillRect(wx, wy, 6, 8);
-        }
-      }
-      ctx.fillStyle = 'rgba(8, 10, 22, 0.72)';
-    });
-
-    // Spotlights sweeping slightly
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    for (let s = 0; s < 2; s++) {
-      const bx = s === 0 ? 180 : W - 180;
-      const sway = Math.sin(this.matchTime * 1.1 + s * 2) * 90;
-      const lg = ctx.createLinearGradient(bx, groundY, bx + sway, 40);
-      lg.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
-      lg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.moveTo(bx - 16, groundY);
-      ctx.lineTo(bx + 16, groundY);
-      ctx.lineTo(bx + sway + 70, 0);
-      ctx.lineTo(bx + sway - 70, 0);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Arena floor with perspective grid
     const floor = ctx.createLinearGradient(0, groundY, 0, H);
     floor.addColorStop(0, a.floorTop);
     floor.addColorStop(1, a.floorBot);
     ctx.fillStyle = floor;
     ctx.fillRect(0, groundY, W, H - groundY);
-
-    ctx.strokeStyle = a.lineColor;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, groundY);
-    ctx.lineTo(W, groundY);
-    ctx.stroke();
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 1.2;
-    for (let gx = -240; gx <= W + 240; gx += 80) {
-      ctx.beginPath();
-      ctx.moveTo(gx, groundY);
-      ctx.lineTo(W * 0.5 + (gx - W * 0.5) * 1.55, H);
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   getBossSpriteImage(f) {
@@ -2004,6 +2054,25 @@ class BossVersusMode {
     ctx.restore();
 
     const img = this.getBossSpriteImage(f);
+
+    // Subtle 3D wet/polished floor reflection right under each fighter!
+    const arenaCfg = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length];
+    if (img && img.complete && img.naturalWidth > 0 && arenaCfg && arenaCfg.reflectAlpha > 0) {
+      const airGap = Math.max(0, f.groundY - (f.y + f.height));
+      if (airGap < 120) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, f.groundY - 4, 960, 120);
+        ctx.clip();
+        ctx.globalAlpha = arenaCfg.reflectAlpha * (1 - airGap / 140);
+        const targetH = f.state === 'KO' ? f.def.targetH * 0.78 : f.def.targetH;
+        const drawW = targetH * (img.naturalWidth / img.naturalHeight);
+        ctx.translate(f.centerX, f.groundY + airGap * 0.35);
+        ctx.scale(f.facing, -0.32);
+        ctx.drawImage(img, -drawW * 0.5, -targetH, drawW, targetH);
+        ctx.restore();
+      }
+    }
 
     // Dash afterimages
     f.afterimages.forEach(ai => {
