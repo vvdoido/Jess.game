@@ -20,11 +20,11 @@ const VERSUS_BOSS_ROSTER = [
     accent: '#f97316',
     glow: '#fbbf24',
     hp: 1180,
-    speed: 4.7,
+    speed: 4.8,
     jumpPower: 14.8,
-    targetH: 196,
-    hitboxW: 118,
-    hitboxH: 174,
+    targetH: 186,
+    hitboxW: 112,
+    hitboxH: 168,
     stats: { power: 98, speed: 80, special: 88 },
     moves: {
       light: 'COMBO TITÂNICO',
@@ -49,11 +49,11 @@ const VERSUS_BOSS_ROSTER = [
     accent: '#ef4444',
     glow: '#ff6b35',
     hp: 1220,
-    speed: 4.1,
+    speed: 4.2,
     jumpPower: 13.4,
-    targetH: 204,
-    hitboxW: 132,
-    hitboxH: 178,
+    targetH: 194,
+    hitboxW: 124,
+    hitboxH: 172,
     stats: { power: 96, speed: 68, special: 96 },
     moves: {
       light: 'GARRA DE TITÂNIO',
@@ -81,9 +81,9 @@ const VERSUS_BOSS_ROSTER = [
     speed: 4.8,
     jumpPower: 15.8,
     airJumpsMax: 1,
-    targetH: 210,
-    hitboxW: 128,
-    hitboxH: 172,
+    targetH: 200,
+    hitboxW: 122,
+    hitboxH: 168,
     stats: { power: 90, speed: 90, special: 95 },
     moves: {
       light: 'MORDIDA TRIPLA',
@@ -110,9 +110,9 @@ const VERSUS_BOSS_ROSTER = [
     hp: 1080,
     speed: 5.5,
     jumpPower: 15.4,
-    targetH: 176,
-    hitboxW: 108,
-    hitboxH: 158,
+    targetH: 156,
+    hitboxW: 98,
+    hitboxH: 146,
     stats: { power: 84, speed: 98, special: 84 },
     moves: {
       light: 'GARRADA SIMBIONTE',
@@ -136,12 +136,13 @@ const VERSUS_BOSS_ROSTER = [
     thumb: 'assets/doom/idle.png',
     accent: '#22c55e',
     glow: '#34d399',
-    hp: 1110,
-    speed: 4.9,
-    jumpPower: 15.0,
-    targetH: 178,
-    hitboxW: 102,
-    hitboxH: 162,
+    hp: 1090,
+    speed: 5.4,
+    jumpPower: 15.6,
+    airJumpsMax: 1,
+    targetH: 118,
+    hitboxW: 72,
+    hitboxH: 112,
     stats: { power: 88, speed: 88, special: 94 },
     moves: {
       light: 'PALMA ARCANA',
@@ -166,11 +167,11 @@ const VERSUS_BOSS_ROSTER = [
     accent: '#ec4899',
     glow: '#f43f5e',
     hp: 1120,
-    speed: 5.0,
+    speed: 5.1,
     jumpPower: 15.2,
-    targetH: 188,
-    hitboxW: 110,
-    hitboxH: 166,
+    targetH: 162,
+    hitboxW: 98,
+    hitboxH: 150,
     stats: { power: 88, speed: 92, special: 98 },
     moves: {
       light: 'CORTE DE RASURA',
@@ -494,85 +495,68 @@ class BossVersusMode {
     const b1 = this.getDef(this.p1BossId);
     const b2 = this.getDef(this.p2BossId);
 
-    // 1. Update Street Fighter II World Map Pins & Route
-    const routeLine = document.getElementById('sf-route-line');
-    if (routeLine) {
-      routeLine.setAttribute('x1', b1.mapX);
-      routeLine.setAttribute('y1', b1.mapY);
-      routeLine.setAttribute('x2', b2.mapX);
-      routeLine.setAttribute('y2', b2.mapY);
-    }
-    const pinsGroup = document.getElementById('sf-map-pins');
-    if (pinsGroup) {
-      pinsGroup.innerHTML = VERSUS_BOSS_ROSTER.map(b => {
-        const is1 = b.id === this.p1BossId;
-        const is2 = b.id === this.p2BossId;
-        const active = is1 || is2;
-        const stroke = is1 && is2 ? '#fde047' : (is1 ? '#ff3b3b' : (is2 ? '#38bdf8' : '#475569'));
-        const fill = active ? 'rgba(9, 14, 34, 0.94)' : 'rgba(15, 23, 42, 0.72)';
-        const badge = is1 && is2 ? '1P·' + p2Short : (is1 ? '1P' : (is2 ? p2Short : ''));
-        return `
-          <g class="sf-map-pin ${active ? 'active' : ''}" data-boss="${b.id}" style="cursor:pointer;">
-            ${active ? `<circle cx="${b.mapX}" cy="${b.mapY}" r="18" fill="${stroke}" opacity="0.28"/>` : ''}
-            <circle cx="${b.mapX}" cy="${b.mapY}" r="${active ? 7 : 4.5}" fill="${active ? stroke : '#94a3b8'}" stroke="#fff" stroke-width="1.5"/>
-            <rect x="${b.mapX - 46}" y="${b.mapY - 30}" width="92" height="19" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2 : 1}"/>
-            <text x="${b.mapX}" y="${b.mapY - 17}" text-anchor="middle" fill="${active ? '#fff' : '#cbd5e1'}" font-size="9" font-weight="900" font-family="Arial, sans-serif">${b.flag} ${b.shortName}</text>
-            ${badge ? `<text x="${b.mapX}" y="${b.mapY + 19}" text-anchor="middle" fill="${stroke}" font-size="10" font-weight="900" font-family="Impact, Arial, sans-serif">${badge}</text>` : ''}
-          </g>
-        `;
-      }).join('');
-      pinsGroup.querySelectorAll('.sf-map-pin').forEach(pin => {
-        pin.addEventListener('click', () => this._handleGridPick(pin.dataset.boss));
-      });
+    // 1. Update Cyber Classica Matchup Ribbon
+    const matchupEl = document.getElementById('cc-matchup-ribbon');
+    if (matchupEl) {
+      matchupEl.innerHTML = `<span>${b1.flag} ${b1.country}</span><strong class="cc-vs-spark">⚡ VS ⚡</strong><span>${b2.flag} ${b2.country}</span>`;
     }
 
-    // 2. Update Shared 3x2 SF2/MK Roster Grid with Dual Live Cursors!
+    // 2. Update Shared 3x2 Cyber Classica Roster Grid with Dual Live Cursors!
     if (sharedGrid) {
       sharedGrid.innerHTML = VERSUS_BOSS_ROSTER.map(b => {
         const is1 = b.id === this.p1BossId;
         const is2 = b.id === this.p2BossId;
         const cls = [
-          'sf-roster-cell',
+          'cc-roster-cell',
           is1 ? 'sel-p1' : '',
           is2 ? 'sel-p2' : '',
           is1 && is2 ? 'sel-both' : ''
         ].filter(Boolean).join(' ');
         return `
           <button type="button" class="${cls}" data-boss="${b.id}" style="--bv-accent:${b.accent}">
-            ${is1 ? `<span class="sf-cursor-badge p1">${this.p1Locked ? '✔1P' : '1P'}</span>` : ''}
-            ${is2 ? `<span class="sf-cursor-badge p2">${this.p2Locked ? '✔' + p2Short : p2Short}</span>` : ''}
-            <img src="${b.portrait}" alt="${b.name}" class="sf-cell-img" loading="eager">
-            <span class="sf-cell-name">${b.shortName}</span>
+            ${is1 ? `<span class="cc-cursor-badge p1">${this.p1Locked ? '✔1P' : '1P'}</span>` : ''}
+            ${is2 ? `<span class="cc-cursor-badge p2">${this.p2Locked ? '✔' + p2Short : p2Short}</span>` : ''}
+            <div class="cc-cell-img-wrap">
+              <img src="${b.portrait}" alt="${b.name}" class="cc-cell-img" loading="eager">
+            </div>
+            <span class="cc-cell-name">${b.shortName}</span>
           </button>
         `;
       }).join('');
-      sharedGrid.querySelectorAll('.sf-roster-cell').forEach(btn => {
+      sharedGrid.querySelectorAll('.cc-roster-cell').forEach(btn => {
         btn.addEventListener('click', () => this._handleGridPick(btn.dataset.boss));
       });
     }
 
-    // 3. Update Left (1P) & Right (2P/CPU) Big SF2 Facing Portraits & Stats
+    // 3. Update Left (1P) & Right (2P/CPU) Cyber Classica Fighter Cards
     const updateSide = (num, b, locked) => {
       const nameEl = document.getElementById(`sf-p${num}-name`);
+      const titleEl = document.getElementById(`sf-p${num}-title`);
       const imgEl = document.getElementById(`sf-p${num}-portrait`);
       const countryEl = document.getElementById(`sf-p${num}-country`);
       const lockEl = document.getElementById(`sf-p${num}-lock`);
       const statsEl = document.getElementById(`sf-p${num}-stats`);
       const frameEl = document.getElementById(`sf-p${num}-frame`);
       if (nameEl) { nameEl.textContent = b.name; nameEl.style.color = b.glow; }
+      if (titleEl) titleEl.textContent = b.title;
       if (imgEl) imgEl.src = b.portrait;
       if (countryEl) countryEl.textContent = `${b.flag} ${b.country}`;
       if (lockEl) {
-        lockEl.textContent = locked ? '✔ CONFIRMADO!' : (num === this.activePickSide ? '▸ ESCOLHENDO' : 'PRONTO');
+        lockEl.textContent = locked ? '✔ PRONTO' : (num === this.activePickSide ? '▸ SELECIONANDO' : 'AGUARDANDO');
         lockEl.classList.toggle('locked', locked);
       }
-      if (frameEl) frameEl.style.borderColor = locked ? '#fde047' : (num === 1 ? '#ff3b3b' : '#38bdf8');
+      if (frameEl) frameEl.style.borderColor = locked ? '#ffcc00' : (num === 1 ? '#00d9ff' : '#ff2a6d');
       if (statsEl) {
         statsEl.innerHTML = `
-          <div class="sf-stat-row"><span>FOR</span><div><i style="width:${b.stats.power}%;background:${b.accent}"></i></div></div>
-          <div class="sf-stat-row"><span>VEL</span><div><i style="width:${b.stats.speed}%;background:#38bdf8"></i></div></div>
-          <div class="sf-stat-row"><span>ESP</span><div><i style="width:${b.stats.special}%;background:#fde047"></i></div></div>
-          <div class="sf-move-pill">★ ${b.moves.superName}</div>
+          <div class="cc-stat-row"><span>FOR</span><div><i style="width:${b.stats.power}%;background:${b.accent}"></i></div></div>
+          <div class="cc-stat-row"><span>VEL</span><div><i style="width:${b.stats.speed}%;background:#00d9ff"></i></div></div>
+          <div class="cc-stat-row"><span>ESP</span><div><i style="width:${b.stats.special}%;background:#ffcc00"></i></div></div>
+          <div class="cc-moves-mini">
+            <span>👊 ${b.moves.light}</span>
+            <span>💥 ${b.moves.heavy}</span>
+            <span>🔥 ${b.moves.proj}</span>
+            <span class="cc-super-tag">★ ${b.moves.superName}</span>
+          </div>
         `;
       }
     };
@@ -1017,15 +1001,26 @@ class BossVersusMode {
       const progress = 1 - Math.max(0, f.stateTimer) / Math.max(0.05, f.stateDuration);
 
       // Active hit frame window
-      if (!f.hitApplied && progress >= 0.36) {
+      if (!f.hitApplied && progress >= 0.34) {
         f.hitApplied = true;
         if (f.state === 'LIGHT') this.performLightHit(f, opp);
         else if (f.state === 'HEAVY') this.performHeavyHit(f, opp);
         else if (f.state === 'PROJ') this.fireFighterProjectile(f, opp);
       }
 
-      if (f.stateTimer <= 0) {
-        f.state = 'IDLE';
+      // Snappy Street Fighter combo chain cancel (press Light near end of Light to chain hits 1->2->3!)
+      if (f.state === 'LIGHT' && progress >= 0.68 && justPressed('light') && f.comboStep < 3) {
+        f.facing = opp.centerX >= f.centerX ? 1 : -1;
+        f.stateDuration = 0.24;
+        f.stateTimer = 0.24;
+        f.lightCd = 0.16;
+        f.hitApplied = false;
+        f.comboStep = (f.comboStep % 3) + 1;
+        f.comboResetTimer = 0.95;
+        f.vx = f.facing * (f.comboStep === 3 ? 7.2 : 3.8);
+        if (typeof audio !== 'undefined' && audio.playSwordSlash) audio.playSwordSlash(f.comboStep);
+      } else if (f.stateTimer <= 0) {
+        f.state = f.onGround ? 'IDLE' : 'JUMP';
       }
     } else {
       // Controllable states: IDLE, WALK, JUMP, BLOCK
@@ -1250,8 +1245,9 @@ class BossVersusMode {
   }
 
   fireFighterProjectile(f, opp) {
-    const sx = f.centerX + f.facing * (f.width * 0.45);
-    const sy = f.centerY - 12;
+    const sx = f.centerX + f.facing * (f.width * 0.48);
+    // Aim projectile at fair chest height so giant kaijus cleanly hit nimble Dr. Doom too!
+    const sy = Math.max(f.centerY - 8, f.groundY - 76);
     if (f.id === 'KONG') {
       this.projectiles.push({
         ownerNum: f.playerNum,

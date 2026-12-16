@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="version" content="3.5.1">
+  <meta name="version" content="3.5.2">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -24,7 +24,7 @@
       document.head.appendChild(m);
     }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=3.4.1">
+  <link rel="stylesheet" href="css/style.css?v=3.5.2">
 </head>
 <body>
 
@@ -572,105 +572,85 @@
 
   <button id="bv-exit-btn" type="button" class="bv-exit-pill" style="display: none;">◂ SAIR DA ARENA</button>
 
-  <div id="boss-versus-screen" class="overlay-screen sf-select-screen" style="display: none;">
-    <div class="sf-top-row">
-      <div class="sf-mode-pills">
-        <button id="bv-mode-pvp" type="button" class="sf-pill">👥 P1 × P2</button>
-        <button id="bv-mode-cpu" type="button" class="sf-pill active">🤖 P1 × CPU</button>
-      </div>
-      <h1 class="sf-player-select-title">PLAYER SELECT</h1>
-      <div class="sf-arena-pills">
-        <button id="bv-arena-prev" type="button" class="sf-arrow">◂</button>
-        <span class="sf-arena-txt">🏟️ <strong id="bv-arena-name">MANHATTAN NEON</strong></span>
-        <button id="bv-arena-next" type="button" class="sf-arrow">▸</button>
-      </div>
-    </div>
-
-    <!-- STREET FIGHTER II STYLE WORLD MAP -->
-    <div class="sf-world-map-wrap">
-      <svg id="sf-world-map" class="sf-world-map-svg" viewBox="0 0 760 205" aria-label="Mapa dos Territórios dos Chefões">
-        <defs>
-          <linearGradient id="sfLand" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#e7be84"/>
-            <stop offset="100%" stop-color="#b98344"/>
-          </linearGradient>
-          <filter id="sfPinGlow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <!-- Retro Arcade Ocean Grid -->
-        <g stroke="rgba(96, 165, 250, 0.14)" stroke-width="1">
-          <line x1="0" y1="50" x2="760" y2="50"/><line x1="0" y1="102" x2="760" y2="102"/><line x1="0" y1="154" x2="760" y2="154"/>
-          <line x1="152" y1="0" x2="152" y2="205"/><line x1="304" y1="0" x2="304" y2="205"/><line x1="456" y1="0" x2="456" y2="205"/><line x1="608" y1="0" x2="608" y2="205"/>
-        </g>
-        <!-- Stylized Retro Continents (Americas / Europe-Africa / Asia-Japan) -->
-        <g fill="url(#sfLand)" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round">
-          <!-- Americas -->
-          <path d="M52,32 L138,24 L208,38 L224,78 L188,108 L156,118 L142,102 L106,96 L64,74 Z"/>
-          <path d="M168,120 L218,124 L250,152 L226,192 L190,196 L176,162 Z"/>
-          <!-- Europe & Africa -->
-          <path d="M312,30 L398,26 L422,62 L396,86 L336,88 L302,64 Z"/>
-          <path d="M336,92 L416,96 L444,136 L412,188 L368,186 L342,142 Z"/>
-          <!-- Asia & Japan -->
-          <path d="M424,26 L560,20 L656,42 L674,88 L624,116 L544,124 L474,108 L430,82 Z"/>
-          <path d="M676,68 L704,64 L718,96 L694,116 L672,96 Z"/>
-          <path d="M582,144 L644,142 L660,174 L612,184 L578,166 Z"/>
-        </g>
-        <!-- Flight / Versus Route Line (updated dynamically) -->
-        <line id="sf-route-line" x1="158" y1="74" x2="690" y2="86" stroke="#fde047" stroke-width="2.5" stroke-dasharray="6 5" opacity="0.85"/>
-        <!-- Dynamic Territory Pins Container -->
-        <g id="sf-map-pins"></g>
-      </svg>
-    </div>
-
-    <!-- STREET FIGHTER II / MORTAL KOMBAT 3-COLUMN STAGE -->
-    <div class="sf-stage-grid">
-      <!-- LEFT: 1P LARGE PORTRAIT -->
-      <div class="sf-fighter-panel sf-panel-p1">
-        <div class="sf-panel-head">
-          <span class="sf-player-num p1">1P</span>
-          <span id="sf-p1-lock" class="sf-lock-tag">ESCOLHENDO...</span>
-        </div>
-        <div id="sf-p1-name" class="sf-fighter-name">KING KONG</div>
-        <div class="sf-portrait-frame p1" id="sf-p1-frame">
-          <img id="sf-p1-portrait" src="assets/portraits/kong.jpg" alt="1P" class="sf-portrait-img">
-          <div id="sf-p1-country" class="sf-country-chip">🇺🇸 MANHATTAN</div>
-        </div>
-        <div id="sf-p1-stats" class="sf-mini-stats"></div>
+  <div id="boss-versus-screen" class="overlay-screen cc-versus-select" style="display: none;">
+    <div class="cc-vs-topbar">
+      <div class="cc-mode-switch">
+        <button id="bv-mode-pvp" type="button" class="cc-pill">👥 P1 × P2</button>
+        <button id="bv-mode-cpu" type="button" class="cc-pill active">🤖 P1 × CPU</button>
       </div>
 
-      <!-- CENTER: SHARED 3x2 ARCADE ROSTER GRID -->
-      <div class="sf-center-column">
-        <div class="sf-active-picker-bar">
-          <button id="sf-pick-p1" type="button" class="sf-pick-tab active p1">🎯 ESCOLHER 1P</button>
-          <button id="sf-pick-p2" type="button" class="sf-pick-tab p2">🎯 ESCOLHER 2P/CPU</button>
-        </div>
-        <div id="sf-shared-grid" class="sf-shared-roster"></div>
-        <div class="sf-center-actions">
-          <button id="bv-btn-back" type="button" class="btn-arcade btn-secondary-arcade sf-btn-sm">◂ VOLTAR</button>
-          <button id="bv-btn-fight" type="button" class="btn-arcade btn-versus-fight sf-btn-fight">🔥 FIGHT! ▸</button>
-        </div>
+      <div class="cc-vs-brand">
+        <span class="cc-vs-kicker">CYBER CLASSICA // NEON ARENA 1V1</span>
+        <h1 class="cc-vs-title">TITAN SELECT</h1>
       </div>
 
-      <!-- RIGHT: 2P / CPU LARGE MIRRORED PORTRAIT -->
-      <div class="sf-fighter-panel sf-panel-p2">
-        <div class="sf-panel-head">
-          <span id="sf-p2-lock" class="sf-lock-tag">ESCOLHENDO...</span>
-          <span id="bv-p2-heading" class="sf-player-num p2">CPU</span>
-        </div>
-        <div id="sf-p2-name" class="sf-fighter-name">MECHAGODZILLA</div>
-        <div class="sf-portrait-frame p2" id="sf-p2-frame">
-          <img id="sf-p2-portrait" src="assets/portraits/mechagodzilla.jpg" alt="2P" class="sf-portrait-img sf-mirror">
-          <div id="sf-p2-country" class="sf-country-chip">🇯🇵 TÓQUIO</div>
-        </div>
-        <div id="sf-p2-stats" class="sf-mini-stats"></div>
+      <div class="cc-arena-switch">
+        <button id="bv-arena-prev" type="button" class="cc-arrow">◂</button>
+        <span class="cc-arena-txt">🏟️ <strong id="bv-arena-name">MANHATTAN NEON</strong></span>
+        <button id="bv-arena-next" type="button" class="cc-arrow">▸</button>
       </div>
     </div>
 
-    <div class="sf-controls-footer">
-      <span><strong style="color:#ff5555;">1P:</strong> WASD Mover/Cursor · J Soco/Confirmar · K Especial · L Projétil · R Super · Shift Dash</span>
-      <span><strong style="color:#38bdf8;">2P:</strong> Setas Mover/Cursor · Num1/M Soco/Confirmar · Num2/, Esp · Num3/. Proj · Num4/U Super · Num0/I Dash</span>
+    <div class="cc-stage-layout">
+      <!-- LEFT: 1P CYBER CARD -->
+      <div class="cc-fighter-card p1">
+        <div class="cc-card-head">
+          <span class="cc-tag p1">1P</span>
+          <span id="sf-p1-lock" class="cc-lock-badge">▸ SELECIONANDO</span>
+        </div>
+        <div class="cc-portrait-box p1" id="sf-p1-frame">
+          <img id="sf-p1-portrait" src="assets/portraits/kong.jpg" alt="1P" class="cc-portrait-img">
+          <div id="sf-p1-country" class="cc-country-bar">🇺🇸 MANHATTAN · EUA</div>
+        </div>
+        <div class="cc-name-block">
+          <div id="sf-p1-name" class="cc-boss-name">KING KONG</div>
+          <div id="sf-p1-title" class="cc-boss-sub">TITÃ DE MANHATTAN</div>
+        </div>
+        <div id="sf-p1-stats" class="cc-stats-box"></div>
+      </div>
+
+      <!-- CENTER: CYBER CLASSICA SHARED 3x2 ROSTER + MATCHUP -->
+      <div class="cc-center-deck">
+        <div class="cc-pick-tabs">
+          <button id="sf-pick-p1" type="button" class="cc-pick-tab active p1">🎯 ESCOLHER 1P</button>
+          <button id="sf-pick-p2" type="button" class="cc-pick-tab p2">🎯 ESCOLHER CPU</button>
+        </div>
+
+        <div id="sf-shared-grid" class="cc-roster-grid"></div>
+
+        <div id="cc-matchup-ribbon" class="cc-matchup-ribbon">
+          <span>🇺🇸 MANHATTAN · EUA</span>
+          <strong class="cc-vs-spark">⚡ VS ⚡</strong>
+          <span>🇯🇵 TÓQUIO · JAPÃO</span>
+        </div>
+
+        <div class="cc-cta-row">
+          <button id="bv-btn-back" type="button" class="btn-arcade btn-secondary-arcade cc-btn-back">◂ VOLTAR</button>
+          <button id="bv-btn-fight" type="button" class="btn-arcade cc-btn-fight">⚡ LUTAR AGORA! ▸</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: 2P / CPU CYBER CARD -->
+      <div class="cc-fighter-card p2">
+        <div class="cc-card-head">
+          <span id="sf-p2-lock" class="cc-lock-badge">AGUARDANDO</span>
+          <span id="bv-p2-heading" class="cc-tag p2">CPU</span>
+        </div>
+        <div class="cc-portrait-box p2" id="sf-p2-frame">
+          <img id="sf-p2-portrait" src="assets/portraits/mechagodzilla.jpg" alt="2P" class="cc-portrait-img cc-mirror">
+          <div id="sf-p2-country" class="cc-country-bar">🇯🇵 TÓQUIO · JAPÃO</div>
+        </div>
+        <div class="cc-name-block right">
+          <div id="sf-p2-name" class="cc-boss-name">MECHAGODZILLA</div>
+          <div id="sf-p2-title" class="cc-boss-sub">TITÃ APEX</div>
+        </div>
+        <div id="sf-p2-stats" class="cc-stats-box"></div>
+      </div>
+    </div>
+
+    <div class="cc-controls-bar">
+      <span><strong style="color:#00d9ff;">1P:</strong> WASD Mover · S Defender · J Soco · K Especial · L Projétil · R Super · Shift Dash</span>
+      <span><strong style="color:#ff2a6d;">2P:</strong> Setas Mover · ⬇️ Defender · Num1/M Soco · Num2/, Esp · Num3/. Proj · Num4/U Super · Num0/I Dash</span>
     </div>
   </div>
 
@@ -700,7 +680,7 @@
   <script src="js/entities.js?v=3.5.0"></script>
   <script src="js/map.js?v=3.5.0"></script>
   <script src="js/boss_intro.js?v=3.5.1"></script>
-  <script src="js/boss_versus.js?v=3.5.0"></script>
+  <script src="js/boss_versus.js?v=3.5.2"></script>
   <script src="js/game.js?v=3.4.1"></script>
 
   <div id="sw-update-toast" class="sw-update-toast" style="display: none;">
@@ -709,7 +689,7 @@
   </div>
 
   <script>
-    const CURRENT_VERSION = '3.5.1';
+    const CURRENT_VERSION = '3.5.2';
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
