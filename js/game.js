@@ -769,8 +769,9 @@ class Game {
     this.addFloatingText(this.camera.x + this.canvas.width * 0.5, 110, '🚩 CHECKPOINT DE ARENA SALVO!', '#00ff66', 13);
 
     // Filminho de apresentação estilo Pokémon (só na primeira vez em cada partida)
-    if (typeof coupleVictory !== 'undefined' && coupleVictory.cancel) {
-      coupleVictory.cancel();
+    if (typeof coupleVictory !== 'undefined') {
+      if (coupleVictory.cancel) coupleVictory.cancel();
+      if (this.gameMode === '2P' && coupleVictory.preload) coupleVictory.preload();
     }
     if (typeof BossIntroCutscene !== 'undefined') {
       if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
@@ -1065,6 +1066,14 @@ class Game {
     }
   }
 
+  finishMissionWithCoupleCheck() {
+    if (this.gameMode === '2P' && typeof coupleVictory !== 'undefined') {
+      coupleVictory.start(this, () => this.missionComplete());
+    } else {
+      this.missionComplete();
+    }
+  }
+
   async startBossRush() {
     this.isBossRush = true;
     this.bossRushIndex = 0;
@@ -1094,11 +1103,7 @@ class Game {
       this.bossStage = 'COMPLETE';
       this.scheduleGameTask(2.0, () => {
         if (this.state !== 'PLAYING') return;
-        if (this.gameMode === '2P' && typeof coupleVictory !== 'undefined') {
-          coupleVictory.start(this, () => this.missionComplete());
-        } else {
-          this.missionComplete();
-        }
+        this.finishMissionWithCoupleCheck();
       });
       return;
     }
@@ -1151,8 +1156,9 @@ class Game {
       : null;
     if (!activeCheckpoint) this.checkpoint = null;
 
-    if (typeof coupleVictory !== 'undefined' && coupleVictory.cancel) {
-      coupleVictory.cancel();
+    if (typeof coupleVictory !== 'undefined') {
+      if (coupleVictory.cancel) coupleVictory.cancel();
+      if (this.gameMode === '2P' && coupleVictory.preload) coupleVictory.preload();
     }
     if (typeof BossIntroCutscene !== 'undefined') {
       if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
@@ -2760,7 +2766,7 @@ class Game {
     audio.setBossMusic(false);
     this.scheduleGameTask(2.8, () => {
       if (this.state === 'PLAYING' && this.boss === kong) {
-        this.missionComplete();
+        this.finishMissionWithCoupleCheck();
       }
     });
   }
@@ -2826,7 +2832,7 @@ class Game {
     audio.setBossMusic(false);
     this.scheduleGameTask(2.6, () => {
       if (this.state === 'PLAYING' && this.boss === boss) {
-        this.missionComplete();
+        this.finishMissionWithCoupleCheck();
       }
     });
   }
@@ -2835,7 +2841,7 @@ class Game {
     if (this.state === 'VICTORY') return;
     this.cinematicActive = false;
     this.lightningEffects = [];
-    this.missionComplete();
+    this.finishMissionWithCoupleCheck();
   }
 
   triggerDragonClawStrike(boss) {

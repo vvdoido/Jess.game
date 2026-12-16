@@ -517,7 +517,7 @@ function getCoupleSprite(variant, pose) {
   if (!COUPLE_SPRITE_CACHE[key]) {
     const img = new Image();
     img.decoding = 'async';
-    img.src = `assets/couple_victory/${key}.png?v=3.5.1`;
+    img.src = `assets/couple_victory/${key}.png?v=3.6.2`;
     COUPLE_SPRITE_CACHE[key] = img;
   }
   return COUPLE_SPRITE_CACHE[key];
@@ -529,6 +529,7 @@ class CoupleVictoryCutscene {
     this.timer = 0;
     this.phase = 'RUN';      // RUN -> DANCE -> HUG -> KISS -> FADE
     this.phaseTimer = 0;
+    this.camX = 0;
     this.meetX = 480;
     this.variant = 'normal';
     this.hearts = [];
@@ -555,6 +556,8 @@ class CoupleVictoryCutscene {
     const W = (game.canvas && game.canvas.width) ? game.canvas.width : 960;
     const H = (game.canvas && game.canvas.height) ? game.canvas.height : 540;
     const groundY = H - 80;
+    const camX = (game.camera && typeof game.camera.x === 'number') ? game.camera.x : 0;
+    this.camX = camX;
     const players = (game.players || []).filter(Boolean);
     const anyClassic = players.some(p => p.skin === 'classic');
     this.variant = anyClassic ? 'classic' : 'normal';
@@ -579,7 +582,7 @@ class CoupleVictoryCutscene {
     if (game.reviveFallenPartner) game.reviveFallenPartner();
 
     const aliveRef = players.find(p => !p.isDead);
-    players.forEach((p, idx) => {
+    players.forEach((p) => {
       const wasDead = p.isDead;
       p.isDead = false;
       p.inSlug = false;
@@ -592,14 +595,14 @@ class CoupleVictoryCutscene {
       p.vx = 0;
       p.vy = 0;
       if (wasDead) {
-        // Parceiro revivido entra correndo do outro lado da arena para encontrar o par!
-        const refX = aliveRef ? aliveRef.x : W * 0.5;
-        p.x = refX < W * 0.5 ? W - 90 : 60;
+        // Parceiro revivido entra correndo do outro lado da tela atual para encontrar o par!
+        const refLocalX = aliveRef ? (aliveRef.x - camX) : W * 0.5;
+        p.x = camX + (refLocalX < W * 0.5 ? W - 90 : 60);
         p.y = groundY - p.height;
         p.onGround = true;
       } else {
-        // Mantém a posição real onde o jogador terminou a luta (dentro dos limites da tela)
-        p.x = Math.max(24, Math.min(W - p.width - 24, p.x));
+        // Mantém a posição real onde o jogador terminou a luta (dentro da viewport atual)
+        p.x = Math.max(camX + 24, Math.min(camX + W - p.width - 24, p.x));
         if (p.y >= groundY - p.height) {
           p.y = groundY - p.height;
           p.onGround = true;
@@ -607,12 +610,12 @@ class CoupleVictoryCutscene {
       }
     });
 
-    // Calcula ponto de encontro natural entre os dois (bem enquadrado na tela)
+    // Calcula ponto de encontro natural entre os dois (em coordenadas de mundo, enquadrado na tela!)
     if (players.length >= 2) {
       const midX = ((players[0].x + players[0].width / 2) + (players[1].x + players[1].width / 2)) * 0.5;
-      this.meetX = Math.max(210, Math.min(W - 210, Math.round(midX)));
+      this.meetX = Math.max(camX + 210, Math.min(camX + W - 210, Math.round(midX)));
     } else {
-      this.meetX = Math.round(W * 0.5);
+      this.meetX = Math.round(camX + W * 0.5);
     }
 
     // Define quem fica na esquerda (Claudio) e na direita (Jessica) no encontro
@@ -670,7 +673,8 @@ class CoupleVictoryCutscene {
   }
 
   _spawnHeart(isNote = false) {
-    const cx = this.meetX + (Math.random() - 0.5) * 130;
+    const screenMx = this.meetX - (this.camX || 0);
+    const cx = screenMx + (Math.random() - 0.5) * 130;
     const cy = 355 + (Math.random() - 0.5) * 40;
     const glyphs = isNote ? ['♪', '♫', '✨'] : ['❤️', '💖', '💕', '✨'];
     this.hearts.push({
@@ -800,15 +804,16 @@ class CoupleVictoryCutscene {
     const g = this._game;
     const groundY = H - 80;
     const t = this.timer;
-    const mx = this.meetX;
+    const camObj = { x: this.camX || 0, y: 0 };
+    const mx = this.meetX - camObj.x;
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    // 1) Fundo real da arena (Tóquio) + chão
+    // 1) Fundo real da fase onde venceram (Mapa 1, Mapa 2 ou Boss Rush) + chão
     if (typeof renderer !== 'undefined' && g && g.map) {
-      renderer.drawParallaxBackground(ctx, { x: 0, y: 0 }, W, H, g.map.width, 1);
-      renderer.drawMapElements(ctx, { x: 0, y: 0 }, g.map);
+      renderer.drawParallaxBackground(ctx, camObj, W, H, g.map.width, g.selectedMap || 1);
+      renderer.drawMapElements(ctx, camObj, g.map);
     } else {
       ctx.fillStyle = '#090d1c';
       ctx.fillRect(0, 0, W, H);
@@ -839,11 +844,11 @@ class CoupleVictoryCutscene {
     // 4) Correndo um em direção ao outro (RUN) OU Sprite do Casal (DANCE / HUG / KISS / FADE)
     if (this.phase === 'RUN') {
       if (g && g.particles && typeof renderer !== 'undefined') {
-        renderer.drawParticles(ctx, { x: 0, y: 0 }, g.particles);
+        renderer.drawParticles(ctx, camObj, g.particles);
       }
       if (g && g.players && typeof renderer !== 'undefined') {
         g.players.forEach(p => {
-          if (p && !p.isDead) renderer.drawPlayer(ctx, { x: 0, y: 0 }, p);
+          if (p && !p.isDead) renderer.drawPlayer(ctx, camObj, p);
         });
       }
     } else {
@@ -907,11 +912,19 @@ class CoupleVictoryCutscene {
         ctx.fillText('💖 CLAUDIO & JESSICA — VITÓRIA DO CASAL! 💖', W / 2, H - barH / 2);
       } else {
         ctx.fillStyle = '#fde047';
-        ctx.fillText('✨ TODOS OS 6 CHEFÕES DERROTADOS! ✨', W / 2, H - barH / 2);
+        const winLine = (g && g.isBossRush)
+          ? '✨ TODOS OS 6 CHEFÕES DERROTADOS! ✨'
+          : (g && g.selectedMap === 2
+              ? '✨ ANALFABETUS DERROTADO! VITÓRIA DO CASAL! ✨'
+              : '✨ KING KONG DERROTADO! A TERRA ESTÁ SALVA! ✨');
+        ctx.fillText(winLine, W / 2, H - barH / 2);
       }
       ctx.font = '8px "Press Start 2P", monospace';
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.fillText('BOSS RUSH 2P · FINAL ESPECIAL', W / 2, barH / 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      const topLine = (g && g.isBossRush)
+        ? 'BOSS RUSH 2P · FINAL ESPECIAL'
+        : (g && g.selectedMap === 2 ? 'DOMÍNIO DO CAOS 2P · FINAL ESPECIAL' : 'FRONT NEON 2P · FINAL ESPECIAL');
+      ctx.fillText(topLine, W / 2, barH / 2);
     }
 
     // 8) Fade suave para a tela de vitória
