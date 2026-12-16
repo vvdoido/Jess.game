@@ -185,7 +185,7 @@ const BOSS_INTRO_HEROES = {
     title: 'MACHADO LEVIATÃ',
     color: '#fb923c',
     bgDark: '#240c05',
-    portrait: 'assets/portraits/claudio_classic.jpg?v=3.5.1',
+    portrait: 'assets/portraits/claudio_classic.jpg?v=3.6.1',
     fallbackSprite: (r) => r.claudioSprites && r.claudioSprites.idle
   },
   jessica: {
@@ -201,7 +201,7 @@ const BOSS_INTRO_HEROES = {
     title: 'ARCO CYBER',
     color: '#00d9ff',
     bgDark: '#041c24',
-    portrait: 'assets/portraits/jessica_classic.jpg',
+    portrait: 'assets/portraits/jessica_classic.jpg?v=3.6.1',
     fallbackSprite: (r) => r.jessicaSprites && r.jessicaSprites.idle
   }
 };
