@@ -25,11 +25,15 @@ const VERSUS_BOSS_ROSTER = [
     targetH: 186,
     hitboxW: 112,
     hitboxH: 168,
+    lightDmg: 62,
+    lightFinisher: 102,
+    lightCd: 0.23,
+    heavyDmg: 128,
     stats: { power: 98, speed: 80, special: 88 },
     moves: {
       light: 'COMBO TITÂNICO',
-      heavy: 'TERREMOTO SLAM',
-      proj: 'ROCHA GIGANTE',
+      heavy: 'TERREMOTO (ARMOR)',
+      proj: 'ROCHA QUICANTE',
       superName: 'FÚRIA DO REI KONG!'
     },
     winQuote: 'UGH! ESSA CIDADE TEM UM SÓ REI — E ELE ACABOU DE ESMAGAR VOCÊ!',
@@ -49,16 +53,20 @@ const VERSUS_BOSS_ROSTER = [
     accent: '#ef4444',
     glow: '#ff6b35',
     hp: 1220,
-    speed: 4.2,
-    jumpPower: 13.4,
+    speed: 4.3,
+    jumpPower: 13.6,
     targetH: 194,
     hitboxW: 124,
     hitboxH: 172,
-    stats: { power: 96, speed: 68, special: 96 },
+    lightDmg: 58,
+    lightFinisher: 96,
+    lightCd: 0.23,
+    heavyDmg: 124,
+    stats: { power: 96, speed: 70, special: 96 },
     moves: {
       light: 'GARRA DE TITÂNIO',
-      heavy: 'AVANÇO APEX',
-      proj: 'SALVA DE MÍSSEIS',
+      heavy: 'AVANÇO APEX (ARMOR)',
+      proj: 'MÍSSEIS TELEG.',
       superName: 'PROTON SCREAM!'
     },
     winQuote: 'ALVO EXTERMINADO. 40 MIL TONELADAS DE AÇO SEMPRE VENCEM.',
@@ -77,17 +85,21 @@ const VERSUS_BOSS_ROSTER = [
     thumb: 'assets/ghidorah/roaring_stand.png',
     accent: '#eab308',
     glow: '#fde047',
-    hp: 1140,
-    speed: 4.8,
+    hp: 1150,
+    speed: 4.9,
     jumpPower: 15.8,
     airJumpsMax: 1,
     targetH: 200,
     hitboxW: 122,
     hitboxH: 168,
-    stats: { power: 90, speed: 90, special: 95 },
+    lightDmg: 54,
+    lightFinisher: 92,
+    lightCd: 0.21,
+    heavyDmg: 118,
+    stats: { power: 90, speed: 92, special: 96 },
     moves: {
       light: 'MORDIDA TRIPLA',
-      heavy: 'VOO RASANTE',
+      heavy: 'VOO + RAIOS',
       proj: 'RAIOS GRAVITACIONAIS',
       superName: 'TEMPESTADE DO APOCALIPSE!'
     },
@@ -107,17 +119,21 @@ const VERSUS_BOSS_ROSTER = [
     thumb: 'assets/coco/idle_1.png',
     accent: '#f59e0b',
     glow: '#84cc16',
-    hp: 1080,
-    speed: 5.5,
-    jumpPower: 15.4,
+    hp: 1110,
+    speed: 5.7,
+    jumpPower: 15.6,
     targetH: 156,
     hitboxW: 98,
     hitboxH: 146,
-    stats: { power: 84, speed: 98, special: 84 },
+    lightDmg: 48,
+    lightFinisher: 86,
+    lightCd: 0.16,
+    heavyDmg: 112,
+    stats: { power: 86, speed: 99, special: 88 },
     moves: {
-      light: 'GARRADA SIMBIONTE',
-      heavy: 'MORDIDA DASH',
-      proj: 'DISPARO PODRE',
+      light: 'COMBO VELOZ',
+      heavy: 'MORDIDA (+HP)',
+      proj: 'DISPARO ÁCIDO',
       superName: 'CATACLISMO SIMBIONTE!'
     },
     winQuote: 'GRRR! VIROU COBERTURA DE BOLO NA MINHA PRAIA!',
@@ -136,17 +152,21 @@ const VERSUS_BOSS_ROSTER = [
     thumb: 'assets/doom/idle.png',
     accent: '#22c55e',
     glow: '#34d399',
-    hp: 1090,
+    hp: 1110,
     speed: 5.4,
     jumpPower: 15.6,
     airJumpsMax: 1,
     targetH: 118,
     hitboxW: 72,
     hitboxH: 112,
-    stats: { power: 88, speed: 88, special: 94 },
+    lightDmg: 52,
+    lightFinisher: 90,
+    lightCd: 0.20,
+    heavyDmg: 116,
+    stats: { power: 89, speed: 90, special: 97 },
     moves: {
       light: 'PALMA ARCANA',
-      heavy: 'ESCUDO + TROVÃO',
+      heavy: 'REFLETOR + TROVÃO',
       proj: 'FEIXE DE LATVÉRIA',
       superName: 'JULGAMENTO DE DOOM!'
     },
@@ -166,13 +186,17 @@ const VERSUS_BOSS_ROSTER = [
     thumb: 'assets/analfabetus/idle.png',
     accent: '#ec4899',
     glow: '#f43f5e',
-    hp: 1120,
-    speed: 5.1,
+    hp: 1130,
+    speed: 5.2,
     jumpPower: 15.2,
     targetH: 162,
     hitboxW: 98,
     hitboxH: 150,
-    stats: { power: 88, speed: 92, special: 98 },
+    lightDmg: 54,
+    lightFinisher: 92,
+    lightCd: 0.20,
+    heavyDmg: 118,
+    stats: { power: 90, speed: 93, special: 99 },
     moves: {
       light: 'CORTE DE RASURA',
       heavy: 'TELEPORTE GLITCH',
@@ -264,6 +288,7 @@ class BossFighter {
     this.dashCd = 0;
     this.invulnTimer = 0;
     this.shieldTimer = 0;
+    this.armorTimer = 0;
     this.flashTimer = 0;
     this.hitApplied = false;
     this.isBlocking = false;
@@ -1007,6 +1032,7 @@ class BossVersusMode {
     if (f.dashCd > 0) f.dashCd -= dt;
     if (f.invulnTimer > 0) f.invulnTimer -= dt;
     if (f.shieldTimer > 0) f.shieldTimer -= dt;
+    if (f.armorTimer > 0) f.armorTimer -= dt;
     if (f.flashTimer > 0) f.flashTimer -= dt;
     if (f.comboResetTimer > 0) {
       f.comboResetTimer -= dt;
@@ -1048,8 +1074,9 @@ class BossVersusMode {
       f.stateTimer -= dt;
       const progress = 1 - Math.max(0, f.stateTimer) / Math.max(0.05, f.stateDuration);
 
-      // Active hit frame window
-      if (!f.hitApplied && progress >= 0.34) {
+      // Active hit frame window (Analfabetus glitch teleport strikes snappily on arrival!)
+      const activeAt = (f.state === 'HEAVY' && f.id === 'ANALFABETUS') ? 0.22 : 0.34;
+      if (!f.hitApplied && progress >= activeAt) {
         f.hitApplied = true;
         if (f.state === 'LIGHT') this.performLightHit(f, opp);
         else if (f.state === 'HEAVY') this.performHeavyHit(f, opp);
@@ -1057,11 +1084,12 @@ class BossVersusMode {
       }
 
       // Snappy Street Fighter combo chain cancel (press Light near end of Light to chain hits 1->2->3!)
-      if (f.state === 'LIGHT' && progress >= 0.68 && justPressed('light') && f.comboStep < 3) {
+      if (f.state === 'LIGHT' && progress >= 0.64 && justPressed('light') && f.comboStep < 3) {
+        const lDur = f.id === 'COCO' ? 0.20 : 0.24;
         f.facing = opp.centerX >= f.centerX ? 1 : -1;
-        f.stateDuration = 0.24;
-        f.stateTimer = 0.24;
-        f.lightCd = 0.16;
+        f.stateDuration = lDur;
+        f.stateTimer = lDur;
+        f.lightCd = Math.max(0.14, (f.def.lightCd || 0.21) - 0.04);
         f.hitApplied = false;
         f.comboStep = (f.comboStep % 3) + 1;
         f.comboResetTimer = 0.95;
@@ -1105,15 +1133,16 @@ class BossVersusMode {
       }
       // Priority 3: LIGHT COMBO (3-hit chain!)
       else if (justPressed('light') && f.lightCd <= 0) {
+        const lDur = f.id === 'COCO' ? 0.21 : 0.25;
         f.facing = opp.centerX >= f.centerX ? 1 : -1;
         f.state = 'LIGHT';
-        f.stateDuration = 0.26;
-        f.stateTimer = 0.26;
-        f.lightCd = 0.22;
+        f.stateDuration = lDur;
+        f.stateTimer = lDur;
+        f.lightCd = f.def.lightCd || 0.21;
         f.hitApplied = false;
         f.comboStep = (f.comboStep % 3) + 1;
         f.comboResetTimer = 0.95;
-        f.vx = f.facing * (f.comboStep === 3 ? 6.5 : 3.2);
+        f.vx = f.facing * (f.comboStep === 3 ? 6.5 : 3.4);
         if (typeof audio !== 'undefined' && audio.playSwordSlash) audio.playSwordSlash(f.comboStep);
       }
       // Priority 4: HEAVY SPECIAL
@@ -1196,51 +1225,58 @@ class BossVersusMode {
 
   startHeavyMovement(f, opp) {
     if (f.id === 'KONG') {
-      if (f.onGround) { f.vy = -10.5; f.onGround = false; }
-      f.vx = f.facing * 7.2;
+      if (f.onGround) { f.vy = -8.6; f.onGround = false; }
+      f.vx = f.facing * 7.6;
+      f.armorTimer = 0.42; // Super Armor during Terremoto Slam!
       if (typeof audio !== 'undefined' && audio.playKongRoar) audio.playKongRoar();
     } else if (f.id === 'MECHAGODZILLA') {
-      f.vx = f.facing * 11.5;
+      f.vx = f.facing * 12.2;
+      f.armorTimer = 0.40; // Titanium Super Armor during Avanço Apex!
+      this.spawnBurst(f.centerX - f.facing * 45, f.centerY + 12, '#ff6b35', 14);
       if (typeof audio !== 'undefined' && audio.playMechaRoar) audio.playMechaRoar();
     } else if (f.id === 'GHIDORAH') {
-      if (f.onGround) { f.vy = -9.5; f.onGround = false; }
-      f.vx = f.facing * 12.2;
+      if (f.onGround) { f.vy = -8.8; f.onGround = false; }
+      f.vx = f.facing * 12.6;
+      this.spawnBurst(f.centerX, f.centerY, '#fde047', 12);
       if (typeof audio !== 'undefined' && audio.playGhidorahRoar) audio.playGhidorahRoar();
     } else if (f.id === 'COCO') {
-      f.vx = f.facing * 13.0;
+      f.vx = f.facing * 13.8;
+      this.spawnBurst(f.centerX, f.centerY, '#84cc16', 10);
       if (typeof audio !== 'undefined' && audio.playVenomRoar) audio.playVenomRoar();
     } else if (f.id === 'DOOM') {
-      f.shieldTimer = 1.05;
-      f.vx = f.facing * 2.5;
+      f.shieldTimer = 1.25; // Reflects enemy projectiles + blocks melee!
+      f.vx = f.facing * 2.4;
+      this.spawnBurst(f.centerX, f.centerY, '#22ff66', 12);
       if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
     } else if (f.id === 'ANALFABETUS') {
-      // Teleport behind opponent!
+      // Invulnerable Glitch Teleport right behind opponent!
+      f.invulnTimer = Math.max(f.invulnTimer, 0.22);
       this.spawnBurst(f.centerX, f.centerY, '#ec4899', 14);
-      const behindX = opp.centerX - opp.facing * 115 - f.width * 0.5;
+      const behindX = opp.centerX - opp.facing * 102 - f.width * 0.5;
       f.x = Math.max(28, Math.min(932 - f.width, behindX));
       f.facing = opp.centerX >= f.centerX ? 1 : -1;
-      f.vx = f.facing * 5.0;
+      f.vx = f.facing * 5.8;
       this.spawnBurst(f.centerX, f.centerY, '#fde047', 14);
       if (typeof audio !== 'undefined' && audio.playAnalfabetusGlitch) audio.playAnalfabetusGlitch();
     }
   }
 
   performLightHit(f, opp) {
-    const reach = f.id === 'MECHAGODZILLA' || f.id === 'GHIDORAH' ? 152 : 138;
+    const reach = f.id === 'MECHAGODZILLA' || f.id === 'GHIDORAH' ? 156 : (f.id === 'KONG' ? 148 : 140);
     this.attackArcs.push({
       x: f.centerX + f.facing * 52,
       y: f.centerY - 12,
       facing: f.facing,
-      radius: f.comboStep === 3 ? 66 : 48,
+      radius: f.comboStep === 3 ? 68 : 48,
       color: f.def.glow,
       life: 0.16,
       maxLife: 0.16
     });
     const dx = (opp.centerX - f.centerX) * f.facing;
     const dy = Math.abs(opp.centerY - f.centerY);
-    if (dx > -35 && dx < reach && dy < 130) {
+    if (dx > -35 && dx < reach && dy < 135) {
       const isFinisher = f.comboStep === 3;
-      const baseDmg = isFinisher ? 88 : 54;
+      const baseDmg = isFinisher ? (f.def.lightFinisher || 90) : (f.def.lightDmg || 54);
       const kbX = f.facing * (isFinisher ? 11.5 : 4.8);
       const kbY = isFinisher ? -8.5 : -1.5;
       this.applyHit(f, opp, baseDmg, kbX, kbY, isFinisher ? 0.06 : 0.03, isFinisher ? f.def.moves.light + '!' : null);
@@ -1252,43 +1288,70 @@ class BossVersusMode {
       x: f.centerX + f.facing * 64,
       y: f.centerY - 10,
       facing: f.facing,
-      radius: 78,
+      radius: 82,
       color: f.def.accent,
       life: 0.22,
       maxLife: 0.22
     });
+    let specialHitLanded = false;
+
     if (f.id === 'KONG') {
       // Ground slam shockwave!
-      this.triggerShake(12, 0.28);
+      this.triggerShake(13, 0.30);
       this.shockwaves.push({
         ownerNum: f.playerNum,
-        x: f.centerX + f.facing * 45,
+        x: f.centerX + f.facing * 48,
         y: f.groundY - 8,
-        vx: f.facing * 9.5,
-        radius: 36,
-        damage: 118,
+        vx: f.facing * 10.2,
+        radius: 44,
+        damage: 122,
         color: '#f97316',
-        life: 0.72,
+        life: 0.78,
         hit: false
       });
-      this.spawnBurst(f.centerX + f.facing * 40, f.groundY - 12, '#fbbf24', 18);
+      this.spawnBurst(f.centerX + f.facing * 40, f.groundY - 12, '#fbbf24', 20);
       if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
-    } else if (f.id === 'DOOM') {
-      // Lightning pillar near opponent
-      const lx = Math.max(60, Math.min(900, f.centerX + f.facing * 155));
-      this.lightningBolts.push({ x: lx, y: f.groundY, color: '#22ff66', life: 0.34, maxLife: 0.34 });
+    } else if (f.id === 'GHIDORAH') {
+      // Swoop drops 2 golden gravity lightning bolts along flight path!
+      for (let i = 0; i < 2; i++) {
+        const lx = Math.max(60, Math.min(900, f.centerX + f.facing * (70 + i * 95)));
+        this.lightningBolts.push({ x: lx, y: f.groundY, color: '#fde047', life: 0.34, maxLife: 0.34 });
+        if (!specialHitLanded && Math.abs(opp.centerX - lx) < 72) {
+          specialHitLanded = true;
+          this.applyHit(f, opp, 114, f.facing * 9.5, -7.5, 0.055, '⚡ RAIO DO DRAGÃO!');
+        }
+      }
       this.triggerShake(9, 0.22);
+    } else if (f.id === 'DOOM') {
+      // Smart-targeted Latverian Lightning tracks opponent within 280px!
+      const rawDist = (opp.centerX - f.centerX) * f.facing;
+      const targetOff = Math.max(70, Math.min(280, rawDist > 20 ? rawDist : 155));
+      const lx = Math.max(60, Math.min(900, f.centerX + f.facing * targetOff));
+      this.lightningBolts.push({ x: lx, y: f.groundY, color: '#22ff66', life: 0.36, maxLife: 0.36 });
+      this.triggerShake(10, 0.24);
       if (Math.abs(opp.centerX - lx) < 92) {
-        this.applyHit(f, opp, 112, f.facing * 8.5, -7.0, 0.055, '⚡ TROVÃO DE LATVÉRIA!');
+        specialHitLanded = true;
+        this.applyHit(f, opp, 118, f.facing * 8.5, -7.2, 0.055, '⚡ TROVÃO DE LATVÉRIA!');
       }
     }
 
-    // Melee heavy check for all bosses
-    const reach = 165;
-    const dx = (opp.centerX - f.centerX) * f.facing;
-    const dy = Math.abs(opp.centerY - f.centerY);
-    if (dx > -40 && dx < reach && dy < 135) {
-      this.applyHit(f, opp, 115, f.facing * 11, -7.5, 0.065, f.def.moves.heavy + '!');
+    // Melee heavy check for all bosses (skip double-hit if lightning already connected)
+    if (!specialHitLanded) {
+      const reach = f.id === 'ANALFABETUS' ? 178 : 168;
+      const dx = (opp.centerX - f.centerX) * f.facing;
+      const dy = Math.abs(opp.centerY - f.centerY);
+      if (dx > -45 && dx < reach && dy < 140) {
+        const prevHp = opp.hp;
+        const dmg = f.def.heavyDmg || 116;
+        this.applyHit(f, opp, dmg, f.facing * 11.2, -7.5, 0.065, f.def.moves.heavy + '!');
+        // Coco Ralado Symbiote Bite Lifesteal!
+        if (f.id === 'COCO' && opp.hp < prevHp && !opp.isBlocking && opp.shieldTimer <= 0) {
+          const heal = 45;
+          f.hp = Math.min(f.maxHp, f.hp + heal);
+          f.displayHp = Math.max(f.displayHp, f.hp);
+          this.addFloatingText(f.centerX, f.y - 24, `💚 +${heal} HP`, '#4ade80', 13);
+        }
+      }
     }
   }
 
@@ -1300,8 +1363,8 @@ class BossVersusMode {
       this.projectiles.push({
         ownerNum: f.playerNum,
         x: sx, y: sy - 28,
-        vx: f.facing * 10.5, vy: -4.2, gravity: 0.28,
-        radius: 26, damage: 105, color: '#a8a29e', kind: 'boulder', life: 2.2
+        vx: f.facing * 10.6, vy: -4.4, gravity: 0.28,
+        radius: 26, damage: 108, color: '#a8a29e', kind: 'boulder', bounces: 1, life: 2.5
       });
       if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(false);
     } else if (f.id === 'MECHAGODZILLA') {
@@ -1309,8 +1372,8 @@ class BossVersusMode {
         this.projectiles.push({
           ownerNum: f.playerNum,
           x: sx, y: sy + i * 24,
-          vx: f.facing * 12.2, vy: i * 1.1, gravity: 0,
-          radius: 13, damage: 46, color: '#ef4444', kind: 'missile', life: 1.8
+          vx: f.facing * 12.2, vy: i * 1.0, gravity: 0, homing: true,
+          radius: 13, damage: 46, color: '#ef4444', kind: 'missile', life: 1.9
         });
       }
       if (typeof audio !== 'undefined' && audio.playLaser) audio.playLaser();
@@ -1319,8 +1382,8 @@ class BossVersusMode {
         this.projectiles.push({
           ownerNum: f.playerNum,
           x: sx, y: sy - 10 + i * 20,
-          vx: f.facing * 13.0, vy: i * 1.7, gravity: 0,
-          radius: 14, damage: 48, color: '#fde047', kind: 'bolt', life: 1.8
+          vx: f.facing * 13.6, vy: i * 1.5, gravity: 0,
+          radius: 14, damage: 50, color: '#fde047', kind: 'bolt', life: 1.85
         });
       }
       if (typeof audio !== 'undefined' && audio.playGhidorahRoar) audio.playGhidorahRoar();
@@ -1329,8 +1392,8 @@ class BossVersusMode {
         this.projectiles.push({
           ownerNum: f.playerNum,
           x: sx + f.facing * i * 22, y: sy + (i === 0 ? -10 : 14),
-          vx: f.facing * 11.8, vy: 0, gravity: 0,
-          radius: 15, damage: 56, color: '#84cc16', kind: 'slime', life: 1.8
+          vx: f.facing * 12.4, vy: 0, gravity: 0,
+          radius: 15, damage: 58, color: '#84cc16', kind: 'slime', life: 1.85
         });
       }
       if (typeof audio !== 'undefined' && audio.playShoot) audio.playShoot();
@@ -1338,18 +1401,18 @@ class BossVersusMode {
       this.projectiles.push({
         ownerNum: f.playerNum,
         x: sx, y: sy,
-        vx: f.facing * 14.5, vy: 0, gravity: 0,
-        radius: 18, damage: 96, color: '#22ff66', kind: 'plasma', life: 1.8
+        vx: f.facing * 15.8, vy: 0, gravity: 0,
+        radius: 19, damage: 102, color: '#22ff66', kind: 'plasma', life: 1.8
       });
       if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
     } else {
-      const glyphs = ['✗', 'Я', '?'];
+      const glyphs = ['✗', 'Я', 'Ç'];
       for (let i = 0; i < 3; i++) {
         this.projectiles.push({
           ownerNum: f.playerNum,
           x: sx, y: sy - 20 + i * 22,
-          vx: f.facing * 11.5, vy: (i - 1) * 1.4, gravity: 0,
-          radius: 15, damage: 44, color: '#f43f5e', kind: 'glyph', glyph: glyphs[i], life: 1.9
+          vx: f.facing * 11.8, vy: (i - 1) * 1.4, gravity: 0, homing: true,
+          radius: 15, damage: 46, color: '#f43f5e', kind: 'glyph', glyph: glyphs[i], life: 2.0
         });
       }
       if (typeof audio !== 'undefined' && audio.playAnalfabetusGlitch) audio.playAnalfabetusGlitch();
@@ -1399,47 +1462,56 @@ class BossVersusMode {
       }
     } else if (f.id === 'MECHAGODZILLA' || f.id === 'DOOM') {
       const col = f.id === 'MECHAGODZILLA' ? '#ff2233' : '#22ff66';
+      // Fair chest-level beam height so giant Mecha hits nimble Dr. Doom cleanly!
+      const beamY = Math.max(f.centerY - 6, f.groundY - 72);
       this.superBeams.push({
         ownerNum: f.playerNum,
-        x: f.centerX + f.facing * 50,
-        y: f.centerY - 14,
+        x: f.centerX + f.facing * 48,
+        y: beamY,
         dir: f.facing,
         color: col,
-        life: 0.65,
-        maxLife: 0.65,
+        life: 0.68,
+        maxLife: 0.68,
         tickTimer: 0
       });
+      if (f.id === 'DOOM') {
+        // Doom's Super also calls 2 flanking arcane lightning bolts!
+        for (const off of [-60, 60]) {
+          const lx = Math.max(60, Math.min(900, opp.centerX + off));
+          this.lightningBolts.push({ x: lx, y: f.groundY, color: '#22ff66', life: 0.5, maxLife: 0.5 });
+        }
+      }
     } else if (f.id === 'GHIDORAH' || f.id === 'ANALFABETUS') {
       const col = f.id === 'GHIDORAH' ? '#fde047' : '#f43f5e';
       const centerTarget = Math.max(180, Math.min(780, opp.centerX));
       let boltHits = 0;
       for (let i = -2; i <= 2; i++) {
-        const lx = Math.max(60, Math.min(900, centerTarget + i * 66));
+        const lx = Math.max(60, Math.min(900, centerTarget + i * 68));
         this.lightningBolts.push({ x: lx, y: f.groundY, color: col, life: 0.58, maxLife: 0.58 });
-        if (Math.abs(opp.centerX - lx) < 76) boltHits++;
+        if (Math.abs(opp.centerX - lx) < 82) boltHits++;
       }
       if (boltHits > 0) {
-        const dmg = Math.min(245, 165 + boltHits * 35);
-        this.applyHit(f, opp, dmg, f.facing * 11, -10.5, 0.09, f.def.moves.superName);
+        const dmg = Math.min(250, 170 + boltHits * 35);
+        this.applyHit(f, opp, dmg, f.facing * 11.5, -10.5, 0.09, f.def.moves.superName);
       }
     } else if (f.id === 'COCO') {
-      // Symbiote cataclysm dash + ground spikes
-      f.vx = f.facing * 16;
+      // Symbiote cataclysm dash + ground spikes + heal boost!
+      f.vx = f.facing * 16.5;
       for (let i = 0; i < 4; i++) {
         this.shockwaves.push({
           ownerNum: f.playerNum,
           x: f.centerX + f.facing * (40 + i * 75),
           y: f.groundY - 10,
-          vx: f.facing * 10,
-          radius: 44,
-          damage: 78,
+          vx: f.facing * 11,
+          radius: 46,
+          damage: 82,
           color: '#84cc16',
-          life: 0.85,
+          life: 0.88,
           hit: false
         });
       }
-      if (Math.abs(opp.centerX - f.centerX) < 220) {
-        this.applyHit(f, opp, 150, f.facing * 12, -9.5, 0.08, '🥥 CATACLISMO!');
+      if (Math.abs(opp.centerX - f.centerX) < 230) {
+        this.applyHit(f, opp, 155, f.facing * 12, -9.5, 0.08, '🥥 CATACLISMO!');
       }
     }
     if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
@@ -1449,7 +1521,10 @@ class BossVersusMode {
     if (!defender || defender.isDead || defender.invulnTimer > 0) return;
 
     const blocked = defender.isBlocking || defender.shieldTimer > 0;
-    const dmg = blocked ? Math.max(8, Math.round(rawDamage * 0.25)) : Math.round(rawDamage);
+    const hasArmor = !blocked && defender.armorTimer > 0;
+    const dmg = blocked
+      ? Math.max(8, Math.round(rawDamage * 0.25))
+      : (hasArmor ? Math.max(12, Math.round(rawDamage * 0.65)) : Math.round(rawDamage));
 
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.damageTakenThisRound += dmg;
@@ -1463,6 +1538,11 @@ class BossVersusMode {
       defender.vx = Math.sign(kbX || attacker.facing) * 3.8;
       this.spawnBurst(defender.centerX - defender.facing * 26, defender.centerY, '#38bdf8', 10);
       this.addFloatingText(defender.centerX, defender.y - 16, `🛡️ BLOQUEOU! -${dmg}`, '#38bdf8', 13);
+      if (typeof audio !== 'undefined' && audio.playHit) audio.playHit();
+    } else if (hasArmor) {
+      // Super Armor absorbs hitstun and knockback!
+      this.spawnBurst(defender.centerX, defender.centerY - 10, '#fbbf24', 12);
+      this.addFloatingText(defender.centerX, defender.y - 18, `🛡️ ARMADURA! -${dmg}`, '#fbbf24', 13);
       if (typeof audio !== 'undefined' && audio.playHit) audio.playHit();
     } else {
       defender.state = 'HURT';
@@ -1517,18 +1597,42 @@ class BossVersusMode {
       const att = p.ownerNum === 1 ? this.f1 : this.f2;
       const def = p.ownerNum === 1 ? this.f2 : this.f1;
 
-      // Subtle vertical homing for Analfabetus error glyphs
-      if (p.kind === 'glyph' && def && !def.isDead) {
+      // Subtle vertical homing for Mecha missiles & Analfabetus error glyphs
+      if (p.homing && def && !def.isDead) {
         const dy = def.centerY - p.y;
-        p.vy += Math.sign(dy) * 0.14 * dt * 60;
-        p.vy = Math.max(-4.2, Math.min(4.2, p.vy));
+        const accel = p.kind === 'missile' ? 0.11 : 0.16;
+        p.vy += Math.sign(dy) * accel * dt * 60;
+        p.vy = Math.max(-4.5, Math.min(4.5, p.vy));
+      }
+
+      // Kong's Giant Boulder bounces once on the arena floor with rock sparks!
+      const floorY = (def ? def.groundY : 468) - p.radius * 0.6;
+      if (p.kind === 'boulder' && p.bounces > 0 && p.y >= floorY && p.vy > 0) {
+        p.y = floorY;
+        p.vy = -7.2;
+        p.bounces--;
+        this.spawnBurst(p.x, floorY + 8, '#a8a29e', 10);
+        this.triggerShake(5, 0.12);
       }
 
       if (def && !def.isDead &&
         p.x + p.radius > def.x && p.x - p.radius < def.x + def.width &&
         p.y + p.radius > def.y && p.y - p.radius < def.y + def.height) {
+        // Dr. Doom's Arcane Shield REFLECTS incoming enemy projectiles right back!
+        if (def.shieldTimer > 0 && !p.reflected) {
+          p.ownerNum = def.playerNum;
+          p.vx = -p.vx * 1.18;
+          p.vy = -p.vy * 0.5;
+          p.reflected = true;
+          p.color = '#22ff66';
+          p.life = Math.max(p.life, 1.4);
+          this.spawnBurst(p.x, p.y, '#22ff66', 14);
+          this.addFloatingText(def.centerX, def.y - 20, '⚡ REFLETIU!', '#22ff66', 14);
+          if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
+          continue;
+        }
         this.applyHit(att, def, p.damage, Math.sign(p.vx) * 6.5, -3.5, 0.035);
-        this.spawnBurst(p.x, p.y, p.color, 10);
+        this.spawnBurst(p.x, p.y, p.color, p.kind === 'slime' ? 16 : 10);
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -1567,7 +1671,7 @@ class BossVersusMode {
         const att = b.ownerNum === 1 ? this.f1 : this.f2;
         const def = b.ownerNum === 1 ? this.f2 : this.f1;
         const inDir = (def.centerX - b.x) * b.dir > -30;
-        const inY = Math.abs(def.centerY - b.y) < 115;
+        const inY = Math.abs(def.centerY - b.y) < 135;
         if (inDir && inY) {
           this.applyHit(att, def, 58, b.dir * 5.2, -2.0, 0.025);
         }
@@ -2104,6 +2208,9 @@ class BossVersusMode {
 
     if (f.flashTimer > 0) {
       ctx.filter = 'brightness(2.3) saturate(0.35)';
+    } else if (f.armorTimer > 0 && !f.isDead) {
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 22;
     } else if (f.superMeter >= 100 && !f.isDead) {
       ctx.shadowColor = f.def.glow;
       ctx.shadowBlur = 16 + Math.sin(this.matchTime * 10) * 6;
