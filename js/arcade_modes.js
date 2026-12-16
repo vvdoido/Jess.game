@@ -517,7 +517,7 @@ function getCoupleSprite(variant, pose) {
   if (!COUPLE_SPRITE_CACHE[key]) {
     const img = new Image();
     img.decoding = 'async';
-    img.src = `assets/couple_victory/${key}.png`;
+    img.src = `assets/couple_victory/${key}.png?v=3.5.1`;
     COUPLE_SPRITE_CACHE[key] = img;
   }
   return COUPLE_SPRITE_CACHE[key];

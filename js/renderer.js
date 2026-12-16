@@ -19,13 +19,13 @@ class GameRenderer {
       2: ['symbiote_city', 'latveria', 'ruined_library']
     };
 
-    const createLazySpriteSet = (basePath, keys) => {
+    const createLazySpriteSet = (basePath, keys, query = '') => {
       const set = { loaded: false, _requested: false, _images: [] };
       keys.forEach(k => {
         const img = new Image();
         img.decoding = 'async';
         set[k] = img;
-        set._images.push({ key: k, img, src: `${basePath}/${k}.png` });
+        set._images.push({ key: k, img, src: `${basePath}/${k}.png${query}` });
       });
       set._load = () => {
         if (set._requested) return;
@@ -148,8 +148,8 @@ class GameRenderer {
     // Core gameplay sprites (small footprint, needed immediately across both maps)
     this.claudioSprites = createLazySpriteSet('assets/claudio_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
     this.jessicaSprites = createLazySpriteSet('assets/jessica_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
-    this.claudioClassicSprites = createLazySpriteSet('assets/claudio_classic_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch']);
-    this.jessicaClassicSprites = createLazySpriteSet('assets/jessica_classic_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot']);
+    this.claudioClassicSprites = createLazySpriteSet('assets/claudio_classic_sprites', ['idle', 'run1', 'run2', 'jump', 'slash1', 'slash2', 'tornado', 'crouch'], '?v=3.5.1');
+    this.jessicaClassicSprites = createLazySpriteSet('assets/jessica_classic_sprites', ['idle', 'run1', 'run2', 'jump', 'shoot', 'snipe', 'aim_up', 'aim_up_shoot'], '?v=3.5.1');
     this.studentSprites = createLazySpriteSet('assets/students', ['leo_1', 'leo_2', 'bia_1', 'bia_2', 'gabi_1', 'gabi_2']);
     this.petSprites = createLazySpriteSet('assets/pets', ['persa_1', 'persa_2', 'poodle_1', 'poodle_2', 'laranja_1', 'laranja_2']);
     this.enemySprites = createLazySpriteSet('assets/enemies', [

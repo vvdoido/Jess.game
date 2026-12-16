@@ -185,7 +185,7 @@ const BOSS_INTRO_HEROES = {
     title: 'MACHADO LEVIATÃ',
     color: '#fb923c',
     bgDark: '#240c05',
-    portrait: 'assets/portraits/claudio_classic.jpg',
+    portrait: 'assets/portraits/claudio_classic.jpg?v=3.5.1',
     fallbackSprite: (r) => r.claudioSprites && r.claudioSprites.idle
   },
   jessica: {
