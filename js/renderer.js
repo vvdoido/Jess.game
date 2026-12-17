@@ -13,12 +13,15 @@ class GameRenderer {
     this._gradCache = new WeakMap();
     this._map1BossesRequested = false;
     this._map2BossesRequested = false;
+    this._trackedImages = [];
+    this._trackedImgSet = new WeakSet();
 
     this.mapSectorKeys = {
       1: ['tokyo', 'brazil', 'europe', 'egypt', 'newyork'],
       2: ['symbiote_city', 'latveria', 'ruined_library']
     };
 
+    const self = this;
     const createLazySpriteSet = (basePath, keys, query = '') => {
       const set = { loaded: false, _requested: false, _images: [] };
       keys.forEach(k => {
@@ -28,22 +31,21 @@ class GameRenderer {
         set._images.push({ key: k, img, src: `${basePath}/${k}.png${query}` });
       });
       set._load = () => {
-        if (set._requested) return;
         set._requested = true;
-        let count = 0;
-        const total = set._images.length;
-        if (total === 0) {
+        if (set._images.length === 0) {
           set.loaded = true;
           return;
         }
-        const onDone = () => {
-          count++;
-          if (count >= total) set.loaded = true;
-        };
         set._images.forEach(entry => {
-          entry.img.onload = onDone;
-          entry.img.onerror = onDone;
-          entry.img.src = entry.src;
+          if (self._isImgReady(entry.img)) {
+            set.loaded = true;
+            return;
+          }
+          if (!entry.img._loading || entry.img._failed) {
+            self._loadImageResilient(entry.img, entry.src, () => {
+              set.loaded = true;
+            });
+          }
         });
       };
       return set;
@@ -220,6 +222,12 @@ class GameRenderer {
     ['tokyo', 'symbiote_city'].forEach(k => this.ensureSectorBackgroundImage(k));
 
     if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        this.retryFailedAssets();
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'WARM_OFFLINE_ASSETS' });
+        }
+      });
       if (!this.isMobile) {
         // Desktop has plenty of RAM/bandwidth: gently warm all backgrounds & bosses after first paint
         setTimeout(() => {
@@ -227,6 +235,13 @@ class GameRenderer {
           this.ensureMapBossSprites(1);
           this.ensureMapBossSprites(2);
         }, 900);
+      } else {
+        // Mobile: once idle after initial paint, tell Service Worker to politely warm offline cache in batches of 4
+        setTimeout(() => {
+          if (navigator.onLine !== false && navigator.serviceWorker && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'WARM_OFFLINE_ASSETS' });
+          }
+        }, 3500);
       }
     }
 
@@ -266,11 +281,118 @@ class GameRenderer {
     return vid;
   }
 
+  _isImgReady(img) {
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  }
+
+  _loadImageResilient(img, src, onReady = null) {
+    if (!img || !src) return;
+    img._canonicalSrc = src;
+    if (onReady) img._onReadyCb = onReady;
+    if (!this._trackedImgSet.has(img)) {
+      this._trackedImgSet.add(img);
+      this._trackedImages.push(img);
+    }
+    if (this._isImgReady(img)) {
+      img._failed = false;
+      img._loading = false;
+      if (img._onReadyCb) img._onReadyCb(img);
+      return;
+    }
+    img._failed = false;
+    img._loading = true;
+    img.decoding = 'async';
+    img.onload = () => {
+      img._failed = false;
+      img._loading = false;
+      img._retries = 0;
+      if (img._retryTimer) {
+        clearTimeout(img._retryTimer);
+        img._retryTimer = null;
+      }
+      if (img._onReadyCb) img._onReadyCb(img);
+    };
+    img.onerror = () => {
+      img._failed = true;
+      img._loading = false;
+      const attempt = (img._retries || 0) + 1;
+      img._retries = attempt;
+      if (attempt <= 3 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        const delay = attempt === 1 ? 1400 : (attempt === 2 ? 3500 : 7500);
+        if (img._retryTimer) clearTimeout(img._retryTimer);
+        img._retryTimer = setTimeout(() => {
+          img._retryTimer = null;
+          if (!this._isImgReady(img) && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+            this._loadImageResilient(img, img._canonicalSrc, img._onReadyCb);
+          }
+        }, delay);
+      }
+    };
+    // Clear previous broken src before reassigning so browsers actually re-attempt the request
+    if (img.getAttribute('src') === src) {
+      img.removeAttribute('src');
+    }
+    img.src = src;
+  }
+
+  retryFailedAssets() {
+    if (!this._trackedImages || !this._trackedImages.length) return;
+    for (let i = 0; i < this._trackedImages.length; i++) {
+      const img = this._trackedImages[i];
+      if (!img || this._isImgReady(img) || !img._canonicalSrc) continue;
+      if (!img._loading || img._failed) {
+        img._retries = 0;
+        this._loadImageResilient(img, img._canonicalSrc, img._onReadyCb);
+      }
+    }
+  }
+
+  _pickReadyImage(preferred, setOrList, priorityKeys = null) {
+    if (this._isImgReady(preferred)) return preferred;
+    if (!setOrList) return null;
+    if (Array.isArray(setOrList)) {
+      for (let i = 0; i < setOrList.length; i++) {
+        if (this._isImgReady(setOrList[i])) return setOrList[i];
+      }
+      return null;
+    }
+    const keysToTry = priorityKeys || ['idle', 'idle_1', 'battle_pose', 'roaring_stand', 'walk1', 'walk_1', 'soldier_1'];
+    for (let i = 0; i < keysToTry.length; i++) {
+      const val = setOrList[keysToTry[i]];
+      if (Array.isArray(val)) {
+        for (let j = 0; j < val.length; j++) {
+          if (this._isImgReady(val[j])) return val[j];
+        }
+      } else if (this._isImgReady(val)) {
+        return val;
+      }
+    }
+    if (Array.isArray(setOrList._images)) {
+      for (let i = 0; i < setOrList._images.length; i++) {
+        if (this._isImgReady(setOrList._images[i].img)) return setOrList._images[i].img;
+      }
+      return null;
+    }
+    const keys = Object.keys(setOrList);
+    for (let i = 0; i < keys.length; i++) {
+      const val = setOrList[keys[i]];
+      if (Array.isArray(val)) {
+        for (let j = 0; j < val.length; j++) {
+          if (this._isImgReady(val[j])) return val[j];
+        }
+      } else if (this._isImgReady(val)) {
+        return val;
+      }
+    }
+    return null;
+  }
+
   ensureSectorBackgroundImage(key) {
     const img = this.stageBackgrounds && this.stageBackgrounds[key];
     if (!img) return null;
-    if (!img.getAttribute('src') && this._bgSources && this._bgSources[key]) {
-      img.src = this._bgSources[key];
+    const src = this._bgSources && this._bgSources[key];
+    if (src && !this._isImgReady(img) && (!img._loading || img._failed)) {
+      this._loadImageResilient(img, src);
     }
     return img;
   }
@@ -281,100 +403,113 @@ class GameRenderer {
     }
   }
 
-  ensureMapBossSprites(mapId) {
-    this.ensureThorSprites();
-    if (mapId === 2) {
-      if (this._map2BossesRequested) return;
-      this._map2BossesRequested = true;
+  ensureBossById(bossId) {
+    const id = String(bossId || '').toUpperCase();
+    if (id === 'THOR') {
+      this.ensureThorSprites();
+      return;
+    }
+    if (id === 'COCO' || id === 'VENOM') {
       if (this.cocoSprites && this.cocoSprites._load) this.cocoSprites._load();
+      return;
+    }
+    if (id === 'DOOM') {
       if (this.doomSprites && this.doomSprites._load) this.doomSprites._load();
+      return;
+    }
+    if (id === 'ANALFABETUS') {
       if (this.analfabetusSprites && this.analfabetusSprites._load) this.analfabetusSprites._load();
       return;
     }
-
-    if (this._map1BossesRequested) return;
-    this._map1BossesRequested = true;
-
-    if (this.mechaSprites && !this.mechaSprites._requested) {
-      this.mechaSprites._requested = true;
-      const mechaFiles = {
-        idle: 'assets/mecha_hd/idle.png?v=3.7.0',
-        walk1: 'assets/mecha_hd/walk1.png?v=3.7.0',
-        walk2: 'assets/mecha_hd/walk2.png?v=3.7.0',
-        punch1: 'assets/mecha_hd/punch1.png?v=3.7.0',
-        punch2: 'assets/mecha_hd/punch2.png?v=3.7.0',
-        hurt: 'assets/mecha_hd/hurt.png?v=3.7.0',
-        jet_charge: 'assets/mecha_hd/jet_charge.png?v=3.7.0',
-        missiles: 'assets/mecha_hd/missiles.png?v=3.7.0',
-        proton_scream: 'assets/mecha_hd/proton_scream.png?v=3.7.0',
-        jump: 'assets/mecha_hd/jump.png?v=3.7.0',
-        block: 'assets/mecha_hd/block.png?v=3.7.0',
-        death: 'assets/mecha_hd/death.png?v=3.7.0'
-      };
-      this.mechaSprites.stance = this.mechaSprites.block;
-      this.mechaSprites.aim = this.mechaSprites.missiles;
-      this.mechaSprites.laser = this.mechaSprites.proton_scream;
-      let mCount = 0;
-      const mKeys = Object.keys(mechaFiles);
-      const onMechaDone = () => {
-        mCount++;
-        if (mCount >= mKeys.length) this.mechaSprites.loaded = true;
-      };
-      mKeys.forEach(k => {
-        const img = this.mechaSprites[k];
-        img.decoding = 'async';
-        img.onload = onMechaDone;
-        img.onerror = onMechaDone;
-        img.src = mechaFiles[k];
-      });
-    }
-
-    if (this.ghidorahSprites && !this.ghidorahSprites._requested) {
-      this.ghidorahSprites._requested = true;
-      const ghidorahKeys = Object.keys(this.ghidorahSprites).filter(k => k !== 'loaded' && k !== '_requested');
-      let gCount = 0;
-      const onGhidorahDone = () => {
-        gCount++;
-        if (gCount >= ghidorahKeys.length) this.ghidorahSprites.loaded = true;
-      };
-      ghidorahKeys.forEach(k => {
-        const img = this.ghidorahSprites[k];
-        img.decoding = 'async';
-        img.onload = onGhidorahDone;
-        img.onerror = onGhidorahDone;
-        img.src = `assets/ghidorah/${k}.png`;
-      });
-    }
-
-    if (this.kongSprites && !this.kongSprites._requested) {
-      this.kongSprites._requested = true;
-      const manifest = this._kongHdManifest || {};
-      const totalKongFrames = Object.values(manifest).reduce((a, b) => a + b.length, 0) + 1;
-      let kCount = 0;
-      const onKongDone = () => {
-        kCount++;
-        if (kCount >= totalKongFrames) this.kongSprites.loaded = true;
-      };
-      const bImg = this.kongSprites.boulder;
-      if (bImg) {
-        bImg.decoding = 'async';
-        bImg.onload = onKongDone;
-        bImg.onerror = onKongDone;
-        bImg.src = 'assets/kong/boulder.png';
-      } else {
-        onKongDone();
+    if (id === 'MECHA' || id === 'MECHAGODZILLA') {
+      if (this.mechaSprites) {
+        this.mechaSprites._requested = true;
+        const mechaFiles = {
+          idle: 'assets/mecha_hd/idle.png?v=3.7.0',
+          walk1: 'assets/mecha_hd/walk1.png?v=3.7.0',
+          walk2: 'assets/mecha_hd/walk2.png?v=3.7.0',
+          punch1: 'assets/mecha_hd/punch1.png?v=3.7.0',
+          punch2: 'assets/mecha_hd/punch2.png?v=3.7.0',
+          hurt: 'assets/mecha_hd/hurt.png?v=3.7.0',
+          jet_charge: 'assets/mecha_hd/jet_charge.png?v=3.7.0',
+          missiles: 'assets/mecha_hd/missiles.png?v=3.7.0',
+          proton_scream: 'assets/mecha_hd/proton_scream.png?v=3.7.0',
+          jump: 'assets/mecha_hd/jump.png?v=3.7.0',
+          block: 'assets/mecha_hd/block.png?v=3.7.0',
+          death: 'assets/mecha_hd/death.png?v=3.7.0'
+        };
+        this.mechaSprites.stance = this.mechaSprites.block;
+        this.mechaSprites.aim = this.mechaSprites.missiles;
+        this.mechaSprites.laser = this.mechaSprites.proton_scream;
+        Object.keys(mechaFiles).forEach(k => {
+          const img = this.mechaSprites[k];
+          if (this._isImgReady(img)) {
+            this.mechaSprites.loaded = true;
+          } else if (!img._loading || img._failed) {
+            this._loadImageResilient(img, mechaFiles[k], () => {
+              this.mechaSprites.loaded = true;
+            });
+          }
+        });
       }
-      Object.keys(manifest).forEach(animName => {
-        const files = manifest[animName];
-        const arr = this.kongSprites[animName] || [];
-        for (let i = 0; i < arr.length; i++) {
-          const img = arr[i];
-          img.onload = onKongDone;
-          img.onerror = onKongDone;
-          img.src = `assets/kong_hd/${files[i]}.png`;
-        }
-      });
+      return;
     }
+    if (id === 'GHIDORAH') {
+      if (this.ghidorahSprites) {
+        this.ghidorahSprites._requested = true;
+        const ghidorahKeys = Object.keys(this.ghidorahSprites).filter(k => k !== 'loaded' && k !== '_requested');
+        ghidorahKeys.forEach(k => {
+          const img = this.ghidorahSprites[k];
+          if (this._isImgReady(img)) {
+            this.ghidorahSprites.loaded = true;
+          } else if (!img._loading || img._failed) {
+            this._loadImageResilient(img, `assets/ghidorah/${k}.png`, () => {
+              this.ghidorahSprites.loaded = true;
+            });
+          }
+        });
+      }
+      return;
+    }
+    if (id === 'KONG' || id === 'KINGKONG') {
+      if (this.kongSprites) {
+        this.kongSprites._requested = true;
+        const manifest = this._kongHdManifest || {};
+        const bImg = this.kongSprites.boulder;
+        if (bImg && !this._isImgReady(bImg) && (!bImg._loading || bImg._failed)) {
+          this._loadImageResilient(bImg, 'assets/kong/boulder.png');
+        }
+        Object.keys(manifest).forEach(animName => {
+          const files = manifest[animName];
+          const arr = this.kongSprites[animName] || [];
+          for (let i = 0; i < arr.length; i++) {
+            const img = arr[i];
+            if (this._isImgReady(img)) {
+              this.kongSprites.loaded = true;
+            } else if (!img._loading || img._failed) {
+              this._loadImageResilient(img, `assets/kong_hd/${files[i]}.png`, () => {
+                this.kongSprites.loaded = true;
+              });
+            }
+          }
+        });
+      }
+    }
+  }
+
+  ensureMapBossSprites(mapId) {
+    this.ensureThorSprites();
+    if (mapId === 2) {
+      this._map2BossesRequested = true;
+      this.ensureBossById('COCO');
+      this.ensureBossById('DOOM');
+      this.ensureBossById('ANALFABETUS');
+      return;
+    }
+    this._map1BossesRequested = true;
+    this.ensureBossById('MECHA');
+    this.ensureBossById('GHIDORAH');
+    this.ensureBossById('KONG');
   }
 
   _internalBgHeight(targetH = 540) {
@@ -2034,6 +2169,8 @@ class GameRenderer {
         else { img = s.idle; frameKey = 'idle'; }
       }
 
+      const activeHeroSet = (charId === 'claudio') ? activeClaudioSet : activeJessicaSet;
+      img = this._pickReadyImage(img, activeHeroSet, ['idle', 'run1', 'run2', 'jump']);
       if (img && img.complete && img.naturalWidth > 0) {
         ctx.save();
         let scaleX = p.facing || 1;
@@ -3627,6 +3764,16 @@ class GameRenderer {
         targetH = 62;
       }
 
+      img = this._pickReadyImage(
+        img,
+        s,
+        e.type === 'beast' ? ['beast_1', 'beast_2', 'soldier_1']
+          : e.type === 'drone' ? ['drone_1', 'drone_2', 'soldier_1']
+          : e.type === 'shield' ? ['shield_1', 'shield_2', 'soldier_1']
+          : e.type === 'rocket_trooper' ? ['rocket_1', 'rocket_2', 'soldier_1']
+          : ['soldier_1', 'soldier_2']
+      );
+
       if (img && img.complete && img.naturalWidth > 0) {
         ctx.save();
         if (e.flashTimer > 0) {
@@ -4155,7 +4302,8 @@ class GameRenderer {
       const elapsed = 2.0 - (boss.deathTimer || 0);
       frameIdx = Math.min(total, Math.max(1, Math.floor(elapsed * 3.0) + 1));
     }
-    const img = s ? s[`${anim}_${frameIdx}`] : null;
+    const rawImg = s ? s[`${anim}_${frameIdx}`] : null;
+    const img = this._pickReadyImage(rawImg, s, ['idle_1', 'idle_2', 'walk_1']);
 
     if (!boss.isDead && boss.phase >= 2) {
       ctx.save();
@@ -4245,6 +4393,8 @@ class GameRenderer {
       }
     }
 
+    img = this._pickReadyImage(img, s, ['idle', 'walk1', 'hover']);
+
     ctx.save();
     ctx.scale(boss.facing === -1 ? -1 : 1, 1);
     if (img && img.complete && img.naturalWidth > 0) {
@@ -4321,6 +4471,8 @@ class GameRenderer {
       }
       ctx.restore();
     }
+
+    img = this._pickReadyImage(img, s, ['idle', 'idle2', 'attack']);
 
     ctx.save();
     ctx.scale(boss.facing === -1 ? -1 : 1, 1);
@@ -4495,14 +4647,17 @@ class GameRenderer {
       }
 
 
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      const spriteH = (boss.isDead || boss.hp <= 0) ? 148 : 262;
-      const aspect = (currentSprite.naturalWidth && currentSprite.naturalHeight)
-        ? (currentSprite.naturalWidth / currentSprite.naturalHeight)
-        : 1.04;
-      const spriteW = Math.round(spriteH * aspect);
-      ctx.drawImage(currentSprite, -Math.round(spriteW * 0.54), boss.height / 2 - spriteH, spriteW, spriteH);
+      currentSprite = this._pickReadyImage(currentSprite, this.mechaSprites, ['idle', 'walk1', 'walk2', 'block']);
+      if (currentSprite) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        const spriteH = (boss.isDead || boss.hp <= 0) ? 148 : 262;
+        const aspect = (currentSprite.naturalWidth && currentSprite.naturalHeight)
+          ? (currentSprite.naturalWidth / currentSprite.naturalHeight)
+          : 1.04;
+        const spriteW = Math.round(spriteH * aspect);
+        ctx.drawImage(currentSprite, -Math.round(spriteW * 0.54), boss.height / 2 - spriteH, spriteW, spriteH);
+      }
 
 
       const eyeX = 56;
@@ -4753,6 +4908,7 @@ class GameRenderer {
       }
     }
 
+    currentSprite = this._pickReadyImage(currentSprite, s, ['battle_pose', 'roaring_stand', 'fly_1', 'walk_1']);
     if (currentSprite && currentSprite.width > 0) {
       ctx.imageSmoothingEnabled = false;
       const auraIntensity = (boss.phase === 3 ? 38 : (boss.phase === 2 ? 22 : 12)) + Math.sin(boss.animTime * 8) * 6;
@@ -5208,7 +5364,7 @@ class GameRenderer {
 
       frameIndex = Math.max(0, Math.min(spriteArray.length - 1, frameIndex));
 
-      const sprite = spriteArray[frameIndex];
+      const sprite = this._pickReadyImage(spriteArray[frameIndex], this.kongSprites, ['idle', 'walk', 'roar']);
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
         const targetH = Math.round((boss.height || 205) * 1.02);
         const scale = targetH / Math.max(1, sprite.naturalHeight || sprite.height);

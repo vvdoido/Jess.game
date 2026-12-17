@@ -444,8 +444,17 @@ class BossVersusMode {
     if (!this.portraitCache[path]) {
       const img = new Image();
       img.decoding = 'async';
-      img.src = path;
       this.portraitCache[path] = img;
+      if (typeof renderer !== 'undefined' && renderer._loadImageResilient) {
+        renderer._loadImageResilient(img, path);
+      } else {
+        img.src = path;
+      }
+    } else {
+      const img = this.portraitCache[path];
+      if (img._failed && !img._loading && typeof renderer !== 'undefined' && renderer._loadImageResilient) {
+        renderer._loadImageResilient(img, path);
+      }
     }
     return this.portraitCache[path];
   }
@@ -545,9 +554,16 @@ class BossVersusMode {
 
   openSelectModal(game) {
     this.bindListeners(game);
-    if (typeof renderer !== 'undefined' && renderer.ensureMapBossSprites) {
-      renderer.ensureMapBossSprites(1);
-      renderer.ensureMapBossSprites(2);
+    if (typeof renderer !== 'undefined') {
+      if (renderer.ensureBossById) {
+        // Prioritize ONLY the currently selected fighters first so 4G isn't flooded with 125 requests!
+        renderer.ensureBossById(this.p1BossId);
+        renderer.ensureBossById(this.p2BossId);
+      }
+      if (!renderer.isMobile && renderer.ensureMapBossSprites) {
+        renderer.ensureMapBossSprites(1);
+        renderer.ensureMapBossSprites(2);
+      }
     }
     VERSUS_BOSS_ROSTER.forEach(b => this.getPortrait(b.portrait));
     VERSUS_ARENAS.forEach(a => this.getPortrait(a.bgPath));
@@ -630,6 +646,10 @@ class BossVersusMode {
 
     const b1 = this.getDef(this.p1BossId);
     const b2 = this.getDef(this.p2BossId);
+    if (typeof renderer !== 'undefined' && renderer.ensureBossById) {
+      renderer.ensureBossById(this.p1BossId);
+      renderer.ensureBossById(this.p2BossId);
+    }
 
     // 1. Update Cyber Classica Matchup Ribbon
     const matchupEl = document.getElementById('cc-matchup-ribbon');
@@ -738,9 +758,15 @@ class BossVersusMode {
     const g = this.gameRef;
     if (!g) return;
 
-    if (typeof renderer !== 'undefined' && renderer.ensureMapBossSprites) {
-      renderer.ensureMapBossSprites(1);
-      renderer.ensureMapBossSprites(2);
+    if (typeof renderer !== 'undefined') {
+      if (renderer.ensureBossById) {
+        // Prioritize active fighters' sprites first (only ~20 files instead of 125 on 4G!)
+        renderer.ensureBossById(this.p1BossId);
+        renderer.ensureBossById(this.p2BossId);
+      } else if (renderer.ensureMapBossSprites) {
+        renderer.ensureMapBossSprites(1);
+        renderer.ensureMapBossSprites(2);
+      }
     }
 
     // Hide all overlays & standard campaign HUD
@@ -2932,7 +2958,23 @@ class BossVersusMode {
     ctx.fill();
     ctx.restore();
 
-    const img = this.getBossSpriteImage(f);
+    let img = this.getBossSpriteImage(f);
+    if (typeof renderer !== 'undefined' && renderer._pickReadyImage) {
+      const setMap = {
+        KONG: renderer.kongSprites,
+        MECHAGODZILLA: renderer.mechaSprites,
+        GHIDORAH: renderer.ghidorahSprites,
+        COCO: renderer.cocoSprites,
+        DOOM: renderer.doomSprites,
+        ANALFABETUS: renderer.analfabetusSprites,
+        THOR: renderer.thorSprites
+      };
+      const bossSet = setMap[f.id];
+      img = renderer._pickReadyImage(img, bossSet);
+      if (!img && renderer.ensureBossById) {
+        renderer.ensureBossById(f.id);
+      }
+    }
 
     // Subtle 3D wet/polished floor reflection right under each fighter!
     const arenaCfg = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length];
@@ -3017,8 +3059,25 @@ class BossVersusMode {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, -drawW * 0.5, -targetH, drawW, targetH);
     } else {
-      ctx.fillStyle = f.def.accent;
-      ctx.fillRect(-f.width * 0.4, -f.height, f.width * 0.8, f.height);
+      // Graceful neon portrait badge fallback ONLY if zero frames of this fighter loaded yet (never a raw flat block!)
+      const pImg = this.getPortrait(f.def.portrait);
+      const bw = Math.round(f.width * 0.92);
+      const bh = Math.round(f.height * 0.96);
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 13, 30, 0.88)';
+      ctx.strokeStyle = f.def.accent || '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-bw * 0.5, -bh, bw, bh, 12);
+      ctx.fill();
+      if (pImg && pImg.complete && pImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.clip();
+        ctx.drawImage(pImg, -bw * 0.5, -bh, bw, bh);
+        ctx.restore();
+      }
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
 
