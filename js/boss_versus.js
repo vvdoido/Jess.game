@@ -368,6 +368,7 @@ class BossVersusMode {
     this.superFreezeTimer = 0;
     this.superFreezeFighter = null;
     this.superFreezeName = '';
+    this.kongSuperSeq = null;
     this.matchTime = 0;
 
     this.keys = {};
@@ -753,6 +754,7 @@ class BossVersusMode {
     this.shakeTime = 0;
     this.superFreezeTimer = 0;
     this.superFreezeFighter = null;
+    this.kongSuperSeq = null;
   }
 
   startRoundBanner() {
@@ -764,6 +766,7 @@ class BossVersusMode {
   exitToSelect() {
     this.active = false;
     this.phase = 'IDLE';
+    this.kongSuperSeq = null;
     this._setMobileFighterLabels(false);
     const exitBtn = document.getElementById('bv-exit-btn');
     if (exitBtn) exitBtn.style.display = 'none';
@@ -1090,6 +1093,17 @@ class BossVersusMode {
     // FIGHT PHASE
     if (this.hitStop > 0) {
       this.hitStop = Math.max(0, this.hitStop - clampedDt);
+      return;
+    }
+
+    // Cinematic Kong Tower-Dive Super Sequence (Stun Punch -> Climb Building -> Roar -> Dive Smash!)
+    if (this.kongSuperSeq) {
+      this.updateKongSuper(clampedDt);
+      this.updateShockwaves(clampedDt);
+      this.updateDisplayHp(clampedDt);
+      if (!this.kongSuperSeq && (this.f1.hp <= 0 || this.f2.hp <= 0)) {
+        this.triggerRoundKO();
+      }
       return;
     }
 
@@ -1633,25 +1647,28 @@ class BossVersusMode {
     this.triggerShake(18, 0.5);
 
     if (f.id === 'KONG') {
-      // Leap slam + triple seismic waves!
-      f.x = Math.max(30, Math.min(930 - f.width, opp.centerX - f.facing * 105 - f.width * 0.5));
-      this.spawnBurst(f.centerX, f.groundY - 20, '#f97316', 32);
-      for (let i = 0; i < 3; i++) {
-        this.shockwaves.push({
-          ownerNum: f.playerNum,
-          x: f.centerX + f.facing * (35 + i * 50),
-          y: f.groundY - 12,
-          vx: f.facing * (11.5 + i * 2.0),
-          radius: 50,
-          damage: 96,
-          color: i % 2 === 0 ? '#f97316' : '#fde047',
-          life: 0.9,
-          hit: false
-        });
-      }
-      if (Math.abs(opp.centerX - f.centerX) < 190) {
-        this.applyHit(f, opp, 155, f.facing * 13, -11, 0.09, '🦍 FÚRIA DO REI!');
-      }
+      // Cinematic Kong Super: Stun Punch -> Rival stunned in place -> Kong climbs skyscraper -> Meteor Dive Smash!
+      const towerX = opp.centerX >= 480 ? 118 : 842;
+      this.projectiles = []; // Clear stray projectiles during cinematic Super
+      f.invulnTimer = 3.2;
+      f.state = 'LIGHT';
+      f.comboStep = 3;
+      this.kongSuperSeq = {
+        stage: 'DASH_PUNCH',
+        timer: 0,
+        attacker: f,
+        victim: opp,
+        towerX,
+        towerRise: 0,
+        stunHit: false,
+        diveStartX: f.x,
+        diveStartY: f.y,
+        diveTargetX: opp.x,
+        diveTargetY: opp.groundY - f.height
+      };
+      this.spawnBurst(f.centerX, f.centerY, '#fbbf24', 18);
+      if (typeof audio !== 'undefined' && audio.playKongRoar) audio.playKongRoar();
+      return;
     } else if (f.id === 'MECHAGODZILLA' || f.id === 'DOOM') {
       const col = f.id === 'MECHAGODZILLA' ? '#ff2233' : '#22ff66';
       // Fair chest-level beam height so giant Mecha hits nimble Dr. Doom cleanly!
@@ -1707,6 +1724,220 @@ class BossVersusMode {
       }
     }
     if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
+  }
+
+  updateKongSuper(dt) {
+    const seq = this.kongSuperSeq;
+    if (!seq) return;
+    const f = seq.attacker;
+    const opp = seq.victim;
+    if (!f || !opp) { this.kongSuperSeq = null; return; }
+
+    seq.timer += dt;
+    f.animTime += dt;
+    opp.animTime += dt;
+    if (f.flashTimer > 0) f.flashTimer -= dt;
+    if (opp.flashTimer > 0) opp.flashTimer -= dt;
+
+    // Decay afterimages
+    for (let i = f.afterimages.length - 1; i >= 0; i--) {
+      f.afterimages[i].life -= dt;
+      if (f.afterimages[i].life <= 0) f.afterimages.splice(i, 1);
+    }
+
+    const cpuMul = (this.matchType === 'P1_VS_CPU' && f.playerNum === 2)
+      ? (this.cpuDifficulty === 'EASY' ? 0.72 : (this.cpuDifficulty === 'HARD' ? 1.0 : 0.85))
+      : 1.0;
+
+    if (seq.stage === 'DASH_PUNCH') {
+      f.facing = opp.centerX >= f.centerX ? 1 : -1;
+      f.x += f.facing * 18.5 * dt * 60;
+      f.x = Math.max(24, Math.min(936 - f.width, f.x));
+      f.y = f.groundY - f.height;
+      f.onGround = true;
+      if (Math.random() < 0.75) {
+        f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, life: 0.18, maxLife: 0.18 });
+      }
+      const absDx = Math.abs(opp.centerX - f.centerX);
+      const absDy = Math.abs(opp.centerY - f.centerY);
+      if (absDx < 155 && absDy < 185) {
+        // Stun Punch connects! Rival is dazed & frozen in place while Kong climbs the skyscraper!
+        const punchDmg = Math.round(48 * cpuMul);
+        opp.hp = Math.max(1, opp.hp - punchDmg); // Keep at least 1 HP so the dramatic tower dive finishes the KO!
+        opp.damageTakenThisRound += punchDmg;
+        opp.flashTimer = 0.18;
+        opp.isBlocking = false;
+        opp.state = 'HURT';
+        opp.vx = 0;
+        opp.vy = 0;
+        opp.y = opp.groundY - opp.height;
+        opp.onGround = true;
+        seq.stunHit = true;
+        seq.stage = 'CLIMB';
+        seq.timer = 0;
+        seq.climbStartX = f.x;
+        seq.climbStartY = f.y;
+        this.hitStop = 0.09;
+        this.triggerShake(14, 0.28);
+        this.attackArcs.push({
+          x: f.centerX + f.facing * 60, y: f.centerY - 10,
+          facing: f.facing, radius: 84, color: '#fde047', life: 0.24, maxLife: 0.24
+        });
+        this.spawnBurst(opp.centerX, opp.centerY - 15, '#fde047', 24);
+        this.addFloatingText(opp.centerX, opp.y - 26, `💫 ATORDOADO! -${punchDmg}`, '#fde047', 15);
+        if (typeof audio !== 'undefined') {
+          if (audio.playHit) audio.playHit();
+          if (audio.vibrate) audio.vibrate([35, 20, 45]);
+        }
+      } else if (seq.timer >= 0.44) {
+        // Whiffed punch (rival escaped high or too far)
+        this.addFloatingText(f.centerX, f.y - 22, '💨 ERROU O SOCO!', '#94a3b8', 13);
+        f.state = 'IDLE';
+        f.invulnTimer = 0.15;
+        this.kongSuperSeq = null;
+      }
+      return;
+    }
+
+    if (seq.stage === 'CLIMB') {
+      // Keep victim dazed and locked in place!
+      opp.state = 'HURT';
+      opp.vx = 0;
+      opp.y = opp.groundY - opp.height;
+      opp.onGround = true;
+
+      // Skyscraper rises up rapidly!
+      seq.towerRise = Math.min(1, seq.timer / 0.24);
+      const t = Math.min(1, seq.timer / 1.05);
+      const targetX = seq.towerX - f.width * 0.5;
+      const topY = 84;
+      if (t < 0.24) {
+        // Leap quickly over to the building wall
+        const lt = t / 0.24;
+        f.x = seq.climbStartX + (targetX - seq.climbStartX) * lt;
+        f.y = seq.climbStartY - Math.sin(lt * Math.PI) * 75;
+        f.facing = targetX >= seq.climbStartX ? 1 : -1;
+      } else {
+        // Climb straight up the skyscraper!
+        const ct = (t - 0.24) / 0.76;
+        f.x = targetX;
+        f.y = (f.groundY - f.height) + (topY - (f.groundY - f.height)) * ct;
+        f.facing = opp.centerX >= f.centerX ? 1 : -1;
+        f.onGround = false;
+        if (Math.random() < 0.35) {
+          this.spawnBurst(seq.towerX, f.y + f.height * 0.7, '#94a3b8', 2);
+        }
+      }
+      if (seq.timer >= 1.05) {
+        seq.stage = 'ROAR_TOP';
+        seq.timer = 0;
+        f.x = targetX;
+        f.y = topY;
+        f.facing = opp.centerX >= f.centerX ? 1 : -1;
+        this.triggerShake(10, 0.25);
+        this.spawnBurst(f.centerX, f.centerY, '#f97316', 18);
+        this.addFloatingText(f.centerX, Math.max(82, f.y + 10), '🦍 DO TOPO DO PRÉDIO!', '#fbbf24', 14);
+        if (typeof audio !== 'undefined' && audio.playKongRoar) audio.playKongRoar();
+      }
+      return;
+    }
+
+    if (seq.stage === 'ROAR_TOP') {
+      opp.state = 'HURT';
+      opp.vx = 0;
+      seq.towerRise = 1;
+      f.facing = opp.centerX >= f.centerX ? 1 : -1;
+      if (seq.timer >= 0.42) {
+        seq.stage = 'DIVE';
+        seq.timer = 0;
+        seq.diveStartX = f.x;
+        seq.diveStartY = f.y;
+        seq.diveTargetX = Math.max(24, Math.min(936 - f.width, opp.centerX - f.width * 0.5));
+        seq.diveTargetY = f.groundY - f.height;
+        if (typeof audio !== 'undefined' && audio.playJump) audio.playJump();
+      }
+      return;
+    }
+
+    if (seq.stage === 'DIVE') {
+      opp.state = 'HURT';
+      opp.vx = 0;
+      const t = Math.min(1, seq.timer / 0.44);
+      const ease = t * t; // Accelerating meteor dive!
+      f.x = seq.diveStartX + (seq.diveTargetX - seq.diveStartX) * t;
+      f.y = seq.diveStartY + (seq.diveTargetY - seq.diveStartY) * ease - Math.sin(t * Math.PI) * 58;
+      f.facing = seq.diveTargetX >= seq.diveStartX ? 1 : -1;
+      f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, life: 0.20, maxLife: 0.20 });
+      if (Math.random() < 0.7) {
+        this.particles.push({
+          x: f.centerX + (Math.random() - 0.5) * 44,
+          y: f.centerY + (Math.random() - 0.5) * 44,
+          vx: (Math.random() - 0.5) * 3, vy: -2 - Math.random() * 3,
+          r: 4 + Math.random() * 4, color: Math.random() < 0.5 ? '#f97316' : '#fde047',
+          life: 0.28, maxLife: 0.28
+        });
+      }
+
+      if (t >= 1) {
+        // 💥 SEISMIC METEOR IMPACT!
+        f.x = seq.diveTargetX;
+        f.y = seq.diveTargetY;
+        f.onGround = true;
+        f.vy = 0;
+        seq.stage = 'IMPACT';
+        seq.timer = 0;
+
+        const impactDmg = Math.round(215 * cpuMul);
+        opp.hp = Math.max(0, opp.hp - impactDmg);
+        opp.damageTakenThisRound += impactDmg;
+        opp.flashTimer = 0.24;
+        opp.state = 'HURT';
+        opp.stateDuration = 0.45;
+        opp.stateTimer = 0.45;
+        opp.vx = f.facing * 11;
+        opp.vy = -12.5;
+        opp.onGround = false;
+        f.hitComboCount += 2;
+        f.hitComboTimer = 1.8;
+
+        this.hitStop = 0.12;
+        this.triggerShake(24, 0.58);
+        this.spawnBurst(f.centerX, f.groundY - 14, '#f97316', 24);
+        this.spawnBurst(f.centerX, f.groundY - 14, '#fde047', 22);
+        this.addFloatingText(opp.centerX, opp.y - 26, `💥 ESMAGAMENTO! -${impactDmg}`, '#ff9900', 16);
+
+        // Twin seismic shockwaves radiating outward!
+        for (const dir of [-1, 1]) {
+          this.shockwaves.push({
+            ownerNum: f.playerNum,
+            x: f.centerX + dir * 32,
+            y: f.groundY - 12,
+            vx: dir * 13.5,
+            radius: 56,
+            damage: 0, // visual shockwave burst (main impact damage already dealt)
+            color: '#f97316',
+            life: 0.65,
+            hit: true
+          });
+        }
+        if (typeof audio !== 'undefined') {
+          if (audio.playExplosion) audio.playExplosion(true);
+          if (audio.vibrate) audio.vibrate([55, 25, 90]);
+        }
+      }
+      return;
+    }
+
+    if (seq.stage === 'IMPACT') {
+      // Skyscraper slides back out smoothly while victim flies from impact
+      seq.towerRise = Math.max(0, 1 - seq.timer / 0.34);
+      this.updateFighterPhysicsOnly(opp, dt);
+      if (seq.timer >= 0.50) {
+        f.state = 'IDLE';
+        f.invulnTimer = 0.20;
+        this.kongSuperSeq = null;
+      }
+    }
   }
 
   applyHit(attacker, defender, rawDamage, kbX, kbY, stopSec = 0.04, label = null) {
@@ -2074,15 +2305,23 @@ class BossVersusMode {
     // 1. Arena background
     this.renderArena(ctx, W, H);
 
-    // 2. Super Freeze dark backdrop
+    // 2. Super Freeze dark backdrop & Kong Super Empire State Skyscraper!
     if (this.phase === 'SUPER_FREEZE') {
       ctx.fillStyle = 'rgba(4, 6, 18, 0.72)';
       ctx.fillRect(0, 0, W, H);
+    }
+    if (this.kongSuperSeq && this.kongSuperSeq.towerRise > 0.01) {
+      this.renderKongSuperBuilding(ctx, W, H);
     }
 
     // 3. Fighters
     this.renderFighter(ctx, this.f1);
     this.renderFighter(ctx, this.f2);
+
+    // Orbiting dizzy stars above stunned victim during Kong's Tower Dive Super!
+    if (this.kongSuperSeq && this.kongSuperSeq.stunHit && this.kongSuperSeq.stage !== 'IMPACT') {
+      this.renderKongStunStars(ctx, this.kongSuperSeq.victim);
+    }
 
     // 4. Attack Arcs, Super Beams, Lightning, Shockwaves, Projectiles, Particles
     this.renderAttackArcs(ctx);
@@ -2296,6 +2535,87 @@ class BossVersusMode {
     ctx.fillRect(0, groundY, W, H - groundY);
   }
 
+  renderKongSuperBuilding(ctx, W, H) {
+    const seq = this.kongSuperSeq;
+    if (!seq) return;
+    const groundY = H - 72;
+    const rise = seq.towerRise;
+    const fullH = 310;
+    const bH = fullH * rise;
+    const bW = 114;
+    const bx = seq.towerX - bW * 0.5;
+    const by = groundY - bH;
+
+    ctx.save();
+    // Slight dramatic dim behind skyscraper
+    ctx.fillStyle = `rgba(4, 7, 19, ${0.32 * rise})`;
+    ctx.fillRect(0, 0, W, H);
+
+    // Art-Deco Empire State body
+    const bodyGrad = ctx.createLinearGradient(bx, by, bx + bW, groundY);
+    bodyGrad.addColorStop(0, '#334155');
+    bodyGrad.addColorStop(0.45, '#1e293b');
+    bodyGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(bx, by, bW, bH);
+    ctx.strokeRect(bx, by, bW, bH);
+
+    // Upper stepped Art-Deco crown + Spire antenna
+    if (rise > 0.4) {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(bx + 16, by - 26, bW - 32, 26);
+      ctx.strokeRect(bx + 16, by - 26, bW - 32, 26);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(seq.towerX - 4, by - 76, 8, 52);
+      // Blinking red aviation beacon at spire tip
+      ctx.fillStyle = '#ff2a2a';
+      ctx.shadowColor = '#ff2a2a';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(seq.towerX, by - 78, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Lit neon gold/cyan skyscraper windows
+    const cols = 4;
+    const rows = Math.floor(bH / 26);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const wx = bx + 12 + c * 24;
+        const wy = by + 12 + r * 24;
+        if (wy + 14 > groundY - 6) continue;
+        const lit = ((r * 7 + c * 3) % 5) !== 0;
+        ctx.fillStyle = lit ? ((r + c) % 3 === 0 ? '#38bdf8' : '#fde047') : '#0b1120';
+        ctx.globalAlpha = lit ? 0.85 : 0.7;
+        ctx.fillRect(wx, wy, 15, 14);
+      }
+    }
+    ctx.restore();
+  }
+
+  renderKongStunStars(ctx, victim) {
+    if (!victim) return;
+    ctx.save();
+    const cx = victim.centerX;
+    const cy = victim.y - 10;
+    for (let i = 0; i < 4; i++) {
+      const ang = this.matchTime * 6.5 + (i * Math.PI * 0.5);
+      const sx = cx + Math.cos(ang) * 34;
+      const sy = cy + Math.sin(ang) * 10;
+      ctx.font = 'bold 16px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#fff';
+      ctx.fillText('★', sx, sy);
+    }
+    ctx.restore();
+  }
+
   getBossSpriteImage(f) {
     if (typeof renderer === 'undefined') return null;
     const t = f.animTime;
@@ -2304,6 +2624,20 @@ class BossVersusMode {
     if (f.id === 'KONG') {
       const ks = renderer.kongSprites;
       if (!ks) return null;
+      if (this.kongSuperSeq && this.kongSuperSeq.attacker === f) {
+        const stage = this.kongSuperSeq.stage;
+        if (stage === 'DASH_PUNCH') return (ks.punch && ks.punch[1]) || (ks.punch && ks.punch[0]) || ks.idle[0];
+        if (stage === 'CLIMB') {
+          const cArr = (ks.climb && ks.climb.length) ? ks.climb : ks.jump;
+          return cArr[Math.floor(t * 10) % cArr.length] || ks.idle[0];
+        }
+        if (stage === 'ROAR_TOP') {
+          const hArr = (ks.hang && ks.hang.length) ? ks.hang : ks.roar;
+          return hArr[Math.floor(t * 6) % hArr.length] || ks.roar[0];
+        }
+        if (stage === 'DIVE') return (ks.slam && ks.slam[0]) || (ks.jump && ks.jump[0]) || ks.idle[0];
+        if (stage === 'IMPACT') return (ks.slam && ks.slam[1]) || (ks.slam && ks.slam[0]) || ks.idle[0];
+      }
       let arr = ks.idle;
       if (st === 'KO') arr = ks.death;
       else if (st === 'VICTORY') arr = ks.victory && ks.victory.length ? ks.victory : ks.roar;
@@ -2446,15 +2780,19 @@ class BossVersusMode {
     ctx.save();
     ctx.translate(f.centerX, f.y + f.height);
 
-    // P1 / P2 floor ring indicator so players always spot themselves easily (even in mirror matches!)
-    ctx.save();
-    ctx.strokeStyle = f.playerNum === 1 ? '#38bdf8' : '#fb7185';
-    ctx.lineWidth = 2.5;
-    ctx.globalAlpha = 0.7;
-    ctx.beginPath();
-    ctx.ellipse(0, -3, f.width * 0.45, 10, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    // P1 / P2 floor ring indicator (hidden while Kong is climbing/diving off the skyscraper)
+    const onTowerAir = this.kongSuperSeq && this.kongSuperSeq.attacker === f &&
+      (this.kongSuperSeq.stage === 'CLIMB' || this.kongSuperSeq.stage === 'ROAR_TOP' || this.kongSuperSeq.stage === 'DIVE');
+    if (!onTowerAir) {
+      ctx.save();
+      ctx.strokeStyle = f.playerNum === 1 ? '#38bdf8' : '#fb7185';
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.ellipse(0, -3, f.width * 0.45, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.scale(f.facing, 1);
 
