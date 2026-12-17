@@ -300,6 +300,11 @@ class BossFighter {
     this.flashTimer = 0;
     this.hitApplied = false;
     this.isBlocking = false;
+    this.guardMax = 100;
+    this.guardHp = 100;
+    this.guardBrokenTimer = 0;
+    this.parryWindow = 0;
+    this.parryCd = 0;
     this.isDead = false;
     this.damageTakenThisRound = 0;
 
@@ -797,7 +802,8 @@ class BossVersusMode {
       ['btn-touch-bomb', on ? '💥 ESP' : 'ESPECIAL'],
       ['btn-touch-special', on ? '🔥 PROJ' : 'ULT'],
       ['btn-touch-companion', on ? '★ SUPER' : 'PETS'],
-      ['btn-touch-dash', on ? '💨 DASH' : 'DASH']
+      ['btn-touch-dash', on ? '💨 DASH' : 'DASH'],
+      ['btn-touch-enter', on ? '🛡️ DEF' : '🚜 SLUG']
     ];
     map.forEach(([id, txt]) => {
       const el = document.getElementById(id);
@@ -805,6 +811,18 @@ class BossVersusMode {
       if (on && !el.dataset.origLabel) el.dataset.origLabel = el.textContent;
       el.textContent = on ? txt : (el.dataset.origLabel || txt);
     });
+    const defBtn = document.getElementById('btn-touch-enter');
+    if (defBtn) {
+      if (on) {
+        defBtn.style.display = 'inline-flex';
+        defBtn.style.borderColor = '#38bdf8';
+        defBtn.style.boxShadow = '0 0 12px rgba(56, 189, 248, 0.55)';
+      } else {
+        defBtn.style.display = '';
+        defBtn.style.borderColor = '';
+        defBtn.style.boxShadow = '';
+      }
+    }
   }
 
   // Read unified input for Fighter 1 or Fighter 2
@@ -816,11 +834,13 @@ class BossVersusMode {
     if (f.playerNum === 1) {
       // Allow arrow keys in P1 vs CPU mode + mobile touch controls
       const allowArrows = (this.matchType === 'P1_VS_CPU');
+      const downPressed = anyKey('KeyS', 'TouchDown', allowArrows ? 'ArrowDown' : '');
       return {
         left: anyKey('KeyA', 'TouchLeft', allowArrows ? 'ArrowLeft' : ''),
         right: anyKey('KeyD', 'TouchRight', allowArrows ? 'ArrowRight' : ''),
         up: anyKey('KeyW', 'Space', 'TouchJump', 'TouchUp', allowArrows ? 'ArrowUp' : ''),
-        down: anyKey('KeyS', 'TouchDown', allowArrows ? 'ArrowDown' : ''),
+        down: downPressed,
+        guard: downPressed || anyKey('KeyE', 'KeyC', 'TouchEnter'),
         light: anyKey('KeyJ', 'KeyF', 'TouchShoot'),
         heavy: anyKey('KeyK', 'KeyG', 'TouchBomb'),
         proj: anyKey('KeyL', 'KeyH', 'TouchSpecial'),
@@ -830,15 +850,17 @@ class BossVersusMode {
     }
 
     if (this.matchType === 'P1_VS_P2') {
+      const downPressed = anyKey('ArrowDown');
       return {
         left: anyKey('ArrowLeft'),
         right: anyKey('ArrowRight'),
         up: anyKey('ArrowUp'),
-        down: anyKey('ArrowDown'),
+        down: downPressed,
+        guard: downPressed || anyKey('KeyO', 'Numpad5'),
         light: anyKey('Numpad1', 'KeyM'),
         heavy: anyKey('Numpad2', 'Comma'),
         proj: anyKey('Numpad3', 'Period'),
-        superBtn: anyKey('Numpad4', 'KeyU', 'Numpad5'),
+        superBtn: anyKey('Numpad4', 'KeyU'),
         dash: anyKey('Numpad0', 'KeyI', 'ShiftRight')
       };
     }
@@ -848,7 +870,7 @@ class BossVersusMode {
   }
 
   computeAIInput(f, opp) {
-    const out = { left: false, right: false, up: false, down: false, light: false, heavy: false, proj: false, superBtn: false, dash: false };
+    const out = { left: false, right: false, up: false, down: false, guard: false, light: false, heavy: false, proj: false, superBtn: false, dash: false };
     if (!opp || opp.isDead) return out;
 
     const dt = 1 / 60;
@@ -1136,6 +1158,12 @@ class BossVersusMode {
     if (f.shieldTimer > 0) f.shieldTimer -= dt;
     if (f.armorTimer > 0) f.armorTimer -= dt;
     if (f.flashTimer > 0) f.flashTimer -= dt;
+    if (f.parryWindow > 0) f.parryWindow = Math.max(0, f.parryWindow - dt);
+    if (f.parryCd > 0) f.parryCd = Math.max(0, f.parryCd - dt);
+    if (f.guardBrokenTimer > 0) {
+      f.guardBrokenTimer = Math.max(0, f.guardBrokenTimer - dt);
+      if (f.guardBrokenTimer <= 0) f.guardHp = f.guardMax;
+    }
     if (f.comboResetTimer > 0) {
       f.comboResetTimer -= dt;
       if (f.comboResetTimer <= 0) f.comboStep = 0;
@@ -1283,14 +1311,23 @@ class BossVersusMode {
         f.vx *= 0.25;
         if (!f.onGround && f.canFly) f.vy = Math.min(f.vy, 0.5);
       }
-      // Priority 6: BLOCK
-      else if (f.onGround && (inp.down || (holdingBack && oppAttacking))) {
+      // Priority 6: DEDICATED DEFENSE + PERFECT PARRY + AIR GUARD!
+      else if ((inp.guard || inp.down || (f.onGround && holdingBack && oppAttacking)) && f.guardBrokenTimer <= 0 && f.guardHp > 0) {
+        const justPressedGuard = Boolean((inp.guard && !f.prevKeys.guard) || (inp.down && !f.prevKeys.down));
+        if (justPressedGuard && f.parryCd <= 0) {
+          f.parryWindow = 0.22;
+          f.parryCd = 0.46;
+        }
+        f.facing = opp.centerX >= f.centerX ? 1 : -1;
         f.state = 'BLOCK';
         f.isBlocking = true;
-        f.vx *= 0.65;
+        f.vx *= 0.62;
       }
       // Priority 7: MOVE, JUMP & FREE FLIGHT (Dr. Doom, Ghidorah, Mecha-G!)
       else {
+        if (f.guardBrokenTimer <= 0 && f.guardHp < f.guardMax) {
+          f.guardHp = Math.min(f.guardMax, f.guardHp + 28 * dt);
+        }
         let move = 0;
         if (inp.left) move -= 1;
         if (inp.right) move += 1;
@@ -1675,6 +1712,29 @@ class BossVersusMode {
   applyHit(attacker, defender, rawDamage, kbX, kbY, stopSec = 0.04, label = null) {
     if (!defender || defender.isDead || defender.invulnTimer > 0) return;
 
+    // ✨ PERFECT PARRY! (Tapped Defense right as attack lands: 0 damage + +22% Super + stuns close attacker!)
+    if (defender.isBlocking && defender.parryWindow > 0) {
+      defender.parryWindow = 0;
+      defender.superMeter = Math.min(100, defender.superMeter + 22);
+      defender.guardHp = Math.min(defender.guardMax, defender.guardHp + 25);
+      this.hitStop = Math.max(this.hitStop, 0.08);
+      this.triggerShake(7, 0.14);
+      this.spawnBurst(defender.centerX + defender.facing * 26, defender.centerY, '#fde047', 18);
+      this.addFloatingText(defender.centerX, defender.y - 24, '✨ PARRY PERFEITO! +SUPER', '#fde047', 14);
+      if (attacker && !attacker.isDead && Math.abs(attacker.centerX - defender.centerX) < 210) {
+        attacker.state = 'HURT';
+        attacker.stateDuration = 0.42;
+        attacker.stateTimer = 0.42;
+        attacker.vx = -attacker.facing * 7.5;
+      }
+      if (typeof audio !== 'undefined') {
+        if (audio.playPowerup) audio.playPowerup();
+        else if (audio.playHit) audio.playHit();
+        if (audio.vibrate) audio.vibrate([22, 14, 30]);
+      }
+      return;
+    }
+
     // Fair CPU damage scaling so P1 vs CPU is exciting & winnable!
     let scaledRaw = rawDamage;
     if (this.matchType === 'P1_VS_CPU' && attacker && attacker.playerNum === 2) {
@@ -1685,7 +1745,7 @@ class BossVersusMode {
     const blocked = defender.isBlocking || defender.shieldTimer > 0;
     const hasArmor = !blocked && defender.armorTimer > 0;
     const dmg = blocked
-      ? Math.max(8, Math.round(scaledRaw * 0.25))
+      ? Math.max(5, Math.round(scaledRaw * 0.20))
       : (hasArmor ? Math.max(12, Math.round(scaledRaw * 0.65)) : Math.round(scaledRaw));
 
     defender.hp = Math.max(0, defender.hp - dmg);
@@ -1694,12 +1754,29 @@ class BossVersusMode {
 
     // Super meter gain
     attacker.superMeter = Math.min(100, attacker.superMeter + (blocked ? 6 : 13));
-    defender.superMeter = Math.min(100, defender.superMeter + (blocked ? 7 : 10));
+    defender.superMeter = Math.min(100, defender.superMeter + (blocked ? 8 : 10));
 
     if (blocked) {
       defender.vx = Math.sign(kbX || attacker.facing) * 3.8;
-      this.spawnBurst(defender.centerX - defender.facing * 26, defender.centerY, '#38bdf8', 10);
-      this.addFloatingText(defender.centerX, defender.y - 16, `🛡️ BLOQUEOU! -${dmg}`, '#38bdf8', 13);
+      if (defender.shieldTimer <= 0) {
+        defender.guardHp = Math.max(0, defender.guardHp - Math.round(scaledRaw * 0.28));
+      }
+      if (defender.guardHp <= 0 && defender.shieldTimer <= 0) {
+        // 💥 GUARD BREAK!
+        defender.guardBrokenTimer = 0.85;
+        defender.isBlocking = false;
+        defender.state = 'HURT';
+        defender.stateDuration = 0.85;
+        defender.stateTimer = 0.85;
+        defender.vx = Math.sign(kbX || attacker.facing) * 8.5;
+        this.hitStop = Math.max(this.hitStop, 0.09);
+        this.triggerShake(12, 0.28);
+        this.spawnBurst(defender.centerX, defender.centerY, '#ef4444', 22);
+        this.addFloatingText(defender.centerX, defender.y - 24, '💥 QUEBRA DE GUARDA!', '#ef4444', 15);
+      } else {
+        this.spawnBurst(defender.centerX + defender.facing * 26, defender.centerY, '#38bdf8', 10);
+        this.addFloatingText(defender.centerX, defender.y - 16, `🛡️ DEFENDEU! -${dmg}`, '#38bdf8', 13);
+      }
       if (typeof audio !== 'undefined' && audio.playHit) audio.playHit();
     } else if (hasArmor) {
       // Super Armor absorbs hitstun and knockback!
@@ -1780,16 +1857,23 @@ class BossVersusMode {
       if (def && !def.isDead &&
         p.x + p.radius > def.x && p.x - p.radius < def.x + def.width &&
         p.y + p.radius > def.y && p.y - p.radius < def.y + def.height) {
-        // Dr. Doom's Arcane Shield REFLECTS incoming enemy projectiles right back!
-        if (def.shieldTimer > 0 && !p.reflected) {
+        // Dr. Doom's Arcane Shield OR ANY Fighter's PERFECT PARRY reflects incoming projectiles!
+        const isParryReflect = (def.isBlocking && def.parryWindow > 0);
+        if ((def.shieldTimer > 0 || isParryReflect) && !p.reflected) {
           p.ownerNum = def.playerNum;
-          p.vx = -p.vx * 1.18;
+          p.vx = -p.vx * (isParryReflect ? 1.28 : 1.18);
           p.vy = -p.vy * 0.5;
           p.reflected = true;
-          p.color = '#22ff66';
+          p.color = isParryReflect ? '#fde047' : '#22ff66';
           p.life = Math.max(p.life, 1.4);
-          this.spawnBurst(p.x, p.y, '#22ff66', 14);
-          this.addFloatingText(def.centerX, def.y - 20, '⚡ REFLETIU!', '#22ff66', 14);
+          if (isParryReflect) {
+            def.parryWindow = 0;
+            def.superMeter = Math.min(100, def.superMeter + 22);
+            def.guardHp = Math.min(def.guardMax, def.guardHp + 20);
+            this.hitStop = Math.max(this.hitStop, 0.06);
+          }
+          this.spawnBurst(p.x, p.y, p.color, 16);
+          this.addFloatingText(def.centerX, def.y - 22, isParryReflect ? '✨ PARRY REFLETIU!' : '⚡ REFLETIU!', p.color, 14);
           if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
           continue;
         }
@@ -2422,19 +2506,40 @@ class BossVersusMode {
       ctx.restore();
     }
 
-    // Block / Doom shield aura
+    // Block / Perfect Parry / Doom shield aura + Guard Durability bar
     if ((f.isBlocking || f.shieldTimer > 0) && !f.isDead) {
       ctx.save();
-      const col = f.shieldTimer > 0 ? '#22ff66' : '#38bdf8';
+      const isParry = f.isBlocking && f.parryWindow > 0;
+      const col = isParry ? '#fde047' : (f.shieldTimer > 0 ? '#22ff66' : '#38bdf8');
       ctx.strokeStyle = col;
-      ctx.fillStyle = f.shieldTimer > 0 ? 'rgba(34, 255, 102, 0.18)' : 'rgba(56, 189, 248, 0.18)';
-      ctx.lineWidth = 3;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = isParry ? 20 : 12;
+      ctx.fillStyle = isParry
+        ? 'rgba(253, 224, 71, 0.24)'
+        : (f.shieldTimer > 0 ? 'rgba(34, 255, 102, 0.18)' : 'rgba(56, 189, 248, 0.20)');
+      ctx.lineWidth = isParry ? 4.5 : 3;
       ctx.beginPath();
-      ctx.arc(f.centerX + f.facing * 26, f.centerY, 56, -Math.PI * 0.45, Math.PI * 0.45, f.facing < 0);
+      ctx.arc(f.centerX + f.facing * 26, f.centerY, isParry ? 62 : 56, -Math.PI * 0.48, Math.PI * 0.48, f.facing < 0);
       ctx.stroke();
       ctx.beginPath();
-      ctx.ellipse(f.centerX, f.centerY, f.width * 0.55, f.height * 0.52, 0, 0, Math.PI * 2);
+      ctx.ellipse(f.centerX, f.centerY, f.width * 0.56, f.height * 0.52, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    if (!f.isDead && (f.isBlocking || f.guardHp < f.guardMax || f.guardBrokenTimer > 0)) {
+      const gRatio = Math.max(0, Math.min(1, f.guardHp / f.guardMax));
+      const bw = 58, bh = 5;
+      const bx = f.centerX - bw * 0.5;
+      const by = f.y + f.height + ((f.flightMax > 0 && (f.isFlying || f.flightEnergy < f.flightMax - 0.05)) ? 13 : 6);
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = f.guardBrokenTimer > 0 ? '#ef4444' : (gRatio < 0.35 ? '#f97316' : '#38bdf8');
+      ctx.fillRect(bx + 1, by + 1, (bw - 2) * gRatio, bh - 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, bh);
       ctx.restore();
     }
 
@@ -2668,40 +2773,45 @@ class BossVersusMode {
         ctx.restore();
       }
 
-      // Intuitive 4-Move Live Cooldown Chips above SUPER bar
-      const smW = 304;
+      // Intuitive 5-Move Live Cooldown Chips above SUPER bar (including Dedicated Defense / Parry!)
+      const smW = 340;
       const smH = 13;
-      const smX = isLeft ? 20 : W - 20 - smW;
+      const smX = isLeft ? 16 : W - 16 - smW;
       const smY = H - 28;
-      const moveKeys = isLeft ? ['J', 'K', 'L', 'R'] : (this.matchType === 'P1_VS_P2' ? ['1/M', '2/,', '3/.', '4/U'] : ['—', '—', '—', '★']);
+      const moveKeys = isLeft
+        ? ['J', 'K', 'L', 'S/E', 'R']
+        : (this.matchType === 'P1_VS_P2' ? ['1/M', '2/,', '3/.', '↓/O', '4/U'] : ['—', '—', '—', '🛡️', '★']);
       const moveDefs = [
         { key: moveKeys[0], label: 'SOCO', cd: Math.max(0, f.lightCd), max: 0.22, col: '#38bdf8' },
         { key: moveKeys[1], label: 'ESP', cd: Math.max(0, f.heavyCd), max: 1.55, col: '#f97316' },
         { key: moveKeys[2], label: 'PROJ', cd: Math.max(0, f.projCd), max: 1.45, col: '#a855f7' },
-        { key: moveKeys[3], label: 'SUPER', cd: f.superMeter >= 100 ? 0 : (100 - f.superMeter), max: 100, col: '#fde047', isSuper: true }
+        { key: moveKeys[3], label: 'DEF', cd: f.guardBrokenTimer > 0 ? f.guardBrokenTimer : 0, max: 0.85, col: f.parryWindow > 0 ? '#fde047' : '#00d9ff', isGuard: true },
+        { key: moveKeys[4], label: 'SUP', cd: f.superMeter >= 100 ? 0 : (100 - f.superMeter), max: 100, col: '#fde047', isSuper: true }
       ];
-      const chipW = 72;
+      const chipW = 64;
       const chipH = 20;
       const chipGap = 5;
       const chipY = smY - 25;
       moveDefs.forEach((m, idx) => {
         const cx = smX + idx * (chipW + chipGap);
-        const readyNow = m.cd <= 0.01;
-        const pct = m.isSuper ? Math.min(1, f.superMeter / 100) : Math.max(0, Math.min(1, 1 - m.cd / Math.max(0.01, m.max)));
+        const readyNow = m.isGuard ? (f.guardBrokenTimer <= 0 && f.guardHp > 0) : (m.cd <= 0.01);
+        const pct = m.isSuper
+          ? Math.min(1, f.superMeter / 100)
+          : (m.isGuard ? Math.max(0, Math.min(1, f.guardHp / f.guardMax)) : Math.max(0, Math.min(1, 1 - m.cd / Math.max(0.01, m.max))));
         ctx.save();
         ctx.fillStyle = readyNow ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.65)';
         ctx.fillRect(cx, chipY, chipW, chipH);
-        ctx.fillStyle = readyNow ? m.col : 'rgba(100, 116, 139, 0.45)';
-        ctx.globalAlpha = readyNow ? 0.28 : 0.35;
+        ctx.fillStyle = readyNow ? m.col : 'rgba(239, 68, 68, 0.45)';
+        ctx.globalAlpha = (m.isGuard && f.isBlocking) ? 0.55 : (readyNow ? 0.28 : 0.35);
         ctx.fillRect(cx + 1, chipY + 1, (chipW - 2) * pct, chipH - 2);
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = readyNow ? m.col : '#334155';
-        ctx.lineWidth = readyNow ? 1.8 : 1;
+        ctx.strokeStyle = readyNow ? m.col : '#ef4444';
+        ctx.lineWidth = (m.isGuard && f.isBlocking) ? 2.4 : (readyNow ? 1.8 : 1);
         ctx.strokeRect(cx, chipY, chipW, chipH);
-        ctx.font = 'bold 9px Arial, sans-serif';
+        ctx.font = 'bold 8.5px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = readyNow ? '#fff' : '#94a3b8';
+        ctx.fillStyle = readyNow ? '#fff' : '#fca5a5';
         ctx.fillText(`[${m.key}] ${m.label}`, cx + chipW * 0.5, chipY + chipH * 0.52);
         ctx.restore();
       });
@@ -2748,8 +2858,8 @@ class BossVersusMode {
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
     const hint = this.matchType === 'P1_VS_P2'
-      ? 'P1: WASD + J(Soco) K(Esp) L(Proj) R(Super) Shift(Dash)  |  P2: Setas + M/,/. /U (ou Num1-4)  |  ESC: Voltar'
-      : 'WASD/Setas Mover · W/Espaço Pular · S Defender · J Soco · K Especial · L Projétil · R Super · Shift Dash';
+      ? 'P1: WASD + S/E(Defesa/Parry) J(Soco) K(Esp) L(Proj) R(Super) Shift(Dash) | P2: Setas + ↓/O(Def) M/,/. /U | ESC: Voltar'
+      : 'WASD/Setas Mover · W/Espaço Pular/Voar · S/E Defesa & Parry · J Soco · K Esp · L Proj · R Super · Shift Dash';
     ctx.fillText(hint, W * 0.5, H - 8);
     ctx.restore();
   }
