@@ -223,7 +223,7 @@ const VERSUS_BOSS_ROSTER = [
     country: 'ASGARD · NOVE REINOS',
     mapX: 430,
     mapY: 36,
-    portrait: 'assets/portraits/thor.jpg?v=3.8.0',
+    portrait: 'assets/portraits/thor.jpg?v=3.8.1',
     thumb: 'assets/thor_hd/idle.png',
     accent: '#00d9ff',
     glow: '#7dd3fc',
