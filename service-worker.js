@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyber-classica-v49';
+const CACHE_NAME = 'cyber-classica-v50';
 const urlsToCache = [
   './',
   './index.html',
@@ -69,9 +69,10 @@ self.addEventListener('fetch', event => {
   const isStaticAsset = /\/assets\/|\.(png|jpg|jpeg|webp|svg|gif|ico)$/i.test(url.pathname);
 
   if (isStaticAsset) {
-    // Cache-First for heavy sprites & stage backgrounds: <1ms load on mobile with zero network stall!
+    // Cache-First respecting ?v= query strings so versioned assets bust cache cleanly!
+    // Falls back to ignoreSearch only when offline.
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then(cached => {
+      caches.match(req).then(cached => {
         if (cached) return cached;
         return fetch(req).then(response => {
           if (response && response.status === 200 && response.type === 'basic') {
@@ -79,7 +80,7 @@ self.addEventListener('fetch', event => {
             caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
           }
           return response;
-        });
+        }).catch(() => caches.match(req, { ignoreSearch: true }));
       })
     );
     return;
