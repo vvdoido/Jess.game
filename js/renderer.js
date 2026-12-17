@@ -193,6 +193,9 @@ class GameRenderer {
       'hurt', 'kneel', 'dead'
     ]);
     this.analfabetusSprites = createLazySpriteSet('assets/analfabetus', ['idle', 'idle2', 'attack', 'storm', 'hurt', 'dead']);
+    this.thorSprites = createLazySpriteSet('assets/thor_hd', [
+      'idle', 'walk', 'attack_1', 'attack_2', 'throw', 'jump', 'block', 'super', 'mjolnir'
+    ], '?v=3.8.0');
 
     this.stageBackgrounds = {};
     this._seamlessBgCache = {};
@@ -272,7 +275,14 @@ class GameRenderer {
     return img;
   }
 
+  ensureThorSprites() {
+    if (this.thorSprites && this.thorSprites._load) {
+      this.thorSprites._load();
+    }
+  }
+
   ensureMapBossSprites(mapId) {
+    this.ensureThorSprites();
     if (mapId === 2) {
       if (this._map2BossesRequested) return;
       this._map2BossesRequested = true;

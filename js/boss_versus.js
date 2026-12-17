@@ -213,6 +213,43 @@ const VERSUS_BOSS_ROSTER = [
     },
     winQuote: 'NÓIS VENCEU FÁCIL! VOU RASURAR O TEU NOME DA HISTÓRIA!',
     roarSfx: () => typeof audio !== 'undefined' && audio.playAnalfabetusGlitch && audio.playAnalfabetusGlitch()
+  },
+  {
+    id: 'THOR',
+    name: 'THOR',
+    shortName: 'THOR',
+    title: 'DEUS DO TROVÃO',
+    flag: '⚡',
+    country: 'ASGARD · NOVE REINOS',
+    mapX: 430,
+    mapY: 36,
+    portrait: 'assets/portraits/thor.jpg?v=3.8.0',
+    thumb: 'assets/thor_hd/idle.png',
+    accent: '#00d9ff',
+    glow: '#7dd3fc',
+    hp: 1150,
+    speed: 5.4,
+    jumpPower: 16.2,
+    airJumpsMax: 2,
+    canFly: true,
+    flightMax: 1.9,
+    airDashMax: 1,
+    targetH: 138,
+    hitboxW: 78,
+    hitboxH: 126,
+    lightDmg: 56,
+    lightFinisher: 96,
+    lightCd: 0.20,
+    heavyDmg: 122,
+    stats: { power: 95, speed: 92, special: 99 },
+    moves: {
+      light: 'GOLPE DO MJOLNIR',
+      heavy: 'IMPACTO DO TROVÃO',
+      proj: 'MJOLNIR BOOMERANG',
+      superName: 'TEMPESTADE DE ASGARD!'
+    },
+    winQuote: 'PELO PODER DE ASGARD! NENHUM TITÃ RESISTE AO TROVÃO DO MJOLNIR!',
+    roarSfx: () => typeof audio !== 'undefined' && audio.playBossWarning && audio.playBossWarning()
   }
 ];
 
@@ -422,10 +459,18 @@ class BossVersusMode {
       const ids = VERSUS_BOSS_ROSTER.map(b => b.id);
       const curId = side === 1 ? this.p1BossId : this.p2BossId;
       const idx = Math.max(0, ids.indexOf(curId));
-      const cols = 3, rows = 2;
-      const col = (idx % cols + dCol + cols) % cols;
-      const row = (Math.floor(idx / cols) + dRow + rows) % rows;
-      const nextId = ids[row * cols + col];
+      const cols = 4;
+      const len = ids.length;
+      let nextIdx = idx;
+      if (dCol !== 0) {
+        nextIdx = (idx + dCol + len) % len;
+      } else if (dRow !== 0) {
+        const rows = Math.ceil(len / cols);
+        const col = idx % cols;
+        const row = (Math.floor(idx / cols) + dRow + rows) % rows;
+        nextIdx = Math.min(len - 1, row * cols + col);
+      }
+      const nextId = ids[nextIdx];
       if (side === 1) { this.p1BossId = nextId; this.p1Locked = false; }
       else { this.p2BossId = nextId; this.p2Locked = false; }
       if (typeof audio !== 'undefined' && audio.playMenuSelect) audio.playMenuSelect();
@@ -592,9 +637,9 @@ class BossVersusMode {
       matchupEl.innerHTML = `<span>${b1.flag} ${b1.country}</span><strong class="cc-vs-spark">⚡ VS ⚡</strong><span>${b2.flag} ${b2.country}</span>`;
     }
 
-    // 2. Update Shared 3x2 Cyber Classica Roster Grid with Dual Live Cursors!
+    // 2. Update Shared 4x2 Cyber Classica Roster Grid (7 Fighters + Random!)
     if (sharedGrid) {
-      sharedGrid.innerHTML = VERSUS_BOSS_ROSTER.map(b => {
+      const cellsHtml = VERSUS_BOSS_ROSTER.map(b => {
         const is1 = b.id === this.p1BossId;
         const is2 = b.id === this.p2BossId;
         const cls = [
@@ -614,6 +659,15 @@ class BossVersusMode {
           </button>
         `;
       }).join('');
+      const randomHtml = `
+        <button type="button" class="cc-roster-cell cc-random-cell" data-boss="RANDOM" title="Sortear lutador aleatório">
+          <div class="cc-cell-img-wrap">
+            <div class="cc-random-glyph">🎲</div>
+          </div>
+          <span class="cc-cell-name">ALEATÓRIO</span>
+        </button>
+      `;
+      sharedGrid.innerHTML = cellsHtml + randomHtml;
       sharedGrid.querySelectorAll('.cc-roster-cell').forEach(btn => {
         btn.addEventListener('click', () => this._handleGridPick(btn.dataset.boss));
       });
@@ -657,16 +711,23 @@ class BossVersusMode {
   }
 
   _handleGridPick(bossId) {
+    let pickedId = bossId;
+    if (pickedId === 'RANDOM') {
+      const curId = this.activePickSide === 1 ? this.p1BossId : this.p2BossId;
+      const pool = VERSUS_BOSS_ROSTER.filter(b => b.id !== curId);
+      const chosen = pool[Math.floor(Math.random() * pool.length)] || VERSUS_BOSS_ROSTER[0];
+      pickedId = chosen.id;
+    }
     if (this.activePickSide === 1) {
-      this.p1BossId = bossId;
+      this.p1BossId = pickedId;
       this.p1Locked = true;
-      const d = this.getDef(bossId);
+      const d = this.getDef(pickedId);
       if (d && d.roarSfx) d.roarSfx();
       this.activePickSide = 2;
     } else {
-      this.p2BossId = bossId;
+      this.p2BossId = pickedId;
       this.p2Locked = true;
-      const d = this.getDef(bossId);
+      const d = this.getDef(pickedId);
       if (d && d.roarSfx) d.roarSfx();
     }
     this.renderSelectUI();
@@ -1445,6 +1506,13 @@ class BossVersusMode {
       f.vx = f.facing * 2.4;
       this.spawnBurst(f.centerX, f.centerY, '#22ff66', 12);
       if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
+    } else if (f.id === 'THOR') {
+      // Asgardian Thunder Leap with brief Super Armor!
+      if (f.onGround) { f.vy = -9.2; f.onGround = false; }
+      f.vx = f.facing * 9.8;
+      f.armorTimer = 0.35;
+      this.spawnBurst(f.centerX, f.centerY, '#00d9ff', 14);
+      if (typeof audio !== 'undefined' && audio.playBossWarning) audio.playBossWarning();
     } else if (f.id === 'ANALFABETUS') {
       // Invulnerable Glitch Teleport right behind opponent!
       f.invulnTimer = Math.max(f.invulnTimer, 0.22);
@@ -1519,6 +1587,28 @@ class BossVersusMode {
         }
       }
       this.triggerShake(9, 0.22);
+    } else if (f.id === 'THOR') {
+      // IMPACTO DO TROVÃO: Sky thunderbolt + ground electric shockwave right where Mjolnir slams!
+      const lx = Math.max(60, Math.min(900, f.centerX + f.facing * 124));
+      this.lightningBolts.push({ x: lx, y: f.groundY, color: '#00d9ff', life: 0.40, maxLife: 0.40 });
+      this.shockwaves.push({
+        ownerNum: f.playerNum,
+        x: f.centerX + f.facing * 52,
+        y: f.groundY - 8,
+        vx: f.facing * 11.2,
+        radius: 42,
+        damage: 112,
+        color: '#00d9ff',
+        life: 0.72,
+        hit: false
+      });
+      this.triggerShake(13, 0.28);
+      this.spawnBurst(lx, f.groundY - 12, '#7dd3fc', 22);
+      if (Math.abs(opp.centerX - lx) < 92) {
+        specialHitLanded = true;
+        this.applyHit(f, opp, 124, f.facing * 9.8, -8.2, 0.065, '⚡ IMPACTO DO TROVÃO!');
+      }
+      if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
     } else if (f.id === 'DOOM') {
       // Smart-targeted Latverian Lightning tracks opponent within 280px!
       const rawDist = (opp.centerX - f.centerX) * f.facing;
@@ -1594,6 +1684,26 @@ class BossVersusMode {
         });
       }
       if (typeof audio !== 'undefined' && audio.playShoot) audio.playShoot();
+    } else if (f.id === 'THOR') {
+      // MJOLNIR BOOMERANG: Flies forward hitting the opponent, then boomerangs back to Thor's hand!
+      let vy = 0;
+      let startY = sy;
+      if (!f.onGround && opp) {
+        startY = f.centerY;
+        const dx = Math.max(120, Math.abs(opp.centerX - sx));
+        vy = Math.max(-5.0, Math.min(6.8, ((opp.centerY - startY) / dx) * 14.8));
+      }
+      this.projectiles.push({
+        ownerNum: f.playerNum,
+        x: sx, y: startY,
+        vx: f.facing * 14.8, vy, gravity: 0,
+        radius: 23, damage: 76, color: '#00d9ff',
+        kind: 'mjolnir', life: 2.3,
+        returning: false, returnTimer: 0.40,
+        hitOut: false, hitBack: false
+      });
+      this.spawnBurst(sx, startY, '#7dd3fc', 10);
+      if (typeof audio !== 'undefined' && audio.playSwordSlash) audio.playSwordSlash(3);
     } else if (f.id === 'DOOM') {
       // Mid-air Doom aims his Latverian plasma beam diagonally toward grounded rival!
       let vy = 0;
@@ -1721,6 +1831,34 @@ class BossVersusMode {
       }
       if (Math.abs(opp.centerX - f.centerX) < 230) {
         this.applyHit(f, opp, 155, f.facing * 12, -9.5, 0.08, '🥥 CATACLISMO!');
+      }
+    } else if (f.id === 'THOR') {
+      // ⚡ TEMPESTADE DE ASGARD! — Bifrost pillar on Thor + 6 giant sky thunderbolts + twin electric waves!
+      this.lightningBolts.push({ x: f.centerX, y: f.groundY, color: '#e0f2fe', life: 0.72, maxLife: 0.72 });
+      const centerTarget = Math.max(160, Math.min(800, opp.centerX));
+      let boltHits = 0;
+      for (let i = -2; i <= 3; i++) {
+        const lx = Math.max(55, Math.min(905, centerTarget + (i - 0.5) * 66));
+        this.lightningBolts.push({ x: lx, y: f.groundY, color: i % 2 === 0 ? '#00d9ff' : '#e0f2fe', life: 0.68, maxLife: 0.68 });
+        if (Math.abs(opp.centerX - lx) < 86) boltHits++;
+      }
+      for (const dir of [-1, 1]) {
+        this.shockwaves.push({
+          ownerNum: f.playerNum,
+          x: f.centerX + dir * 40,
+          y: f.groundY - 10,
+          vx: dir * 13.0,
+          radius: 48,
+          damage: 74,
+          color: '#00d9ff',
+          life: 0.80,
+          hit: false
+        });
+      }
+      this.spawnBurst(f.centerX, f.centerY, '#00d9ff', 28);
+      if (boltHits > 0) {
+        const dmg = Math.min(248, 175 + boltHits * 32);
+        this.applyHit(f, opp, dmg, f.facing * 12, -10.5, 0.10, '⚡ TEMPESTADE DE ASGARD!');
       }
     }
     if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
@@ -2075,6 +2213,29 @@ class BossVersusMode {
         p.vy = Math.max(-4.5, Math.min(4.5, p.vy));
       }
 
+      // Thor's MJOLNIR BOOMERANG: Flies out, reverses, homes back to Thor's hand, can hit twice!
+      if (p.kind === 'mjolnir' && att && !att.isDead) {
+        if (!p.returning) {
+          p.returnTimer -= dt;
+          if (p.returnTimer <= 0 || p.x < 36 || p.x > 924) {
+            p.returning = true;
+            this.spawnBurst(p.x, p.y, '#00d9ff', 8);
+          }
+        } else {
+          const dxA = att.centerX - p.x;
+          const dyA = att.centerY - p.y;
+          const distA = Math.hypot(dxA, dyA) || 1;
+          p.vx = (dxA / distA) * 16.2;
+          p.vy = (dyA / distA) * 16.2;
+          if (distA < 46) {
+            // Thor catches Mjolnir cleanly!
+            this.spawnBurst(att.centerX, att.centerY - 12, '#7dd3fc', 10);
+            this.projectiles.splice(i, 1);
+            continue;
+          }
+        }
+      }
+
       // Kong's Giant Boulder bounces once on the arena floor with rock sparks!
       const floorY = (def ? def.groundY : 468) - p.radius * 0.6;
       if (p.kind === 'boulder' && p.bounces > 0 && p.y >= floorY && p.vy > 0) {
@@ -2095,6 +2256,7 @@ class BossVersusMode {
           p.vx = -p.vx * (isParryReflect ? 1.28 : 1.18);
           p.vy = -p.vy * 0.5;
           p.reflected = true;
+          p.returning = false;
           p.color = isParryReflect ? '#fde047' : '#22ff66';
           p.life = Math.max(p.life, 1.4);
           if (isParryReflect) {
@@ -2106,6 +2268,19 @@ class BossVersusMode {
           this.spawnBurst(p.x, p.y, p.color, 16);
           this.addFloatingText(def.centerX, def.y - 22, isParryReflect ? '✨ PARRY REFLETIU!' : '⚡ REFLETIU!', p.color, 14);
           if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
+          continue;
+        }
+        // Boomerang Mjolnir passes through on outward hit & can strike a second time returning!
+        if (p.kind === 'mjolnir' && !p.reflected) {
+          if (!p.returning && !p.hitOut) {
+            p.hitOut = true;
+            this.applyHit(att, def, p.damage, Math.sign(p.vx) * 6.5, -3.5, 0.04, '🔨 MJOLNIR!');
+            this.spawnBurst(p.x, p.y, '#00d9ff', 14);
+          } else if (p.returning && !p.hitBack) {
+            p.hitBack = true;
+            this.applyHit(att, def, Math.round(p.damage * 0.8), Math.sign(p.vx) * 5.2, -4.5, 0.04, '⚡ VOLTA DO MJOLNIR!');
+            this.spawnBurst(p.x, p.y, '#7dd3fc', 14);
+          }
           continue;
         }
         this.applyHit(att, def, p.damage, Math.sign(p.vx) * 6.5, -3.5, 0.035);
@@ -2727,6 +2902,20 @@ class BossVersusMode {
       if (st === 'LIGHT' || st === 'PROJ') return as.attack;
       return Math.floor(t * 4) % 2 === 0 ? as.idle : as.idle2;
     }
+
+    if (f.id === 'THOR') {
+      const ts = renderer.thorSprites;
+      if (!ts) return null;
+      if (st === 'SUPER' || st === 'VICTORY') return ts.super || ts.idle;
+      if (st === 'HEAVY') return ts.attack_2 || ts.attack_1 || ts.idle;
+      if (st === 'LIGHT') return (f.comboStep === 3 ? ts.attack_2 : ts.attack_1) || ts.idle;
+      if (st === 'PROJ') return ts.throw || ts.idle;
+      if (st === 'BLOCK') return ts.block || ts.idle;
+      if (st === 'JUMP' || st === 'DASH') return ts.jump || ts.idle;
+      if (st === 'WALK') return Math.floor(t * 7) % 2 === 0 ? (ts.walk || ts.idle) : ts.idle;
+      if (st === 'HURT' || st === 'KO') return ts.throw || ts.idle;
+      return ts.idle;
+    }
     return null;
   }
 
@@ -2810,13 +2999,19 @@ class BossVersusMode {
     let tilt = f.state === 'HURT' ? -0.18 : (f.state === 'DASH' ? 0.12 : 0);
     let scaleY = f.state === 'BLOCK' ? 0.93 : 1;
     let offsetY = breathe;
+    if (f.id === 'THOR' && f.state === 'KO') {
+      tilt = -1.28;
+      offsetY = -16;
+    }
     ctx.translate(0, offsetY);
     ctx.rotate(tilt);
     ctx.scale(1, scaleY);
 
     if (img && img.complete && img.naturalWidth > 0) {
       const koFactor = (f.id === 'MECHAGODZILLA' && f.state === 'KO') ? 0.56 : 0.78;
-      const targetH = f.state === 'KO' ? f.def.targetH * koFactor : f.def.targetH;
+      // Thor's SUPER pose includes tall overhead lightning bolts: scale targetH up so his body matches his normal height!
+      const superBoost = (f.id === 'THOR' && (f.state === 'SUPER' || f.state === 'VICTORY')) ? 1.28 : 1.0;
+      const targetH = f.state === 'KO' ? f.def.targetH * koFactor : f.def.targetH * superBoost;
       const drawW = targetH * (img.naturalWidth / img.naturalHeight);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -2827,7 +3022,7 @@ class BossVersusMode {
     }
     ctx.restore();
 
-    // Subtle Flight Energy Bar for flying fighters (Dr. Doom, Ghidorah, Mecha-G)
+    // Subtle Flight Energy Bar for flying fighters (Dr. Doom, Thor, Ghidorah, Mecha-G)
     if (f.flightMax > 0 && !f.isDead && (f.isFlying || f.flightEnergy < f.flightMax - 0.05)) {
       const ratio = Math.max(0, Math.min(1, f.flightEnergy / f.flightMax));
       const bw = 56, bh = 5;
@@ -2836,7 +3031,7 @@ class BossVersusMode {
       ctx.save();
       ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
       ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = f.id === 'DOOM' ? '#22ff66' : (f.id === 'MECHAGODZILLA' ? '#ff6b35' : '#fde047');
+      ctx.fillStyle = f.id === 'DOOM' ? '#22ff66' : (f.id === 'THOR' ? '#00d9ff' : (f.id === 'MECHAGODZILLA' ? '#ff6b35' : '#fde047'));
       ctx.fillRect(bx + 1, by + 1, (bw - 2) * ratio, bh - 2);
       ctx.strokeStyle = 'rgba(255,255,255,0.45)';
       ctx.lineWidth = 1;
@@ -2907,6 +3102,24 @@ class BossVersusMode {
         } else {
           ctx.fillStyle = '#78716c';
           ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (p.kind === 'mjolnir') {
+        const mImg = typeof renderer !== 'undefined' && renderer.thorSprites && renderer.thorSprites.mjolnir;
+        ctx.translate(p.x, p.y);
+        // Electric cyan aura ring around spinning Mjolnir!
+        ctx.save();
+        ctx.strokeStyle = p.returning ? '#fde047' : '#00d9ff';
+        ctx.shadowColor = '#00d9ff';
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, p.radius + 5, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.rotate(this.matchTime * 22 * Math.sign(p.vx || 1));
+        if (mImg && mImg.complete && mImg.naturalWidth > 0) {
+          ctx.drawImage(mImg, -p.radius * 1.25, -p.radius * 1.25, p.radius * 2.5, p.radius * 2.5);
+        } else {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(-16, -10, 32, 20);
         }
       } else if (p.kind === 'glyph') {
         ctx.font = '900 26px "Press Start 2P", monospace';
