@@ -53,9 +53,18 @@ class GameRenderer {
       idle: new Image(),
       walk1: new Image(),
       walk2: new Image(),
-      stance: new Image(),
-      aim: new Image(),
-      laser: new Image(),
+      punch1: new Image(),
+      punch2: new Image(),
+      hurt: new Image(),
+      jet_charge: new Image(),
+      missiles: new Image(),
+      proton_scream: new Image(),
+      jump: new Image(),
+      block: new Image(),
+      death: new Image(),
+      stance: null,
+      aim: null,
+      laser: null,
       loaded: false,
       _requested: false
     };
@@ -279,13 +288,22 @@ class GameRenderer {
     if (this.mechaSprites && !this.mechaSprites._requested) {
       this.mechaSprites._requested = true;
       const mechaFiles = {
-        idle: 'assets/mecha_idle.png',
-        walk1: 'assets/mecha_walk1.png',
-        walk2: 'assets/mecha_walk2.png',
-        stance: 'assets/mecha_stance.png',
-        aim: 'assets/mecha_aim.png',
-        laser: 'assets/mecha_laser.png'
+        idle: 'assets/mecha_hd/idle.png?v=3.7.0',
+        walk1: 'assets/mecha_hd/walk1.png?v=3.7.0',
+        walk2: 'assets/mecha_hd/walk2.png?v=3.7.0',
+        punch1: 'assets/mecha_hd/punch1.png?v=3.7.0',
+        punch2: 'assets/mecha_hd/punch2.png?v=3.7.0',
+        hurt: 'assets/mecha_hd/hurt.png?v=3.7.0',
+        jet_charge: 'assets/mecha_hd/jet_charge.png?v=3.7.0',
+        missiles: 'assets/mecha_hd/missiles.png?v=3.7.0',
+        proton_scream: 'assets/mecha_hd/proton_scream.png?v=3.7.0',
+        jump: 'assets/mecha_hd/jump.png?v=3.7.0',
+        block: 'assets/mecha_hd/block.png?v=3.7.0',
+        death: 'assets/mecha_hd/death.png?v=3.7.0'
       };
+      this.mechaSprites.stance = this.mechaSprites.block;
+      this.mechaSprites.aim = this.mechaSprites.missiles;
+      this.mechaSprites.laser = this.mechaSprites.proton_scream;
       let mCount = 0;
       const mKeys = Object.keys(mechaFiles);
       const onMechaDone = () => {
@@ -4437,23 +4455,26 @@ class GameRenderer {
 
       let currentSprite = this.mechaSprites.idle;
 
-      if (isFiring) {
-        currentSprite = this.mechaSprites.laser;
-      } else if (isCharging || isStomping || isRecoil) {
-        currentSprite = this.mechaSprites.stance;
+      if (boss.isDead || boss.hp <= 0) {
+        currentSprite = this.mechaSprites.death || this.mechaSprites.hurt || this.mechaSprites.idle;
+      } else if (isFiring || isCharging) {
+        currentSprite = this.mechaSprites.proton_scream || this.mechaSprites.laser;
+      } else if (boss.state === 'RUSH') {
+        currentSprite = this.mechaSprites.jet_charge || this.mechaSprites.walk1;
+      } else if (isStomping) {
+        currentSprite = this.mechaSprites.punch2 || this.mechaSprites.punch1;
+      } else if (isRecoil || (boss.hitFlash && boss.hitFlash > 0.08)) {
+        currentSprite = this.mechaSprites.hurt || this.mechaSprites.block;
+      } else if (isMissile || Math.abs(boss.cannonAngle || 0) > 0.08) {
+        currentSprite = this.mechaSprites.missiles || this.mechaSprites.aim;
       } else if (isWalking) {
-
         const walkCycle = [
           this.mechaSprites.walk1,
-          this.mechaSprites.stance,
+          this.mechaSprites.idle,
           this.mechaSprites.walk2,
           this.mechaSprites.idle
         ];
         currentSprite = walkCycle[Math.floor(boss.animTime * 6) % 4] || this.mechaSprites.walk1;
-      } else if (isMissile || Math.abs(boss.cannonAngle || 0) > 0.08) {
-
-
-        currentSprite = this.mechaSprites.aim;
       } else {
         currentSprite = this.mechaSprites.idle;
       }
@@ -4464,17 +4485,18 @@ class GameRenderer {
       }
 
 
-      ctx.imageSmoothingEnabled = false;
-      const spriteH = 264;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const spriteH = (boss.isDead || boss.hp <= 0) ? 148 : 262;
       const aspect = (currentSprite.naturalWidth && currentSprite.naturalHeight)
         ? (currentSprite.naturalWidth / currentSprite.naturalHeight)
-        : 0.85;
+        : 1.04;
       const spriteW = Math.round(spriteH * aspect);
-      ctx.drawImage(currentSprite, -Math.round(spriteW * 0.56), boss.height / 2 - spriteH, spriteW, spriteH);
+      ctx.drawImage(currentSprite, -Math.round(spriteW * 0.54), boss.height / 2 - spriteH, spriteW, spriteH);
 
 
-      const eyeX = 25;
-      const eyeY = -72;
+      const eyeX = 56;
+      const eyeY = -98;
       const eyeGlow = ctx.createRadialGradient(eyeX, eyeY, 1, eyeX, eyeY, isCharging ? 22 : 12);
       eyeGlow.addColorStop(0, '#ffffff');
       eyeGlow.addColorStop(0.35, '#ff0033');

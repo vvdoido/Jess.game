@@ -49,13 +49,16 @@ const VERSUS_BOSS_ROSTER = [
     mapX: 694,
     mapY: 88,
     portrait: 'assets/portraits/mechagodzilla.jpg',
-    thumb: 'assets/mecha_idle.png',
+    thumb: 'assets/mecha_hd/idle.png',
     accent: '#ef4444',
     glow: '#ff6b35',
     hp: 1220,
     speed: 4.3,
-    jumpPower: 13.6,
-    targetH: 194,
+    jumpPower: 15.0,
+    airJumpsMax: 1,
+    canFly: true,
+    flightMax: 1.35,
+    targetH: 196,
     hitboxW: 124,
     hitboxH: 172,
     lightDmg: 58,
@@ -87,8 +90,10 @@ const VERSUS_BOSS_ROSTER = [
     glow: '#fde047',
     hp: 1150,
     speed: 4.9,
-    jumpPower: 15.8,
-    airJumpsMax: 1,
+    jumpPower: 16.4,
+    airJumpsMax: 2,
+    canFly: true,
+    flightMax: 2.1,
     targetH: 200,
     hitboxW: 122,
     hitboxH: 168,
@@ -152,22 +157,25 @@ const VERSUS_BOSS_ROSTER = [
     thumb: 'assets/doom/idle.png',
     accent: '#22c55e',
     glow: '#34d399',
-    hp: 1110,
-    speed: 5.4,
-    jumpPower: 15.6,
-    airJumpsMax: 1,
+    hp: 1120,
+    speed: 5.7,
+    jumpPower: 16.8,
+    airJumpsMax: 2,
+    canFly: true,
+    flightMax: 2.4,
+    airDashMax: 2,
     targetH: 118,
     hitboxW: 72,
     hitboxH: 112,
     lightDmg: 52,
     lightFinisher: 90,
-    lightCd: 0.20,
+    lightCd: 0.19,
     heavyDmg: 116,
-    stats: { power: 89, speed: 90, special: 97 },
+    stats: { power: 89, speed: 95, special: 98 },
     moves: {
       light: 'PALMA ARCANA',
       heavy: 'REFLETOR + TROVÃO',
-      proj: 'FEIXE DE LATVÉRIA',
+      proj: 'FEIXE AÉREO',
       superName: 'JULGAMENTO DE DOOM!'
     },
     winQuote: 'DOOM NÃO PERDE. SUA DERROTA JÁ ESTAVA ESCRITA.',
@@ -212,9 +220,9 @@ const VERSUS_ARENAS = [
   {
     id: 'manhattan',
     name: 'MANHATTAN NEON 3D',
-    bgPath: 'assets/arenas/manhattan_3d.jpg',
+    bgPath: 'assets/arenas/manhattan_3d.jpg?v=3.7.0',
     weather: 'rain',
-    reflectAlpha: 0.20,
+    reflectAlpha: 0.22,
     skyTop: '#080b1c',
     skyMid: '#1b1442',
     skyBot: '#3a1a47',
@@ -226,9 +234,9 @@ const VERSUS_ARENAS = [
   {
     id: 'volcano',
     name: 'CALDEIRA APEX 3D',
-    bgPath: 'assets/arenas/volcano_3d.jpg',
+    bgPath: 'assets/arenas/volcano_3d.jpg?v=3.7.0',
     weather: 'embers',
-    reflectAlpha: 0.12,
+    reflectAlpha: 0.14,
     skyTop: '#160606',
     skyMid: '#3d0e0a',
     skyBot: '#7c1f0c',
@@ -240,9 +248,9 @@ const VERSUS_ARENAS = [
   {
     id: 'library',
     name: 'TEMPLO DO CAOS 3D',
-    bgPath: 'assets/arenas/temple_3d.jpg',
+    bgPath: 'assets/arenas/temple_3d.jpg?v=3.7.0',
     weather: 'arcane',
-    reflectAlpha: 0.18,
+    reflectAlpha: 0.20,
     skyTop: '#09071a',
     skyMid: '#1f103d',
     skyBot: '#42124d',
@@ -297,9 +305,18 @@ class BossFighter {
 
     this.prevKeys = {};
     this.airJumps = rosterDef.airJumpsMax || 0;
+    this.canFly = Boolean(rosterDef.canFly);
+    this.flightMax = rosterDef.flightMax || 0;
+    this.flightEnergy = this.flightMax;
+    this.isFlying = false;
+    this.airDashMax = rosterDef.airDashMax || 1;
+    this.airDashCount = this.airDashMax;
     this.lastTapDir = 0;
     this.lastTapTimer = 0;
-    this.aiDecisionTimer = 0.2;
+    this.aiDecisionTimer = 0.35;
+    this.aiActionCd = 0.45;
+    this.aiBlockTimer = 0;
+    this.aiLastThreatId = '';
     this.aiIntent = 'APPROACH';
     this.afterimages = [];
   }
@@ -313,6 +330,7 @@ class BossVersusMode {
     this.active = false;
     this.selectOpen = false;
     this.matchType = 'P1_VS_CPU'; // 'P1_VS_P2' | 'P1_VS_CPU'
+    this.cpuDifficulty = 'NORMAL'; // 'EASY' | 'NORMAL' | 'HARD'
     this.p1BossId = 'KONG';
     this.p2BossId = 'MECHAGODZILLA';
     this.activePickSide = 1;
@@ -363,6 +381,11 @@ class BossVersusMode {
     this.gameRef = null;
     this._bound = false;
     this._rafLast = 0;
+
+    // Preload 3D stage backdrops immediately so the first Boss vs Boss fight NEVER shows a fallback!
+    if (typeof Image !== 'undefined') {
+      VERSUS_ARENAS.forEach(a => this.getPortrait(a.bgPath));
+    }
   }
 
   getRoster() {
@@ -522,6 +545,8 @@ class BossVersusMode {
     const modeCpuBtn = document.getElementById('bv-mode-cpu');
     const p2Heading = document.getElementById('bv-p2-heading');
     const arenaLabel = document.getElementById('bv-arena-name');
+    const arenaThumb = document.getElementById('bv-arena-thumb');
+    const diffRow = document.getElementById('bv-diff-row');
     const pickP1Btn = document.getElementById('sf-pick-p1');
     const pickP2Btn = document.getElementById('sf-pick-p2');
 
@@ -534,8 +559,22 @@ class BossVersusMode {
       pickP2Btn.classList.toggle('active', this.activePickSide === 2);
       pickP2Btn.textContent = this.matchType === 'P1_VS_P2' ? '🎯 ESCOLHER 2P' : '🎯 ESCOLHER CPU';
     }
-    if (arenaLabel) {
-      arenaLabel.textContent = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length].name;
+    const curArena = VERSUS_ARENAS[this.arenaIdx % VERSUS_ARENAS.length];
+    if (arenaLabel) arenaLabel.textContent = curArena.name;
+    if (arenaThumb) arenaThumb.src = curArena.bgPath;
+    if (diffRow) {
+      diffRow.style.display = this.matchType === 'P1_VS_CPU' ? 'flex' : 'none';
+      diffRow.querySelectorAll('.cc-diff-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.diff === this.cpuDifficulty);
+        if (!btn.dataset.bound) {
+          btn.dataset.bound = '1';
+          btn.addEventListener('click', () => {
+            this.cpuDifficulty = btn.dataset.diff || 'NORMAL';
+            if (typeof audio !== 'undefined' && audio.playMenuSelect) audio.playMenuSelect();
+            this.renderSelectUI();
+          });
+        }
+      });
     }
 
     const b1 = this.getDef(this.p1BossId);
@@ -688,6 +727,12 @@ class BossVersusMode {
 
     this.f1 = new BossFighter(d1, 1, 180, groundY);
     this.f2 = new BossFighter(d2, 2, 960 - 180 - d2.hitboxW, groundY);
+    if (this.matchType === 'P1_VS_CPU') {
+      const hpMul = this.cpuDifficulty === 'EASY' ? 0.84 : (this.cpuDifficulty === 'HARD' ? 1.0 : 0.92);
+      this.f2.maxHp = Math.round(this.f2.maxHp * hpMul);
+      this.f2.hp = this.f2.maxHp;
+      this.f2.displayHp = this.f2.maxHp;
+    }
     this.f1.facing = 1;
     this.f2.facing = -1;
 
@@ -806,66 +851,123 @@ class BossVersusMode {
     const out = { left: false, right: false, up: false, down: false, light: false, heavy: false, proj: false, superBtn: false, dash: false };
     if (!opp || opp.isDead) return out;
 
+    const dt = 1 / 60;
     const dx = opp.centerX - f.centerX;
     const absDx = Math.abs(dx);
     const dir = dx >= 0 ? 1 : -1;
 
-    // React to incoming projectiles
-    const threatProj = this.projectiles.find(p =>
-      p.ownerNum !== f.playerNum &&
-      Math.abs(p.x - f.centerX) < 170 &&
-      Math.sign(p.vx) === Math.sign(f.centerX - p.x)
-    );
-    if (threatProj && f.onGround) {
-      if (Math.random() < 0.09) out.up = true;
-      else out.down = true; // block
-      return out;
-    }
+    // Difficulty tuning (NORMAL is fun & fair — NO 60Hz input reading!)
+    const cfg = this.cpuDifficulty === 'EASY'
+      ? { blockChance: 0.12, projBlockChance: 0.20, actMin: 0.72, actMax: 1.18, superChance: 0.28, whiffPause: 0.78 }
+      : (this.cpuDifficulty === 'HARD'
+        ? { blockChance: 0.42, projBlockChance: 0.55, actMin: 0.24, actMax: 0.46, superChance: 0.65, whiffPause: 0.30 }
+        : { blockChance: 0.22, projBlockChance: 0.34, actMin: 0.44, actMax: 0.80, superChance: 0.45, whiffPause: 0.56 });
 
-    // Block if opponent is mid-attack close by
-    if (absDx < 175 && (opp.state === 'LIGHT' || opp.state === 'HEAVY' || opp.state === 'SUPER') && Math.random() < 0.42) {
+    if (f.aiActionCd > 0) f.aiActionCd -= dt;
+    if (f.aiBlockTimer > 0) {
+      f.aiBlockTimer -= dt;
       out.down = true;
       return out;
     }
 
-    // Unleash SUPER when meter full!
-    if (f.superMeter >= 100 && absDx < 520 && Math.random() < 0.08) {
+    // Decide ONCE per incoming threat (never re-roll 60 times per second!)
+    const threatProj = this.projectiles.find(p =>
+      p.ownerNum !== f.playerNum &&
+      Math.abs(p.x - f.centerX) < 155 &&
+      Math.sign(p.vx) === Math.sign(f.centerX - p.x)
+    );
+    if (threatProj && f.onGround) {
+      const threatId = `P_${threatProj.kind}_${Math.round(threatProj.life * 2)}`;
+      if (f.aiLastThreatId !== threatId) {
+        f.aiLastThreatId = threatId;
+        if (Math.random() < cfg.projBlockChance) {
+          if (Math.random() < 0.32) { out.up = true; return out; }
+          f.aiBlockTimer = 0.28;
+          out.down = true;
+          return out;
+        }
+      }
+    }
+
+    if (absDx < 170 && (opp.state === 'LIGHT' || opp.state === 'HEAVY' || opp.state === 'SUPER')) {
+      const threatId = `M_${opp.state}_${opp.comboStep}_${Math.floor(opp.stateDuration * 100)}`;
+      if (f.aiLastThreatId !== threatId) {
+        f.aiLastThreatId = threatId;
+        if (Math.random() < cfg.blockChance) {
+          f.aiBlockTimer = 0.26;
+          out.down = true;
+          return out;
+        }
+      }
+    } else if (!threatProj) {
+      f.aiLastThreatId = '';
+    }
+
+    // Human pacing decision cycle
+    f.aiDecisionTimer -= dt;
+    if (f.aiDecisionTimer <= 0) {
+      f.aiDecisionTimer = 0.36 + Math.random() * 0.44;
+      const r = Math.random();
+      if (absDx > 300) {
+        f.aiIntent = r < 0.42 ? 'ZONE' : (r < 0.85 ? 'APPROACH' : 'WAIT');
+      } else if (absDx > 155) {
+        f.aiIntent = r < 0.38 ? 'HEAVY_ENGAGE' : (r < 0.78 ? 'APPROACH' : 'WAIT');
+      } else {
+        f.aiIntent = r < 0.56 ? 'BRAWL' : (r < 0.82 ? 'RETREAT' : 'WAIT');
+      }
+    }
+
+    const canAct = f.aiActionCd <= 0;
+    const setActCd = (extra = 0) => {
+      f.aiActionCd = cfg.actMin + Math.random() * (cfg.actMax - cfg.actMin) + extra;
+    };
+
+    // Unleash SUPER occasionally when ready (not instant frame-1)
+    if (canAct && f.superMeter >= 100 && absDx < 460 && Math.random() < cfg.superChance) {
       out.superBtn = true;
+      setActCd(cfg.whiffPause);
       return out;
     }
 
-    f.aiDecisionTimer -= 1 / 60;
-    if (f.aiDecisionTimer <= 0) {
-      f.aiDecisionTimer = 0.22 + Math.random() * 0.28;
-      if (absDx > 290) {
-        f.aiIntent = Math.random() < 0.45 ? 'ZONE' : 'APPROACH';
-      } else if (absDx > 145) {
-        f.aiIntent = Math.random() < 0.5 ? 'HEAVY_ENGAGE' : 'APPROACH';
-      } else {
-        f.aiIntent = Math.random() < 0.72 ? 'BRAWL' : 'RETREAT';
+    if (f.aiIntent === 'WAIT') {
+      // Natural human breather window where player can punish or engage!
+      return out;
+    } else if (f.aiIntent === 'APPROACH') {
+      if (absDx > 110) { if (dir > 0) out.right = true; else out.left = true; }
+      if (canAct && absDx < 148 && f.lightCd <= 0) {
+        out.light = true;
+        setActCd(0);
       }
-    }
-
-    if (f.aiIntent === 'APPROACH') {
-      if (dir > 0) out.right = true; else out.left = true;
-      if (absDx > 240 && f.dashCd <= 0 && Math.random() < 0.04) out.dash = true;
-      if (absDx < 155 && f.lightCd <= 0) out.light = true;
     } else if (f.aiIntent === 'ZONE') {
-      if (f.projCd <= 0) out.proj = true;
-      else if (absDx > 360) {
+      if (canAct && f.projCd <= 0) {
+        out.proj = true;
+        setActCd(cfg.whiffPause);
+      } else if (absDx > 380) {
         if (dir > 0) out.right = true; else out.left = true;
       }
     } else if (f.aiIntent === 'HEAVY_ENGAGE') {
-      if (f.heavyCd <= 0) out.heavy = true;
-      else if (f.projCd <= 0 && Math.random() < 0.35) out.proj = true;
-      else { if (dir > 0) out.right = true; else out.left = true; }
+      if (canAct && f.heavyCd <= 0) {
+        out.heavy = true;
+        setActCd(cfg.whiffPause);
+      } else if (absDx > 140) {
+        if (dir > 0) out.right = true; else out.left = true;
+      }
     } else if (f.aiIntent === 'BRAWL') {
-      if (f.lightCd <= 0 && Math.random() < 0.5) out.light = true;
-      else if (f.heavyCd <= 0 && Math.random() < 0.28) out.heavy = true;
-      else if (f.onGround && Math.random() < 0.03) out.up = true;
+      if (canAct && f.lightCd <= 0) {
+        out.light = true;
+        setActCd(0);
+      } else if (canAct && f.heavyCd <= 0 && Math.random() < 0.38) {
+        out.heavy = true;
+        setActCd(cfg.whiffPause);
+      } else if (absDx > 125) {
+        if (dir > 0) out.right = true; else out.left = true;
+      }
     } else if (f.aiIntent === 'RETREAT') {
       if (dir > 0) out.left = true; else out.right = true;
-      if (f.projCd <= 0 && absDx > 170) out.proj = true;
+      if (canAct && f.projCd <= 0 && absDx > 185) {
+        out.proj = true;
+        setActCd(cfg.whiffPause);
+      }
     }
     return out;
   }
@@ -1057,18 +1159,27 @@ class BossVersusMode {
     }
 
     f.isBlocking = false;
+    f.isFlying = false;
+
+    if (f.onGround && f.flightMax > 0) {
+      f.flightEnergy = Math.min(f.flightMax, f.flightEnergy + dt * 1.85);
+      f.airDashCount = f.airDashMax;
+    }
 
     if (f.state === 'HURT') {
       f.stateTimer -= dt;
-      if (f.stateTimer <= 0) f.state = 'IDLE';
+      if (f.stateTimer <= 0) {
+        f.state = f.onGround ? 'IDLE' : 'JUMP';
+        f.invulnTimer = Math.max(f.invulnTimer, 0.10); // Brief wake-up escape window!
+      }
     } else if (f.state === 'DASH') {
       f.stateTimer -= dt;
-      if (Math.random() < 0.6) {
-        f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, life: 0.16, maxLife: 0.16 });
+      if (Math.random() < 0.65) {
+        f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, life: 0.18, maxLife: 0.18 });
       }
       if (f.stateTimer <= 0) {
-        f.state = 'IDLE';
-        f.vx *= 0.4;
+        f.state = f.onGround ? 'IDLE' : 'JUMP';
+        f.vx *= 0.45;
       }
     } else if (f.state === 'LIGHT' || f.state === 'HEAVY' || f.state === 'PROJ' || f.state === 'SUPER') {
       f.stateTimer -= dt;
@@ -1104,34 +1215,39 @@ class BossVersusMode {
       const oppAttacking = (opp.state === 'LIGHT' || opp.state === 'HEAVY' || opp.state === 'SUPER') ||
         this.projectiles.some(p => p.ownerNum !== f.playerNum && Math.abs(p.x - f.centerX) < 220);
 
-    // Double-tap left/right dash detector
-    if (f.lastTapTimer > 0) f.lastTapTimer -= dt;
-    let doubleTapDashDir = 0;
-    if (justPressed('right')) {
-      if (f.lastTapDir === 1 && f.lastTapTimer > 0) doubleTapDashDir = 1;
-      f.lastTapDir = 1; f.lastTapTimer = 0.24;
-    } else if (justPressed('left')) {
-      if (f.lastTapDir === -1 && f.lastTapTimer > 0) doubleTapDashDir = -1;
-      f.lastTapDir = -1; f.lastTapTimer = 0.24;
-    }
+      // Double-tap left/right dash detector
+      if (f.lastTapTimer > 0) f.lastTapTimer -= dt;
+      let doubleTapDashDir = 0;
+      if (justPressed('right')) {
+        if (f.lastTapDir === 1 && f.lastTapTimer > 0) doubleTapDashDir = 1;
+        f.lastTapDir = 1; f.lastTapTimer = 0.24;
+      } else if (justPressed('left')) {
+        if (f.lastTapDir === -1 && f.lastTapTimer > 0) doubleTapDashDir = -1;
+        f.lastTapDir = -1; f.lastTapTimer = 0.24;
+      }
 
-    // Priority 1: SUPER!
+      const canDashNow = f.dashCd <= 0 && (f.onGround || f.airDashCount > 0);
+
+      // Priority 1: SUPER!
       if (justPressed('superBtn') && f.superMeter >= 100) {
         this.triggerSuper(f);
       }
-      // Priority 2: DASH (button or double-tap)
-      else if ((justPressed('dash') || doubleTapDashDir !== 0) && f.dashCd <= 0) {
+      // Priority 2: DASH / AIR-DASH ESCAPE (button or double-tap!)
+      else if ((justPressed('dash') || doubleTapDashDir !== 0) && canDashNow) {
         const dashDir = doubleTapDashDir || (inp.right ? 1 : (inp.left ? -1 : f.facing));
+        const inAir = !f.onGround;
+        if (inAir) f.airDashCount = Math.max(0, f.airDashCount - 1);
         f.state = 'DASH';
-        f.stateDuration = 0.20;
-        f.stateTimer = 0.20;
-        f.dashCd = 0.68;
-        f.invulnTimer = 0.19;
-        f.vx = dashDir * 14.5;
-        this.spawnBurst(f.centerX, f.y + f.height - 16, '#38bdf8', 8);
+        f.stateDuration = inAir ? 0.24 : 0.20;
+        f.stateTimer = f.stateDuration;
+        f.dashCd = inAir ? 0.48 : 0.62;
+        f.invulnTimer = inAir ? 0.28 : 0.22;
+        f.vx = dashDir * (inAir ? 16.5 : 14.8);
+        if (inAir) f.vy = -3.8; // Lift slightly to cleanly fly over titans & escape corners!
+        this.spawnBurst(f.centerX, f.y + f.height - 16, f.id === 'DOOM' ? '#22ff66' : '#38bdf8', 10);
         if (typeof audio !== 'undefined' && audio.playJump) audio.playJump();
       }
-      // Priority 3: LIGHT COMBO (3-hit chain!)
+      // Priority 3: LIGHT COMBO (3-hit chain, works in air too!)
       else if (justPressed('light') && f.lightCd <= 0) {
         const lDur = f.id === 'COCO' ? 0.21 : 0.25;
         f.facing = opp.centerX >= f.centerX ? 1 : -1;
@@ -1143,6 +1259,7 @@ class BossVersusMode {
         f.comboStep = (f.comboStep % 3) + 1;
         f.comboResetTimer = 0.95;
         f.vx = f.facing * (f.comboStep === 3 ? 6.5 : 3.4);
+        if (!f.onGround && f.vy > 0) f.vy *= 0.35;
         if (typeof audio !== 'undefined' && audio.playSwordSlash) audio.playSwordSlash(f.comboStep);
       }
       // Priority 4: HEAVY SPECIAL
@@ -1155,15 +1272,16 @@ class BossVersusMode {
         f.hitApplied = false;
         this.startHeavyMovement(f, opp);
       }
-      // Priority 5: PROJECTILE / MAGIC
+      // Priority 5: PROJECTILE / MAGIC (works mid-flight too!)
       else if (justPressed('proj') && f.projCd <= 0) {
         f.facing = opp.centerX >= f.centerX ? 1 : -1;
         f.state = 'PROJ';
-        f.stateDuration = 0.36;
-        f.stateTimer = 0.36;
-        f.projCd = 1.45;
+        f.stateDuration = 0.34;
+        f.stateTimer = 0.34;
+        f.projCd = 1.40;
         f.hitApplied = false;
-        f.vx *= 0.2;
+        f.vx *= 0.25;
+        if (!f.onGround && f.canFly) f.vy = Math.min(f.vy, 0.5);
       }
       // Priority 6: BLOCK
       else if (f.onGround && (inp.down || (holdingBack && oppAttacking))) {
@@ -1171,30 +1289,51 @@ class BossVersusMode {
         f.isBlocking = true;
         f.vx *= 0.65;
       }
-      // Priority 7: MOVE & JUMP
+      // Priority 7: MOVE, JUMP & FREE FLIGHT (Dr. Doom, Ghidorah, Mecha-G!)
       else {
         let move = 0;
         if (inp.left) move -= 1;
         if (inp.right) move += 1;
-        f.vx = move * f.def.speed;
         if (f.onGround) {
+          f.vx = move * f.def.speed;
           f.airJumps = f.def.airJumpsMax || 0;
           f.state = move !== 0 ? 'WALK' : 'IDLE';
           if (justPressed('up')) {
             f.vy = -f.def.jumpPower;
             f.onGround = false;
             f.state = 'JUMP';
-            this.spawnBurst(f.centerX, f.groundY - 4, '#cbd5e1', 6);
+            this.spawnBurst(f.centerX, f.groundY - 4, f.id === 'DOOM' ? '#22ff66' : '#cbd5e1', 8);
             if (typeof audio !== 'undefined' && audio.playJump) audio.playJump();
           }
         } else {
           f.state = 'JUMP';
+          // Free Flight / Hover: hold Jump in mid-air to soar over opponents & escape!
           if (justPressed('up') && f.airJumps > 0) {
             f.airJumps--;
-            f.vy = -f.def.jumpPower * 0.86;
-            this.spawnBurst(f.centerX, f.y + f.height, f.def.glow, 10);
+            f.vy = -f.def.jumpPower * 0.88;
+            if (f.canFly) f.isFlying = true;
+            this.spawnBurst(f.centerX, f.y + f.height, f.def.glow, 12);
             if (typeof audio !== 'undefined' && audio.playJump) audio.playJump();
+          } else if (f.canFly && inp.up && f.flightEnergy > 0.04) {
+            f.isFlying = true;
+            f.flightEnergy = Math.max(0, f.flightEnergy - dt);
+            f.vy = Math.max(-5.6, Math.min(0.4, f.vy - 1.15 * dt * 60));
+            if (Math.random() < 0.45) {
+              this.particles.push({
+                x: f.centerX + (Math.random() - 0.5) * 26,
+                y: f.y + f.height - 4,
+                vx: -move * 2.0 + (Math.random() - 0.5) * 1.5,
+                vy: 2.5 + Math.random() * 2.5,
+                r: 3 + Math.random() * 2.5,
+                color: f.id === 'DOOM' ? '#22ff66' : (f.id === 'MECHAGODZILLA' ? '#ff6b35' : '#fde047'),
+                life: 0.22,
+                maxLife: 0.22
+              });
+            }
           }
+          const airMul = f.isFlying ? (f.id === 'DOOM' ? 1.32 : 1.18) : (f.id === 'DOOM' ? 1.15 : 1.0);
+          f.vx = move * f.def.speed * airMul;
+          if (move !== 0) f.facing = move;
         }
       }
     }
@@ -1205,12 +1344,19 @@ class BossVersusMode {
       f.vx *= Math.pow(0.84, dt * 60);
     }
     if (!f.onGround) {
-      f.vy += 0.68 * dt * 60;
+      const grav = f.isFlying ? 0.08 : (f.state === 'DASH' ? 0.16 : 0.64);
+      f.vy += grav * dt * 60;
       f.y += f.vy * dt * 60;
+      if (f.y < 64) {
+        f.y = 64;
+        if (f.vy < 0) f.vy = 0;
+      }
       if (f.y + f.height >= f.groundY) {
         f.y = f.groundY - f.height;
         f.vy = 0;
         f.onGround = true;
+        f.isFlying = false;
+        f.airDashCount = f.airDashMax;
         if (f.state === 'JUMP') f.state = 'IDLE';
         this.spawnBurst(f.centerX, f.groundY - 4, '#94a3b8', 5);
       }
@@ -1398,10 +1544,19 @@ class BossVersusMode {
       }
       if (typeof audio !== 'undefined' && audio.playShoot) audio.playShoot();
     } else if (f.id === 'DOOM') {
+      // Mid-air Doom aims his Latverian plasma beam diagonally toward grounded rival!
+      let vy = 0;
+      let startY = sy;
+      if (!f.onGround && opp) {
+        startY = f.centerY;
+        const dx = Math.max(120, Math.abs(opp.centerX - sx));
+        const dy = opp.centerY - startY;
+        vy = Math.max(-5.5, Math.min(7.5, (dy / dx) * 15.8));
+      }
       this.projectiles.push({
         ownerNum: f.playerNum,
-        x: sx, y: sy,
-        vx: f.facing * 15.8, vy: 0, gravity: 0,
+        x: sx, y: startY,
+        vx: f.facing * 15.8, vy, gravity: 0,
         radius: 19, damage: 102, color: '#22ff66', kind: 'plasma', life: 1.8
       });
       if (typeof audio !== 'undefined' && audio.playDoomBlast) audio.playDoomBlast();
@@ -1520,11 +1675,18 @@ class BossVersusMode {
   applyHit(attacker, defender, rawDamage, kbX, kbY, stopSec = 0.04, label = null) {
     if (!defender || defender.isDead || defender.invulnTimer > 0) return;
 
+    // Fair CPU damage scaling so P1 vs CPU is exciting & winnable!
+    let scaledRaw = rawDamage;
+    if (this.matchType === 'P1_VS_CPU' && attacker && attacker.playerNum === 2) {
+      const dmgMul = this.cpuDifficulty === 'EASY' ? 0.72 : (this.cpuDifficulty === 'HARD' ? 1.0 : 0.85);
+      scaledRaw = rawDamage * dmgMul;
+    }
+
     const blocked = defender.isBlocking || defender.shieldTimer > 0;
     const hasArmor = !blocked && defender.armorTimer > 0;
     const dmg = blocked
-      ? Math.max(8, Math.round(rawDamage * 0.25))
-      : (hasArmor ? Math.max(12, Math.round(rawDamage * 0.65)) : Math.round(rawDamage));
+      ? Math.max(8, Math.round(scaledRaw * 0.25))
+      : (hasArmor ? Math.max(12, Math.round(scaledRaw * 0.65)) : Math.round(scaledRaw));
 
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.damageTakenThisRound += dmg;
@@ -2079,10 +2241,15 @@ class BossVersusMode {
     if (f.id === 'MECHAGODZILLA') {
       const ms = renderer.mechaSprites;
       if (!ms) return null;
-      if (st === 'SUPER' || st === 'PROJ') return ms.laser;
-      if (st === 'LIGHT' || st === 'HEAVY') return ms.aim;
-      if (st === 'WALK' || st === 'DASH') return Math.floor(t * 7) % 2 === 0 ? ms.walk1 : ms.walk2;
-      if (st === 'BLOCK' || st === 'VICTORY') return ms.stance;
+      if (st === 'KO') return ms.death || ms.hurt || ms.idle;
+      if (st === 'HURT') return ms.hurt || ms.idle;
+      if (st === 'SUPER' || st === 'VICTORY') return ms.proton_scream || ms.laser || ms.idle;
+      if (st === 'PROJ') return ms.missiles || ms.aim || ms.idle;
+      if (st === 'HEAVY' || st === 'DASH') return ms.jet_charge || ms.walk1 || ms.idle;
+      if (st === 'LIGHT') return (f.comboStep >= 2 ? ms.punch2 : ms.punch1) || ms.aim || ms.idle;
+      if (st === 'JUMP') return ms.jump || ms.jet_charge || ms.idle;
+      if (st === 'BLOCK') return ms.block || ms.stance || ms.idle;
+      if (st === 'WALK') return Math.floor(t * 7) % 2 === 0 ? ms.walk1 : ms.walk2;
       return ms.idle;
     }
 
@@ -2127,7 +2294,8 @@ class BossVersusMode {
       if (st === 'HEAVY') return ds.lightning1;
       if (st === 'LIGHT') return ds.beam_charge;
       if (st === 'BLOCK') return ds.shield;
-      if (st === 'JUMP' || st === 'DASH') return ds.fly_dash;
+      if (st === 'DASH') return ds.fly_dash;
+      if (st === 'JUMP') return (f.isFlying && Math.abs(f.vx) < 2.2) ? (ds.hover || ds.fly_dash) : ds.fly_dash;
       if (st === 'WALK') return [ds.walk1, ds.walk2, ds.walk3][Math.floor(t * 7) % 3];
       return ds.idle;
     }
@@ -2220,19 +2388,13 @@ class BossVersusMode {
     let tilt = f.state === 'HURT' ? -0.18 : (f.state === 'DASH' ? 0.12 : 0);
     let scaleY = f.state === 'BLOCK' ? 0.93 : 1;
     let offsetY = breathe;
-    // Mechagodzilla has no dedicated fallen KO sprite: collapse cleanly onto the floor!
-    if (f.id === 'MECHAGODZILLA' && f.state === 'KO') {
-      tilt = -1.28;
-      offsetY = -22;
-    } else if (f.id === 'MECHAGODZILLA' && f.state === 'HURT') {
-      tilt = -0.24;
-    }
     ctx.translate(0, offsetY);
     ctx.rotate(tilt);
     ctx.scale(1, scaleY);
 
     if (img && img.complete && img.naturalWidth > 0) {
-      const targetH = f.state === 'KO' ? f.def.targetH * 0.78 : f.def.targetH;
+      const koFactor = (f.id === 'MECHAGODZILLA' && f.state === 'KO') ? 0.56 : 0.78;
+      const targetH = f.state === 'KO' ? f.def.targetH * koFactor : f.def.targetH;
       const drawW = targetH * (img.naturalWidth / img.naturalHeight);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -2242,6 +2404,23 @@ class BossVersusMode {
       ctx.fillRect(-f.width * 0.4, -f.height, f.width * 0.8, f.height);
     }
     ctx.restore();
+
+    // Subtle Flight Energy Bar for flying fighters (Dr. Doom, Ghidorah, Mecha-G)
+    if (f.flightMax > 0 && !f.isDead && (f.isFlying || f.flightEnergy < f.flightMax - 0.05)) {
+      const ratio = Math.max(0, Math.min(1, f.flightEnergy / f.flightMax));
+      const bw = 56, bh = 5;
+      const bx = f.centerX - bw * 0.5;
+      const by = f.y + f.height + 6;
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = f.id === 'DOOM' ? '#22ff66' : (f.id === 'MECHAGODZILLA' ? '#ff6b35' : '#fde047');
+      ctx.fillRect(bx + 1, by + 1, (bw - 2) * ratio, bh - 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.restore();
+    }
 
     // Block / Doom shield aura
     if ((f.isBlocking || f.shieldTimer > 0) && !f.isDead) {

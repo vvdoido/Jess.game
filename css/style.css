@@ -3434,13 +3434,46 @@ body.boss-intro-active #btn-toggle-fullscreen {
   box-shadow: 0 0 14px rgba(0, 217, 255, 0.55);
 }
 .cc-arena-switch {
-  padding: 5px 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
   border-radius: 8px;
-  border: 1.5px solid rgba(0, 217, 255, 0.4);
-  background: rgba(9, 14, 34, 0.9);
+  border: 1.5px solid rgba(0, 217, 255, 0.45);
+  background: rgba(9, 14, 34, 0.92);
   font-family: 'Press Start 2P', monospace;
   font-size: 7px;
   color: #e2e8f0;
+}
+.cc-arena-thumb {
+  width: 42px;
+  height: 24px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 204, 0, 0.75);
+  display: block;
+}
+.cc-diff-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+}
+.cc-diff-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: rgba(9, 14, 34, 0.9);
+  color: #94a3b8;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 6.5px;
+  cursor: pointer;
+}
+.cc-diff-btn.active {
+  border-color: #ffcc00;
+  color: #ffcc00;
+  background: rgba(255, 204, 0, 0.16);
+  box-shadow: 0 0 10px rgba(255, 204, 0, 0.35);
 }
 .cc-arrow {
   border: none;

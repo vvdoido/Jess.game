@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cyber-classica-v44';
+const CACHE_NAME = 'cyber-classica-v45';
 const urlsToCache = [
   './',
   './index.html',
@@ -19,7 +19,10 @@ const urlsToCache = [
   './assets/icon-512x512.png',
   './assets/claudio_card_v2_sm.png',
   './assets/jessica_card_v2_sm.png',
-  './assets/cyber-classica-home.jpg'
+  './assets/cyber-classica-home.jpg',
+  './assets/arenas/manhattan_3d.jpg',
+  './assets/arenas/volcano_3d.jpg',
+  './assets/arenas/temple_3d.jpg'
 ];
 
 self.addEventListener('install', event => {
