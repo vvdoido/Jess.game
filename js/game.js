@@ -505,7 +505,10 @@ class Game {
 
     if (this.pauseBtn) {
       this.pauseBtn.addEventListener('click', () => {
-        if (this.state === 'PLAYING') {
+        const introActive = this.bossIntro && this.bossIntro.active;
+        const coupleActive = typeof coupleVictory !== 'undefined' && coupleVictory.active;
+        const cardsActive = typeof arcadeModes !== 'undefined' && arcadeModes.cardModalActive;
+        if (this.state === 'PLAYING' && !introActive && !coupleActive && !cardsActive) {
           this.togglePause();
         }
       });
@@ -696,8 +699,9 @@ class Game {
   updateScheduledTasks(dt) {
     if (!this.scheduledTasks || this.scheduledTasks.length === 0) return;
     for (let i = this.scheduledTasks.length - 1; i >= 0; i--) {
+      if (!this.scheduledTasks || i >= this.scheduledTasks.length) continue;
       const task = this.scheduledTasks[i];
-      if (task.runId !== this.runId) {
+      if (!task || task.runId !== this.runId) {
         this.scheduledTasks.splice(i, 1);
         continue;
       }
@@ -705,6 +709,8 @@ class Game {
       if (task.remaining <= 0) {
         this.scheduledTasks.splice(i, 1);
         task.fn();
+        if (!this.scheduledTasks || this.scheduledTasks.length === 0) break;
+        if (i > this.scheduledTasks.length) i = this.scheduledTasks.length;
       }
     }
   }
@@ -739,8 +745,8 @@ class Game {
   awardScore(basePoints) {
     const diff = this.getDifficultyModifiers();
     const total = Math.round(basePoints * (this.comboMultiplier || 1) * diff.scoreMult);
-    if (this.players && this.players.length > 0) {
-      this.players.forEach(p => { p.score += total; });
+    if (this.players && this.players.length > 0 && this.players[0]) {
+      this.players[0].score += total;
     }
     return total;
   }
@@ -772,6 +778,9 @@ class Game {
     if (typeof coupleVictory !== 'undefined') {
       if (coupleVictory.cancel) coupleVictory.cancel();
       if (this.gameMode === '2P' && coupleVictory.preload) coupleVictory.preload();
+    }
+    if (typeof arcadeModes !== 'undefined' && arcadeModes.cancelRogueliteModal) {
+      arcadeModes.cancelRogueliteModal();
     }
     if (typeof BossIntroCutscene !== 'undefined') {
       if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
@@ -818,7 +827,10 @@ class Game {
 
   getHighScore(mapId = this.selectedMap) {
     try {
-      const val = parseInt(localStorage.getItem(`cyber_classica_hi_map${mapId === 2 ? 2 : 1}`), 10);
+      const key = mapId === 'boss_rush'
+        ? 'cyber_classica_hi_boss_rush'
+        : `cyber_classica_hi_map${mapId === 2 ? 2 : 1}`;
+      const val = parseInt(localStorage.getItem(key), 10);
       return Number.isFinite(val) && val > 0 ? val : 0;
     } catch (_) {
       return 0;
@@ -830,7 +842,10 @@ class Game {
     const prev = this.getHighScore(mapId);
     if (cleanScore > prev) {
       try {
-        localStorage.setItem(`cyber_classica_hi_map${mapId === 2 ? 2 : 1}`, String(cleanScore));
+        const key = mapId === 'boss_rush'
+          ? 'cyber_classica_hi_boss_rush'
+          : `cyber_classica_hi_map${mapId === 2 ? 2 : 1}`;
+        localStorage.setItem(key, String(cleanScore));
       } catch (_) {}
       return { best: cleanScore, isNew: true };
     }
@@ -1160,6 +1175,9 @@ class Game {
       if (coupleVictory.cancel) coupleVictory.cancel();
       if (this.gameMode === '2P' && coupleVictory.preload) coupleVictory.preload();
     }
+    if (typeof arcadeModes !== 'undefined' && arcadeModes.cancelRogueliteModal) {
+      arcadeModes.cancelRogueliteModal();
+    }
     if (typeof BossIntroCutscene !== 'undefined') {
       if (!this.bossIntro) this.bossIntro = new BossIntroCutscene(this);
       // Nova partida: as cenas voltam a aparecer. Voltando do checkpoint: pula direto pra luta.
@@ -1217,7 +1235,7 @@ class Game {
     this.shakePower = 0;
     this.shakeDuration = 0;
     this.shakeMaxDuration = 0;
-    this._currentMapHighScore = this.getHighScore(this.selectedMap);
+    this._currentMapHighScore = this.getHighScore(this.isBossRush ? 'boss_rush' : this.selectedMap);
     this.input.isSoloMode = (this.gameMode !== '2P');
     this.map = new LevelMap(this.canvas.width, this.canvas.height, this.selectedMap);
 
@@ -1358,6 +1376,8 @@ class Game {
     if (this.isBossRush) {
       // Modo Boss Rush: arena fixa de 960px limpa com 2 plataformas táticas + os 6 chefões em sequência
       const H = this.canvas.height || 540;
+      this.pows = [];
+      this.slugs = [];
       if (this.map) {
         this.map.enemySpawners = [];
         this.map.destructibles = [];
@@ -1465,6 +1485,9 @@ class Game {
     }
 
     this.clearAllTimers();
+    if (this.bossIntro && this.bossIntro.cancel) this.bossIntro.cancel();
+    if (typeof coupleVictory !== 'undefined' && coupleVictory.cancel) coupleVictory.cancel();
+    if (typeof arcadeModes !== 'undefined' && arcadeModes.cancelRogueliteModal) arcadeModes.cancelRogueliteModal();
 
     audio.stopAnnounce();
     audio.stopBGM();
@@ -1829,6 +1852,14 @@ class Game {
       this.addFloatingText(this.boss.x, this.boss.y - 30, '⚠️ ALERTA! MECHAGODZILLA TITÃ APEX! ⚠️', '#ff0033', 15);
     }
 
+    if (this.bossStage === 'GHIDORAH' && !this.boss && !this.cinematicActive && this.map.bossSpawn && leadPlayerX > this.map.bossSpawn.triggerX) {
+      this.spawnGhidorahBoss();
+      audio.playBossWarning();
+      audio.playGhidorahRoar();
+      audio.announce('ALERTA! KING GHIDORAH DETECTADO');
+      this.addFloatingText(this.boss.x, this.boss.y - 30, '👑 ALERTA! KING GHIDORAH ANCESTRAL! 👑', '#ffd700', 16);
+    }
+
     if (this.bossStage === 'KONG' && !this.boss && this.map.finalBossSpawn && leadPlayerX > this.map.finalBossSpawn.triggerX) {
 
       this.cinematicFlash = 0;
@@ -1868,6 +1899,7 @@ class Game {
       const targetP = this.getClosestPlayer(pow.x, pow.y);
       pow.update(dt, targetP, this);
     });
+    this.pows = this.pows.filter(pow => !pow.done);
 
 
     this.updateProjectiles(dt);
@@ -3241,7 +3273,7 @@ class Game {
     audio.stopBGM();
     audio.announce('FIM DE JOGO');
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
-    const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
+    const { best, isNew } = this.saveHighScore(this.isBossRush ? 'boss_rush' : this.selectedMap, totalScore);
     this._currentMapHighScore = best;
     document.getElementById('final-score-gameover').textContent = String(totalScore).padStart(6, '0');
     const hiEl = document.getElementById('highscore-gameover');
@@ -3282,11 +3314,16 @@ class Game {
     audio.playMissionComplete();
     audio.announce('MISSÃO CONCLUÍDA');
     const totalScore = this.players.reduce((sum, p) => sum + (p.score || 0), 0);
-    const { best, isNew } = this.saveHighScore(this.selectedMap, totalScore);
+    const { best, isNew } = this.saveHighScore(this.isBossRush ? 'boss_rush' : this.selectedMap, totalScore);
     this._currentMapHighScore = best;
     document.getElementById('final-score-victory').textContent = String(totalScore).padStart(6, '0');
-    if (typeof progression !== 'undefined' && progression.recordMapCleared) {
-      progression.recordMapCleared(this.selectedMap, this.getDifficultyModifiers().scoreMult);
+    if (typeof progression !== 'undefined') {
+      const mult = this.getDifficultyModifiers().scoreMult;
+      if (this.isBossRush) {
+        if (progression.addCoins) progression.addCoins(Math.round(100 * mult));
+      } else if (progression.recordMapCleared) {
+        progression.recordMapCleared(this.selectedMap, mult);
+      }
     }
     const rankVicEl = document.getElementById('rank-badge-victory');
     if (rankVicEl && typeof arcadeModes !== 'undefined') {

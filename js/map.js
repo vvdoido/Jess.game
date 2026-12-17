@@ -118,7 +118,7 @@ class LevelMap {
       { id: 1, x: 420, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'tokyo', hp: 20, destroyed: false },
       { id: 2, x: 740, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'tokyo', hp: 20, destroyed: false },
       { id: 3, x: 300, y: H - 112, width: 32, height: 32, type: 'crate', biome: 'tokyo', hp: 30, destroyed: false },
-      { id: 4, x: 620, y: H - 272, width: 32, height: 32, type: 'crate', biome: 'tokyo', hp: 30, destroyed: false },
+      { id: 4, x: 360, y: H - 212, width: 32, height: 32, type: 'crate', biome: 'tokyo', hp: 30, destroyed: false },
 
 
       { id: 5, x: 1550, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'brazil', hp: 20, destroyed: false },
@@ -140,7 +140,7 @@ class LevelMap {
       { id: 15, x: 5620, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'newyork', hp: 20, destroyed: false },
       { id: 16, x: 5760, y: H - 112, width: 32, height: 32, type: 'crate', biome: 'newyork', hp: 30, destroyed: false },
       { id: 17, x: 6000, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'newyork', hp: 20, destroyed: false },
-      { id: 18, x: 6280, y: H - 282, width: 32, height: 32, type: 'crate', biome: 'newyork', hp: 30, destroyed: false },
+      { id: 18, x: 5920, y: H - 232, width: 32, height: 32, type: 'crate', biome: 'newyork', hp: 30, destroyed: false },
       { id: 19, x: 6500, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'newyork', hp: 20, destroyed: false },
       { id: 20, x: 6800, y: H - 116, width: 24, height: 36, type: 'barrel', biome: 'newyork', hp: 20, destroyed: false }
     ];

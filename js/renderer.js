@@ -285,7 +285,7 @@ class GameRenderer {
     return Boolean(img && img.complete && img.naturalWidth > 0);
   }
 
-  _loadImageResilient(img, src, onReady = null) {
+  _loadImageResilient(img, src, onReady = null, force = false) {
     if (!img || !src) return;
     img._canonicalSrc = src;
     if (onReady) img._onReadyCb = onReady;
@@ -297,6 +297,9 @@ class GameRenderer {
       img._failed = false;
       img._loading = false;
       if (img._onReadyCb) img._onReadyCb(img);
+      return;
+    }
+    if (!force && (img._loading || img._retryTimer || (img._retries || 0) >= 3)) {
       return;
     }
     img._failed = false;
@@ -323,7 +326,7 @@ class GameRenderer {
         img._retryTimer = setTimeout(() => {
           img._retryTimer = null;
           if (!this._isImgReady(img) && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-            this._loadImageResilient(img, img._canonicalSrc, img._onReadyCb);
+            this._loadImageResilient(img, img._canonicalSrc, img._onReadyCb, true);
           }
         }, delay);
       }
@@ -342,7 +345,11 @@ class GameRenderer {
       if (!img || this._isImgReady(img) || !img._canonicalSrc) continue;
       if (!img._loading || img._failed) {
         img._retries = 0;
-        this._loadImageResilient(img, img._canonicalSrc, img._onReadyCb);
+        if (img._retryTimer) {
+          clearTimeout(img._retryTimer);
+          img._retryTimer = null;
+        }
+        this._loadImageResilient(img, img._canonicalSrc, img._onReadyCb, true);
       }
     }
   }
@@ -2780,9 +2787,6 @@ class GameRenderer {
 
       axeSwingAngle = p.spinAngle;
       aimAngle = axeSwingAngle;
-      
-
-      ctx.globalAlpha = 0.7 + Math.sin(p.spinAngle * 4) * 0.3;
     } else if (p.isAttacking && p.weapon === 'AXE') {
 
       const attackProgress = 1 - (p.meleeAttackTime / 0.4);
@@ -2793,6 +2797,9 @@ class GameRenderer {
     }
 
     ctx.save();
+    if (p.isSpinning && p.weapon === 'AXE') {
+      ctx.globalAlpha = 0.7 + Math.sin(p.spinAngle * 4) * 0.3;
+    }
     ctx.translate(4, -3);
     ctx.rotate(aimAngle);
 
@@ -3060,9 +3067,10 @@ class GameRenderer {
       const isPouncing = !s.onGround || (s.pounceTimer && s.pounceTimer > 0);
       const isMoving = Math.abs(s.vx || 0) > 0.35;
       const frameNum = isPouncing ? 2 : (isMoving && Math.floor(s.animTime * 10) % 2 === 1 ? 2 : 1);
-      const petImg = pSprites ? pSprites[`${s.petType}_${frameNum}`] : null;
+      const preferredPet = pSprites ? pSprites[`${s.petType}_${frameNum}`] : null;
+      const petImg = this._pickReadyImage(preferredPet, pSprites, [`${s.petType}_1`, `${s.petType}_2`]);
 
-      if (petImg && petImg.complete && petImg.naturalWidth > 0) {
+      if (petImg) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.scale(s.facing || 1, 1);
@@ -3092,9 +3100,10 @@ class GameRenderer {
     const stSprites = this.studentSprites;
     const prefix = s.role === 'book' ? 'leo' : (s.role === 'pencil' ? 'bia' : 'gabi');
     const frameKey = Math.floor(s.animTime * 8) % 2 === 0 ? `${prefix}_1` : `${prefix}_2`;
-    const stImg = stSprites ? stSprites[frameKey] : null;
+    const preferredSt = stSprites ? stSprites[frameKey] : null;
+    const stImg = this._pickReadyImage(preferredSt, stSprites, [`${prefix}_1`, `${prefix}_2`]);
 
-    if (stImg && stImg.complete && stImg.naturalWidth > 0) {
+    if (stImg) {
       ctx.save();
       ctx.scale(s.facing || 1, 1);
       const targetH = 44;
@@ -3615,7 +3624,7 @@ class GameRenderer {
         ctx.fillRect(-4, -24, 8, 8);
         ctx.fillStyle = '#3f5734';
         ctx.fillRect(-5, -26, 10, 4);
-        ctx.fillStyle = '#222';
+        ctx.strokeStyle = '#222';
         ctx.strokeRect(0, -21, 4, 3);
         ctx.fillStyle = '#d7c4a8';
         ctx.fillRect(-6, -16, 12, 4);
@@ -5456,9 +5465,15 @@ class GameRenderer {
         sprite = flyCycle[Math.floor((dragon.wingPhase || 0) * 0.8) % 4] || s.fly_1;
       }
 
-      const sw = sprite.width || 160;
-      const sh = sprite.height || 160;
-      ctx.drawImage(sprite, -sw / 2, -sh / 2, sw, sh);
+      const readySprite = this._pickReadyImage(sprite, s, ['fly_1', 'fly_2', 'fly_3', 'swoop_1']);
+      if (readySprite) {
+        const sw = readySprite.naturalWidth || readySprite.width || 160;
+        const sh = readySprite.naturalHeight || readySprite.height || 160;
+        ctx.drawImage(readySprite, -sw / 2, -sh / 2, sw, sh);
+      } else {
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(-80, -80, 160, 160);
+      }
     } else {
 
       ctx.fillStyle = '#ffd700';

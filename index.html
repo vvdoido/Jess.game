@@ -544,7 +544,7 @@
         </div>
       </div>
     </div>
-    <button class="ios-guide-ok-btn" onclick="document.getElementById('ios-pwa-guide').classList.remove('show'); localStorage.setItem('iosGuideShown', 'true');">OK, ENTENDI!</button>
+    <button class="ios-guide-ok-btn" onclick="document.getElementById('ios-pwa-guide').classList.remove('show'); try { localStorage.setItem('iosGuideShown', 'true'); } catch (_) {}">OK, ENTENDI!</button>
   </div>
 
   
@@ -680,15 +680,15 @@
     </div>
   </div>
 
-  <script src="js/audio.js?v=3.3.0"></script>
+  <script src="js/audio.js?v=3.8.4"></script>
   <script src="js/progression.js?v=3.1.1"></script>
-  <script src="js/arcade_modes.js?v=3.6.2"></script>
-  <script src="js/renderer.js?v=3.8.3"></script>
-  <script src="js/entities.js?v=3.5.0"></script>
-  <script src="js/map.js?v=3.5.0"></script>
-  <script src="js/boss_intro.js?v=3.6.1"></script>
-  <script src="js/boss_versus.js?v=3.8.3"></script>
-  <script src="js/game.js?v=3.6.2"></script>
+  <script src="js/arcade_modes.js?v=3.8.4"></script>
+  <script src="js/renderer.js?v=3.8.4"></script>
+  <script src="js/entities.js?v=3.8.4"></script>
+  <script src="js/map.js?v=3.8.4"></script>
+  <script src="js/boss_intro.js?v=3.8.4"></script>
+  <script src="js/boss_versus.js?v=3.8.4"></script>
+  <script src="js/game.js?v=3.8.4"></script>
 
   <div id="sw-update-toast" class="sw-update-toast" style="display: none;">
     <span>🔄 Nova versão disponível!</span>
@@ -696,7 +696,7 @@
   </div>
 
   <script>
-    const CURRENT_VERSION = '3.8.3';
+    const CURRENT_VERSION = '3.8.4';
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
@@ -719,7 +719,7 @@
               newWorker.addEventListener('statechange', () => {
                 if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
                   console.log('🔄 Nova versão disponível!');
-                  const isPlaying = window.gameEngine && window.gameEngine.state === 'PLAYING';
+                  const isPlaying = window.gameEngine && (window.gameEngine.state === 'PLAYING' || window.gameEngine.state === 'BOSS_VERSUS');
                   if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
                     showUpdateToast();
                   } else if (isPlaying) {
@@ -751,7 +751,9 @@
     }
 
     function showIOSGuideOnce() {
-      if (isIOSSafari() && !localStorage.getItem('iosGuideShown')) {
+      let alreadyShown = false;
+      try { alreadyShown = Boolean(localStorage.getItem('iosGuideShown')); } catch (_) {}
+      if (isIOSSafari() && !alreadyShown) {
         setTimeout(() => {
           document.getElementById('ios-pwa-guide').classList.add('show');
         }, 1000);

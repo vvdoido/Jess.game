@@ -641,7 +641,8 @@ class SoundSystem {
       const lfoGain = this.ctx.createGain();
       lfo.frequency.setValueAtTime(28 + idx * 4, t);
       lfoGain.gain.setValueAtTime(45, t);
-      lfo.connect(osc.frequency);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
       lfo.start(t);
       lfo.stop(t + 0.9);
 
@@ -1571,10 +1572,11 @@ class SoundSystem {
   }
 
   startBGM() {
-    if (this.bgmPlaying || !this.ctx) return;
+    if (!this.ctx) return;
+    if (this.bgmPlaying && this.bgmInterval) return;
     this.bgmPlaying = true;
     this.bgmMode = 'STAGE';
-    this.tempo = 135;
+    this.tempo = this.bgmMapId === 2 ? 142 : 135;
     this.bgmStep = 0;
     this._startBGMLoop();
   }

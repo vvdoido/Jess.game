@@ -542,6 +542,10 @@ class BossVersusMode {
       this.keys[e.code] = false;
     });
 
+    window.addEventListener('blur', () => {
+      this.keys = {};
+    });
+
     const canvas = game && game.canvas;
     if (canvas && canvas.addEventListener) {
       canvas.addEventListener('pointerdown', () => {
@@ -839,6 +843,7 @@ class BossVersusMode {
     this.roundTimer = 99;
     this.hitStop = 0;
     this.shakeTime = 0;
+    this.shakeMag = 0;
     this.superFreezeTimer = 0;
     this.superFreezeFighter = null;
     this.kongSuperSeq = null;
@@ -853,6 +858,7 @@ class BossVersusMode {
   exitToSelect() {
     this.active = false;
     this.phase = 'IDLE';
+    this.keys = {};
     this.kongSuperSeq = null;
     this._setMobileFighterLabels(false);
     const exitBtn = document.getElementById('bv-exit-btn');
@@ -861,6 +867,7 @@ class BossVersusMode {
     if (winModal) winModal.style.display = 'none';
     if (typeof audio !== 'undefined' && audio.stopBGM) audio.stopBGM();
     if (this.gameRef) {
+      if (this.gameRef.input && this.gameRef.input.reset) this.gameRef.input.reset();
       this.gameRef.state = 'MENU';
     }
     this.openSelectModal(this.gameRef);
@@ -870,6 +877,8 @@ class BossVersusMode {
     this.active = false;
     this.selectOpen = false;
     this.phase = 'IDLE';
+    this.keys = {};
+    this.kongSuperSeq = null;
     this._setMobileFighterLabels(false);
     this._setCampaignChromeVisible(true);
     const exitBtn = document.getElementById('bv-exit-btn');
@@ -880,6 +889,7 @@ class BossVersusMode {
     if (selModal) selModal.style.display = 'none';
     if (typeof audio !== 'undefined' && audio.stopBGM) audio.stopBGM();
     if (this.gameRef) {
+      if (this.gameRef.input && this.gameRef.input.reset) this.gameRef.input.reset();
       this.gameRef.state = 'MENU';
     }
     const start = document.getElementById('start-screen');
@@ -916,7 +926,7 @@ class BossVersusMode {
   }
 
   // Read unified input for Fighter 1 or Fighter 2
-  readFighterInput(f, opp) {
+  readFighterInput(f, opp, dt = 1 / 60) {
     const k = this.keys;
     const gi = (this.gameRef && this.gameRef.input && this.gameRef.input.keys) ? this.gameRef.input.keys : {};
     const anyKey = (...codes) => codes.some(c => Boolean(c && (k[c] || gi[c])));
@@ -956,14 +966,14 @@ class BossVersusMode {
     }
 
     // CPU AI Controller
-    return this.computeAIInput(f, opp);
+    return this.computeAIInput(f, opp, dt);
   }
 
-  computeAIInput(f, opp) {
+  computeAIInput(f, opp, rawDt = 1 / 60) {
     const out = { left: false, right: false, up: false, down: false, guard: false, light: false, heavy: false, proj: false, superBtn: false, dash: false };
     if (!opp || opp.isDead) return out;
 
-    const dt = 1 / 60;
+    const dt = Math.min(Math.max(rawDt || (1 / 60), 0.001), 0.05);
     const dx = opp.centerX - f.centerX;
     const absDx = Math.abs(dx);
     const dir = dx >= 0 ? 1 : -1;
@@ -1091,6 +1101,7 @@ class BossVersusMode {
 
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - clampedDt);
+      if (this.shakeTime === 0) this.shakeMag = 0;
     }
 
     // Smooth 2.5D/3D camera pan tracking midpoint of both titans
@@ -1200,11 +1211,13 @@ class BossVersusMode {
       return;
     }
 
-    const in1 = this.readFighterInput(this.f1, this.f2);
-    const in2 = this.readFighterInput(this.f2, this.f1);
+    const in1 = this.readFighterInput(this.f1, this.f2, clampedDt);
+    const in2 = this.readFighterInput(this.f2, this.f1, clampedDt);
 
     this.updateFighter(this.f1, this.f2, in1, clampedDt);
+    if (this.phase !== 'FIGHT') return;
     this.updateFighter(this.f2, this.f1, in2, clampedDt);
+    if (this.phase !== 'FIGHT') return;
 
     // Body pushbox so fighters never stack inside each other
     this.resolvePushbox();
@@ -1585,11 +1598,12 @@ class BossVersusMode {
       maxLife: 0.22
     });
     let specialHitLanded = false;
+    let spawnedShockwave = null;
 
     if (f.id === 'KONG') {
       // Ground slam shockwave!
       this.triggerShake(13, 0.30);
-      this.shockwaves.push({
+      spawnedShockwave = {
         ownerNum: f.playerNum,
         x: f.centerX + f.facing * 48,
         y: f.groundY - 8,
@@ -1599,7 +1613,8 @@ class BossVersusMode {
         color: '#f97316',
         life: 0.78,
         hit: false
-      });
+      };
+      this.shockwaves.push(spawnedShockwave);
       this.spawnBurst(f.centerX + f.facing * 40, f.groundY - 12, '#fbbf24', 20);
       if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
     } else if (f.id === 'GHIDORAH') {
@@ -1617,7 +1632,7 @@ class BossVersusMode {
       // IMPACTO DO TROVÃO: Sky thunderbolt + ground electric shockwave right where Mjolnir slams!
       const lx = Math.max(60, Math.min(900, f.centerX + f.facing * 124));
       this.lightningBolts.push({ x: lx, y: f.groundY, color: '#00d9ff', life: 0.40, maxLife: 0.40 });
-      this.shockwaves.push({
+      spawnedShockwave = {
         ownerNum: f.playerNum,
         x: f.centerX + f.facing * 52,
         y: f.groundY - 8,
@@ -1627,11 +1642,13 @@ class BossVersusMode {
         color: '#00d9ff',
         life: 0.72,
         hit: false
-      });
+      };
+      this.shockwaves.push(spawnedShockwave);
       this.triggerShake(13, 0.28);
       this.spawnBurst(lx, f.groundY - 12, '#7dd3fc', 22);
       if (Math.abs(opp.centerX - lx) < 92) {
         specialHitLanded = true;
+        spawnedShockwave.hit = true;
         this.applyHit(f, opp, 124, f.facing * 9.8, -8.2, 0.065, '⚡ IMPACTO DO TROVÃO!');
       }
       if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
@@ -1654,6 +1671,7 @@ class BossVersusMode {
       const dx = (opp.centerX - f.centerX) * f.facing;
       const dy = Math.abs(opp.centerY - f.centerY);
       if (dx > -45 && dx < reach && dy < 140) {
+        if (spawnedShockwave) spawnedShockwave.hit = true;
         const prevHp = opp.hp;
         const dmg = f.def.heavyDmg || 116;
         this.applyHit(f, opp, dmg, f.facing * 11.2, -7.5, 0.065, f.def.moves.heavy + '!');
@@ -2240,7 +2258,7 @@ class BossVersusMode {
       }
 
       // Thor's MJOLNIR BOOMERANG: Flies out, reverses, homes back to Thor's hand, can hit twice!
-      if (p.kind === 'mjolnir' && att && !att.isDead) {
+      if (p.kind === 'mjolnir' && !p.reflected && att && !att.isDead) {
         if (!p.returning) {
           p.returnTimer -= dt;
           if (p.returnTimer <= 0 || p.x < 36 || p.x > 924) {
@@ -2690,16 +2708,20 @@ class BossVersusMode {
           ctx.lineTo(wp.x - 5, wp.y + 16);
           ctx.stroke();
         } else if (a.weather === 'embers') {
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 160, 40, 0.78)' : 'rgba(255, 70, 20, 0.75)';
-          ctx.shadowColor = '#ff5500';
-          ctx.shadowBlur = 8;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 120, 20, 0.24)' : 'rgba(255, 70, 20, 0.22)';
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, wp.size * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 175, 55, 0.85)' : 'rgba(255, 85, 25, 0.82)';
           ctx.beginPath();
           ctx.arc(wp.x, wp.y, wp.size, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(192, 132, 252, 0.72)' : 'rgba(52, 211, 153, 0.68)';
-          ctx.shadowColor = '#a855f7';
-          ctx.shadowBlur = 10;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(168, 85, 247, 0.24)' : 'rgba(52, 211, 153, 0.22)';
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, wp.size * 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(192, 132, 252, 0.80)' : 'rgba(52, 211, 153, 0.76)';
           ctx.beginPath();
           ctx.arc(wp.x, wp.y, wp.size, 0, Math.PI * 2);
           ctx.fill();

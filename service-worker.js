@@ -1,4 +1,4 @@
-const APP_CACHE = 'cyber-classica-app-v51';
+const APP_CACHE = 'cyber-classica-app-v52';
 const ASSET_CACHE = 'cyber-classica-assets-v2';
 
 // Core app shell (refreshed cleanly on every deploy)
@@ -27,9 +27,9 @@ const CORE_ASSET_URLS = [
   './assets/claudio_card_v2_sm.png',
   './assets/jessica_card_v2_sm.png',
   './assets/cyber-classica-home.jpg',
-  './assets/arenas/manhattan_3d.jpg',
-  './assets/arenas/volcano_3d.jpg',
-  './assets/arenas/temple_3d.jpg',
+  './assets/arenas/manhattan_3d.jpg?v=3.7.0',
+  './assets/arenas/volcano_3d.jpg?v=3.7.0',
+  './assets/arenas/temple_3d.jpg?v=3.7.0',
   './assets/claudio_sprites/idle.png',
   './assets/claudio_sprites/run1.png',
   './assets/claudio_sprites/run2.png',
@@ -84,8 +84,8 @@ const OFFLINE_WARM_ASSETS = [
   './assets/portraits/thor.jpg?v=3.8.1',
   './assets/portraits/claudio.jpg',
   './assets/portraits/jessica.jpg',
-  './assets/portraits/claudio_classic.jpg',
-  './assets/portraits/jessica_classic.jpg',
+  './assets/portraits/claudio_classic.jpg?v=3.6.1',
+  './assets/portraits/jessica_classic.jpg?v=3.6.1',
   // Stage backgrounds
   './assets/backgrounds/map1_preview.jpg',
   './assets/backgrounds/map1_tokyo.jpg',
@@ -114,14 +114,14 @@ const OFFLINE_WARM_ASSETS = [
   './assets/jessica_classic_sprites/aim_up.png?v=3.6.1',
   './assets/jessica_classic_sprites/aim_up_shoot.png?v=3.6.1',
   // Couple Victory
-  './assets/couple_victory/normal_dance1.png',
-  './assets/couple_victory/normal_dance2.png',
-  './assets/couple_victory/normal_hug.png',
-  './assets/couple_victory/normal_kiss.png',
-  './assets/couple_victory/classic_dance1.png',
-  './assets/couple_victory/classic_dance2.png',
-  './assets/couple_victory/classic_hug.png',
-  './assets/couple_victory/classic_kiss.png',
+  './assets/couple_victory/normal_dance1.png?v=3.6.2',
+  './assets/couple_victory/normal_dance2.png?v=3.6.2',
+  './assets/couple_victory/normal_hug.png?v=3.6.2',
+  './assets/couple_victory/normal_kiss.png?v=3.6.2',
+  './assets/couple_victory/classic_dance1.png?v=3.6.2',
+  './assets/couple_victory/classic_dance2.png?v=3.6.2',
+  './assets/couple_victory/classic_hug.png?v=3.6.2',
+  './assets/couple_victory/classic_kiss.png?v=3.6.2',
   // Boss 1: Mechagodzilla HD
   './assets/mecha_hd/idle.png?v=3.7.0',
   './assets/mecha_hd/walk1.png?v=3.7.0',
@@ -267,8 +267,8 @@ self.addEventListener('activate', event => {
       );
     }).then(() => self.clients.claim())
       .then(() => {
-        // Non-blocking background warm-cache of all remaining sprites for full offline support
-        cacheBatchResilient(ASSET_CACHE, OFFLINE_WARM_ASSETS, 4);
+        // Keep SW alive until background warm-cache completes for full offline support
+        return cacheBatchResilient(ASSET_CACHE, OFFLINE_WARM_ASSETS, 4);
       })
   );
 });

@@ -349,6 +349,7 @@ class BossIntroCutscene {
 
   resetRun() {
     this.seen = {};
+    this.victoryQuip = null;
     this.cancel();
   }
 

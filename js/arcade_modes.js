@@ -131,8 +131,19 @@ class ArcadeModesManager {
       return;
     }
 
-    // Embaralha e escolhe 3 cartas distintas
-    const pool = [...ROGUELITE_CARDS];
+    // Embaralha e escolhe 3 cartas distintas (filtrando perks únicos já obtidos ou no limite)
+    const activePlayers = (game && game.players) ? game.players.filter(Boolean) : [];
+    const eligible = ROGUELITE_CARDS.filter(card => {
+      if (activePlayers.length === 0) return true;
+      if (card.id === 'cyber_shield') return activePlayers.some(p => !p.perkShieldEnabled);
+      if (card.id === 'combo_vamp') return activePlayers.some(p => !p.perkVampEnabled);
+      if (card.id === 'turbo_boots') return activePlayers.some(p => (p.perkSpeedMult || 1) < 1.65);
+      if (card.id === 'turbo_cd') return activePlayers.some(p => (p.perkCooldownMult || 1) > 0.4);
+      if (card.id === 'lethal_crit') return activePlayers.some(p => (p.perkCritChance || 0) < 0.75);
+      if (card.id === 'extra_life') return activePlayers.some(p => (p.lives || 1) < 6);
+      return true;
+    });
+    const pool = eligible.length >= 3 ? [...eligible] : [...ROGUELITE_CARDS];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -164,6 +175,14 @@ class ArcadeModesManager {
     modal.style.display = 'flex';
     if (game && game.input) game.input.reset();
     if (typeof audio !== 'undefined' && audio.playAnnounceJingle) audio.playAnnounceJingle();
+  }
+
+  cancelRogueliteModal() {
+    this.cardModalActive = false;
+    this._onPickedCb = null;
+    this._currentChoices = [];
+    const modal = document.getElementById('roguelite-modal');
+    if (modal) modal.style.display = 'none';
   }
 
   _pickCard(idx) {

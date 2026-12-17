@@ -28,7 +28,7 @@ function awardCombatPoints(game, basePoints, x, y, label = null, color = '#ffcc0
   const total = typeof game.awardScore === 'function'
     ? game.awardScore(basePoints)
     : (() => {
-        if (game.players) game.players.forEach(p => { p.score += basePoints; });
+        if (game.players && game.players[0]) game.players[0].score += basePoints;
         return basePoints;
       })();
   if (x !== undefined && y !== undefined) {
@@ -545,7 +545,9 @@ class Player {
 
     const dashDistance = 8;
     this.x += this.facing * dashDistance;
-    const maxW = (game.map && game.map.width) ? game.map.width : 7200;
+    const maxW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
     this.x = Math.max(8, Math.min(maxW - this.width - 8, this.x));
     game.resolveHorizontalCollision(this);
     audio.playSwordSlash(this.swordComboStep);
@@ -715,13 +717,19 @@ class Player {
     const hitEnemies = [];
     const dashDistance = 12;
     this.x += this.facing * dashDistance;
+    const maxAxeW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
+    this.x = Math.max(8, Math.min(maxAxeW - this.width - 8, this.x));
+    game.resolveHorizontalCollision(this);
 
 
     game.enemies.forEach(e => {
       const dist = Math.hypot((e.x + e.width / 2) - (this.x + this.width / 2), (e.y + e.height / 2) - (this.y + this.height / 2));
       const angle = Math.atan2((e.y + e.height / 2) - (this.y + this.height / 2), (e.x + e.width / 2) - (this.x + this.width / 2));
       const facingAngle = this.facing === 1 ? 0 : Math.PI;
-      const angleDiff = Math.abs(angle - facingAngle);
+      let angleDiff = Math.abs(angle - facingAngle);
+      if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
       
       if (dist < attackRange && angleDiff < Math.PI / 2 && Math.abs(e.y - this.y) < 60) {
         hitEnemies.push(e);
@@ -938,7 +946,10 @@ class Player {
       return false;
     }
 
-    const spawnX = Math.max(16, Math.min(((game.map && game.map.width) || 7200) - 46, this.x + this.facing * 64));
+    const maxCloneW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
+    const spawnX = Math.max(16, Math.min(maxCloneW - 46, this.x + this.facing * 64));
     const clone = new WindCloneAlly(spawnX, this.y - 6, this.playerIndex, this);
     game.windClones.push(clone);
 
@@ -1557,6 +1568,12 @@ class Player {
   die(game) {
     this.isDead = true;
     this.hp = 0;
+    this.isExecuting = false;
+    this.isSpinning = false;
+    this.isAttacking = false;
+    this.dashTimer = 0;
+    this.inSlug = false;
+    this.slugRef = null;
     this.lives = Math.max(0, this.lives - 1);
     this.respawnTimer = 2.5;
     if (game.boss && !game.boss.isDead) game.bossFightDied = true;
@@ -1596,6 +1613,12 @@ class Player {
 
     this.isInvulnerable = true;
     this.invulnerableTimer = 2.5;
+    this.isExecuting = false;
+    this.isSpinning = false;
+    this.isAttacking = false;
+    this.dashTimer = 0;
+    this.inSlug = false;
+    this.slugRef = null;
     this.x = game.camera.x + 80 + (this.playerIndex * 40);
     this.y = 80;
     this.vx = 0;
@@ -1977,7 +2000,9 @@ class WindCloneAlly {
     this.vy += 0.48;
     if (this.vy > 13) this.vy = 13;
     this.x += this.vx;
-    const maxW = (game.map && game.map.width) ? game.map.width : 7200;
+    const maxW = game.isBossRush
+      ? ((game.canvas && game.canvas.width) ? game.canvas.width : 960)
+      : ((game.map && game.map.width) ? game.map.width : 7200);
     this.x = Math.max(8, Math.min(maxW - this.width - 8, this.x));
     game.resolveHorizontalCollision(this);
     this.y += this.vy;
@@ -2479,7 +2504,7 @@ class Enemy {
 
   takeDamage(amount, bulletAngle, arg3) {
     const game = resolveGameInstance(arg3, bulletAngle);
-    if (!game) return;
+    if (!game || this.hp <= 0) return;
     const angleNum = typeof bulletAngle === 'number' ? bulletAngle : 0;
     if (this.type === 'shield') {
       const isFromFront = (this.facing === 1 && Math.cos(angleNum) < 0) || (this.facing === -1 && Math.cos(angleNum) > 0);
@@ -3018,7 +3043,7 @@ class Boss {
 
 
     game.slugs.forEach(s => {
-      if (s.destroyed) return;
+      if (s.destroyed || s.isOccupied) return;
       if (s.x + s.width > beamMinX && s.x < beamMaxX && s.y + s.height > beamMinY && s.y < beamMaxY) {
         s.takeDamage(20, game);
         game.spawnSpark(s.x + s.width / 2, s.y + s.height / 2);
@@ -3760,7 +3785,7 @@ class KingGhidorahBoss {
     });
 
     game.slugs.forEach(s => {
-      if (s.destroyed) return;
+      if (s.destroyed || s.isOccupied) return;
       if (s.x + s.width > bMinX && s.x < bMaxX && s.y + s.height > bMinY && s.y < bMaxY) {
         s.takeDamage(22, game);
         game.spawnSpark(s.x + s.width / 2, s.y + s.height / 2);
@@ -4269,7 +4294,8 @@ class KingKongBoss {
       case 'THROW_BOULDER':
         this.vx = 0;
         
-        if (this.stateTimer <= 0.45 && this.stateTimer > 0.35) {
+        if (!this.hasThrown && this.stateTimer <= 0.45 && this.stateTimer > 0.35) {
+          this.hasThrown = true;
           const throwX = this.x + (this.facing === 1 ? this.width + 25 : -25);
           const throwY = this.y + this.height * 0.35;
           const count = this.phase >= 2 ? 2 : 1;
@@ -4321,7 +4347,8 @@ class KingKongBoss {
       case 'THROW_CAR':
         this.vx = 0;
         
-        if (this.stateTimer <= 0.55 && this.stateTimer > 0.45) {
+        if (!this.hasThrown && this.stateTimer <= 0.55 && this.stateTimer > 0.45) {
+          this.hasThrown = true;
           const throwX = this.x + (this.facing === 1 ? this.width + 30 : -30);
           const throwY = this.y + this.height * 0.4;
           const throwAngle = -0.45 - Math.random() * 0.25;
@@ -4464,6 +4491,7 @@ class KingKongBoss {
   transition(newState) {
     this.state = newState;
     this.stateTimer = this.getStateDuration(newState);
+    this.hasThrown = false;
   }
 
   getStateDuration(state) {
@@ -4592,11 +4620,13 @@ class SlugVehicle {
     this.cannons = 10;
     this.cannonAngle = 0;
     this.shootCooldown = 0;
+    this.invulnerableTimer = 0;
   }
 
   update(dt, input, game) {
     if (this.destroyed) return;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
+    if (this.invulnerableTimer > 0) this.invulnerableTimer = Math.max(0, this.invulnerableTimer - dt);
 
     if (this.isOccupied) {
       const isP2 = this.driverPlayerIndex === 1;
@@ -4686,7 +4716,8 @@ class SlugVehicle {
 
   takeDamage(amount, arg2, arg3) {
     const game = resolveGameInstance(arg2, arg3);
-    if (!game || this.destroyed) return;
+    if (!game || this.destroyed || this.invulnerableTimer > 0) return;
+    this.invulnerableTimer = 0.45;
     this.hp -= amount;
     game.triggerScreenShake(5, 0.15);
     game.spawnSpark(this.x + Math.random() * this.width, this.y + Math.random() * this.height);
@@ -4747,6 +4778,10 @@ class POW {
       } else {
 
         this.x -= 3.5;
+        if (this.x < -80 || (game.camera && this.x < game.camera.x - 180)) {
+          this.done = true;
+          return;
+        }
       }
     }
 
@@ -5149,9 +5184,14 @@ class DoctorDoomBoss {
 
     this.stateTimer -= dt;
 
+    const arenaMinX = this.minArenaX ?? 3920;
+    const arenaMaxX = this.maxArenaX ?? 4680;
+    const arenaMidX = (arenaMinX + arenaMaxX) * 0.5;
+    const arenaSpan = Math.max(240, arenaMaxX - arenaMinX);
+
     if (this.state === 'WALK' || this.state === 'HOVER' || this.state === 'IDLE') {
       const preferredDist = this.state === 'HOVER' ? 230 : 195;
-      const targetX = pcx + (pcx < 4320 ? preferredDist : -preferredDist);
+      const targetX = pcx + (pcx < arenaMidX ? preferredDist : -preferredDist);
       const dx = targetX - bcx;
       const maxSpd = 4.2 + this.phase * 0.65;
       this.vx = Math.sign(dx) * Math.min(maxSpd, Math.abs(dx) * 0.065);
@@ -5181,7 +5221,7 @@ class DoctorDoomBoss {
           audio.playDoomBlast();
           const boltCount = 3 + this.phase;
           for (let i = 0; i < boltCount; i++) {
-            const lx = i === 0 ? pcx + (Math.random() - 0.5) * 50 : 3920 + Math.random() * 760;
+            const lx = i === 0 ? pcx + (Math.random() - 0.5) * 50 : arenaMinX + Math.random() * arenaSpan;
             game.addLightningBolt(lx, 0, lx, groundY);
             game.spawnExplosion(lx, groundY, 34);
             game.players.forEach(p => {
@@ -5195,7 +5235,7 @@ class DoctorDoomBoss {
           this.vx = 0;
           if (this.phase >= 2 && Math.abs(pcx - bcx) < 130) {
             game.spawnSpark(bcx, bcy);
-            this.x = pcx < 4300 ? Math.min(4640, pcx + 260) : Math.max(3920, pcx - 260);
+            this.x = pcx < arenaMidX ? Math.min(arenaMaxX, pcx + 260) : Math.max(arenaMinX, pcx - 260);
           }
           audio.playDoomBlast();
         } else {
@@ -5365,8 +5405,13 @@ class AnalfabetusBoss {
 
     this.stateTimer -= dt;
 
+    const arenaMinX = this.minArenaX ?? 6300;
+    const arenaMaxX = this.maxArenaX ?? 7020;
+    const arenaMidX = (arenaMinX + arenaMaxX) * 0.5;
+    const arenaSpan = Math.max(240, arenaMaxX - arenaMinX);
+
     if (this.state === 'IDLE') {
-      const targetX = pcx + (pcx < 6700 ? 290 : -290);
+      const targetX = pcx + (pcx < arenaMidX ? 290 : -290);
       this.x += Math.sign(targetX - bcx) * Math.min(3.4 + this.phase * 0.5, Math.abs(targetX - bcx) * 0.04);
       this.y = this.baseY + Math.sin(this.animTime * 2.6) * 34;
 
@@ -5390,7 +5435,7 @@ class AnalfabetusBoss {
           this.stateTimer = 1.05;
           audio.playAnalfabetusGlitch();
           for (let i = 0; i < 3 + this.phase; i++) {
-            const ix = 6350 + Math.random() * 720;
+            const ix = arenaMinX + Math.random() * arenaSpan;
             game.projectiles.push(new Projectile(ix, 20, (Math.random() - 0.5) * 2, 7.5 + Math.random() * 2.5, 'ink_blob', 28 + this.phase * 4, false, 10, 2.5));
           }
           const beamAng = Math.atan2(pcy - bcy, pcx - bcx);
@@ -5400,7 +5445,9 @@ class AnalfabetusBoss {
           this.stateTimer = 0.75;
           if (this.phase >= 2) {
             game.spawnExplosion(bcx, bcy, 45);
-            this.x = pcx < 6700 ? 6880 : 6420;
+            const rightSpot = Math.max(arenaMinX, arenaMaxX - 140);
+            const leftSpot = Math.min(arenaMaxX, arenaMinX + 120);
+            this.x = Math.max(arenaMinX, Math.min(arenaMaxX, pcx < arenaMidX ? rightSpot : leftSpot));
             this.y = this.baseY - 20;
             audio.playAnalfabetusGlitch();
             for (let a = 0; a < 8; a++) {
