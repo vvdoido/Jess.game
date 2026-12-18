@@ -3678,10 +3678,10 @@ body.boss-intro-active #btn-toggle-fullscreen {
 
 .cc-roster-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   width: 100%;
-  max-width: 460px;
+  max-width: 420px;
   padding: 8px;
   border-radius: 12px;
   background: rgba(5, 9, 24, 0.92);
@@ -3733,7 +3733,7 @@ body.boss-intro-active #btn-toggle-fullscreen {
 }
 .cc-cell-img-wrap {
   width: 100%;
-  aspect-ratio: 4 / 4.2;
+  aspect-ratio: 4 / 2.85;
   overflow: hidden;
   background: #030712;
 }
@@ -3836,9 +3836,10 @@ body.boss-intro-active #btn-toggle-fullscreen {
   .cc-center-deck { gap: 4px; }
   .cc-pick-tab { padding: 4px 8px; font-size: 7.5px; }
   .cc-diff-btn { padding: 3px 7px; font-size: 7px; }
-  .cc-roster-grid { padding: 5px; gap: 5px; }
-  .cc-cell-img-wrap { aspect-ratio: 4 / 2.7; }
-  .cc-cell-name { font-size: 6.5px; padding: 3px 2px; }
+  .cc-roster-grid { padding: 4px; gap: 3px; }
+  .cc-cell-img-wrap { aspect-ratio: 4 / 1.75; }
+  .cc-random-glyph { font-size: 18px; }
+  .cc-cell-name { font-size: 5.5px; padding: 2px 2px; }
   .cc-cta-row { gap: 8px; margin-top: 2px; }
   .cc-btn-fight, .cc-btn-back { padding: 7px 14px !important; font-size: 9px !important; min-height: 30px !important; }
   .cc-stats-box, .cc-controls-bar, .cc-matchup-ribbon { display: none; }

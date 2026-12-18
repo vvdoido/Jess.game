@@ -198,6 +198,9 @@ class GameRenderer {
     this.thorSprites = createLazySpriteSet('assets/thor_hd', [
       'idle', 'walk', 'attack_1', 'attack_2', 'throw', 'jump', 'block', 'super', 'mjolnir'
     ], '?v=3.8.0');
+    this.billySprites = createLazySpriteSet('assets/billy_hd', [
+      'idle', 'walk_1', 'walk_2', 'attack_1', 'kick', 'shoot_ak', 'bazooka', 'block', 'hurt', 'jump', 'victory'
+    ], '?v=3.9.0');
 
     this.stageBackgrounds = {};
     this._seamlessBgCache = {};
@@ -410,10 +413,20 @@ class GameRenderer {
     }
   }
 
+  ensureBillySprites() {
+    if (this.billySprites && this.billySprites._load) {
+      this.billySprites._load();
+    }
+  }
+
   ensureBossById(bossId) {
     const id = String(bossId || '').toUpperCase();
     if (id === 'THOR') {
       this.ensureThorSprites();
+      return;
+    }
+    if (id === 'BILLY') {
+      this.ensureBillySprites();
       return;
     }
     if (id === 'COCO' || id === 'VENOM') {

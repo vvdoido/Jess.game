@@ -250,6 +250,43 @@ const VERSUS_BOSS_ROSTER = [
     },
     winQuote: 'PELO PODER DE ASGARD! NENHUM TITÃ RESISTE AO TROVÃO DO MJOLNIR!',
     roarSfx: () => typeof audio !== 'undefined' && audio.playBossWarning && audio.playBossWarning()
+  },
+  {
+    id: 'BILLY',
+    name: 'BILLY',
+    shortName: 'BILLY',
+    title: 'JACARÉ RAMBO DO PÂNTANO',
+    flag: '🐊',
+    country: 'PANTANAL · BRASIL',
+    mapX: 255,
+    mapY: 138,
+    portrait: 'assets/portraits/billy.jpg?v=3.9.0',
+    thumb: 'assets/billy_hd/idle.png',
+    accent: '#22c55e',
+    glow: '#86efac',
+    hp: 1220,
+    speed: 5.0,
+    jumpPower: 15.6,
+    airJumpsMax: 1,
+    canFly: false,
+    flightMax: 0,
+    airDashMax: 1,
+    targetH: 146,
+    hitboxW: 86,
+    hitboxH: 132,
+    lightDmg: 58,
+    lightFinisher: 98,
+    lightCd: 0.21,
+    heavyDmg: 118,
+    stats: { power: 94, speed: 82, special: 98 },
+    moves: {
+      light: 'PORRADA DE JACARÉ',
+      heavy: 'CHUTE + BAZUCA!',
+      proj: 'RAJADA DE AK-47',
+      superName: 'CHUTE & BAZUCA TOTAL!'
+    },
+    winQuote: 'NO MEU PÂNTANO QUEM MANDA É A AK-47 E A BAZUCA! CHORA PRO JACARÉ!',
+    roarSfx: () => typeof audio !== 'undefined' && (audio.playKongRoar ? audio.playKongRoar() : audio.playExplosion && audio.playExplosion(true))
   }
 ];
 
@@ -406,6 +443,7 @@ class BossVersusMode {
     this.superFreezeFighter = null;
     this.superFreezeName = '';
     this.kongSuperSeq = null;
+    this.billySuperSeq = null;
     this.matchTime = 0;
 
     this.keys = {};
@@ -468,7 +506,7 @@ class BossVersusMode {
       const ids = VERSUS_BOSS_ROSTER.map(b => b.id);
       const curId = side === 1 ? this.p1BossId : this.p2BossId;
       const idx = Math.max(0, ids.indexOf(curId));
-      const cols = 4;
+      const cols = 3;
       const len = ids.length;
       let nextIdx = idx;
       if (dCol !== 0) {
@@ -847,6 +885,7 @@ class BossVersusMode {
     this.superFreezeTimer = 0;
     this.superFreezeFighter = null;
     this.kongSuperSeq = null;
+    this.billySuperSeq = null;
   }
 
   startRoundBanner() {
@@ -860,6 +899,7 @@ class BossVersusMode {
     this.phase = 'IDLE';
     this.keys = {};
     this.kongSuperSeq = null;
+    this.billySuperSeq = null;
     this._setMobileFighterLabels(false);
     const exitBtn = document.getElementById('bv-exit-btn');
     if (exitBtn) exitBtn.style.display = 'none';
@@ -879,6 +919,7 @@ class BossVersusMode {
     this.phase = 'IDLE';
     this.keys = {};
     this.kongSuperSeq = null;
+    this.billySuperSeq = null;
     this._setMobileFighterLabels(false);
     this._setCampaignChromeVisible(true);
     const exitBtn = document.getElementById('bv-exit-btn');
@@ -1205,6 +1246,17 @@ class BossVersusMode {
       return;
     }
 
+    // Cinematic Billy Kick + Bazooka Super Sequence (Push Kick -> Laser Lock-On -> Super Bazooka Blast!)
+    if (this.billySuperSeq) {
+      this.updateBillySuper(clampedDt);
+      this.updateShockwaves(clampedDt);
+      this.updateDisplayHp(clampedDt);
+      if (!this.billySuperSeq && (this.f1.hp <= 0 || this.f2.hp <= 0)) {
+        this.triggerRoundKO();
+      }
+      return;
+    }
+
     this.roundTimer = Math.max(0, this.roundTimer - clampedDt);
     if (this.roundTimer <= 0) {
       this.finishRoundByTimeout();
@@ -1327,13 +1379,38 @@ class BossVersusMode {
       f.stateTimer -= dt;
       const progress = 1 - Math.max(0, f.stateTimer) / Math.max(0.05, f.stateDuration);
 
-      // Active hit frame window (Analfabetus glitch teleport strikes snappily on arrival!)
-      const activeAt = (f.state === 'HEAVY' && f.id === 'ANALFABETUS') ? 0.22 : 0.34;
+      // Active hit frame window (Analfabetus glitch teleport & Billy kick strike snappily!)
+      const activeAt = (f.state === 'HEAVY' && (f.id === 'ANALFABETUS' || f.id === 'BILLY')) ? 0.22 : 0.34;
       if (!f.hitApplied && progress >= activeAt) {
         f.hitApplied = true;
         if (f.state === 'LIGHT') this.performLightHit(f, opp);
         else if (f.state === 'HEAVY') this.performHeavyHit(f, opp);
         else if (f.state === 'PROJ') this.fireFighterProjectile(f, opp);
+      }
+
+      // Billy's 2-stage Special (CHUTE + BAZUCA!): after the push-kick, he pulls out the bazooka and fires!
+      if (f.state === 'HEAVY' && f.id === 'BILLY' && !f.billyBazookaFired && progress >= 0.56) {
+        f.billyBazookaFired = true;
+        f.facing = opp.centerX >= f.centerX ? 1 : -1;
+        f.vx = -f.facing * 4.8;
+        const bx = f.centerX + f.facing * (f.width * 0.55);
+        const by = Math.max(f.centerY - 22, f.groundY - 92);
+        this.projectiles.push({
+          ownerNum: f.playerNum,
+          x: bx, y: by,
+          vx: f.facing * 15.8, vy: 0, gravity: 0,
+          radius: 20, damage: 94, color: '#f97316',
+          kind: 'bazooka_rocket', life: 2.1
+        });
+        // Front muzzle blast + rear exhaust smoke!
+        this.spawnBurst(bx, by, '#fbbf24', 14);
+        this.spawnBurst(f.centerX - f.facing * 46, by, '#cbd5e1', 10);
+        this.triggerShake(10, 0.22);
+        this.addFloatingText(f.centerX, f.y - 22, '🚀 BAZUCA!', '#f97316', 14);
+        if (typeof audio !== 'undefined') {
+          if (audio.playSlugCannon) audio.playSlugCannon();
+          else if (audio.playExplosion) audio.playExplosion(true);
+        }
       }
 
       // Snappy Street Fighter combo chain cancel (press Light near end of Light to chain hits 1->2->3!)
@@ -1408,10 +1485,12 @@ class BossVersusMode {
       else if (justPressed('heavy') && f.heavyCd <= 0) {
         f.facing = opp.centerX >= f.centerX ? 1 : -1;
         f.state = 'HEAVY';
-        f.stateDuration = 0.44;
-        f.stateTimer = 0.44;
-        f.heavyCd = 1.55;
+        const hDur = f.id === 'BILLY' ? 0.68 : 0.44;
+        f.stateDuration = hDur;
+        f.stateTimer = hDur;
+        f.heavyCd = f.id === 'BILLY' ? 1.75 : 1.55;
         f.hitApplied = false;
+        f.billyBazookaFired = false;
         this.startHeavyMovement(f, opp);
       }
       // Priority 5: PROJECTILE / MAGIC (works mid-flight too!)
@@ -1552,6 +1631,12 @@ class BossVersusMode {
       f.armorTimer = 0.35;
       this.spawnBurst(f.centerX, f.centerY, '#00d9ff', 14);
       if (typeof audio !== 'undefined' && audio.playBossWarning) audio.playBossWarning();
+    } else if (f.id === 'BILLY') {
+      // Billy lunges in for his Push-Kick -> Bazooka 2-stage Special!
+      f.vx = f.facing * 8.6;
+      f.armorTimer = 0.30;
+      this.spawnBurst(f.centerX, f.groundY - 10, '#22c55e', 10);
+      if (typeof audio !== 'undefined' && audio.playSwordSlash) audio.playSwordSlash(2);
     } else if (f.id === 'ANALFABETUS') {
       // Invulnerable Glitch Teleport right behind opponent!
       f.invulnTimer = Math.max(f.invulnTimer, 0.22);
@@ -1663,6 +1748,15 @@ class BossVersusMode {
         specialHitLanded = true;
         this.applyHit(f, opp, 118, f.facing * 8.5, -7.2, 0.055, '⚡ TROVÃO DE LATVÉRIA!');
       }
+    } else if (f.id === 'BILLY') {
+      // Phase 1 of Billy's Special: Heavy Front Push-Kick to blast the opponent into bazooka range!
+      specialHitLanded = true;
+      const dx = (opp.centerX - f.centerX) * f.facing;
+      const dy = Math.abs(opp.centerY - f.centerY);
+      if (dx > -45 && dx < 185 && dy < 140) {
+        this.applyHit(f, opp, 56, f.facing * 16.5, -4.4, 0.06, '🦶 CHUTE DE REPULSÃO!');
+        this.spawnBurst(opp.centerX - f.facing * 24, opp.centerY, '#86efac', 16);
+      }
     }
 
     // Melee heavy check for all bosses (skip double-hit if lightning already connected)
@@ -1748,6 +1842,41 @@ class BossVersusMode {
       });
       this.spawnBurst(sx, startY, '#7dd3fc', 10);
       if (typeof audio !== 'undefined' && audio.playSwordSlash) audio.playSwordSlash(3);
+    } else if (f.id === 'BILLY') {
+      // RAJADA DE AK-47: 3 high-velocity tracer rounds + muzzle flash + ejecting brass casings!
+      const gunY = Math.max(f.centerY - 12, f.groundY - 78);
+      for (let i = 0; i < 3; i++) {
+        this.projectiles.push({
+          ownerNum: f.playerNum,
+          x: sx + f.facing * (i * 26),
+          y: gunY + (i - 1) * 7,
+          vx: f.facing * (18.2 + i * 0.4),
+          vy: (i - 1) * 0.35,
+          gravity: 0,
+          radius: 10,
+          damage: 34,
+          color: '#fbbf24',
+          kind: 'ak_bullet',
+          life: 1.5
+        });
+        // Ejecting golden brass shell casing particle
+        this.particles.push({
+          x: f.centerX + f.facing * 12,
+          y: gunY - 4,
+          vx: -f.facing * (2.5 + Math.random() * 2.5),
+          vy: -4.2 - Math.random() * 2.5,
+          r: 2.8,
+          color: '#facc15',
+          life: 0.48,
+          maxLife: 0.48
+        });
+      }
+      this.spawnBurst(sx + f.facing * 12, gunY, '#fbbf24', 10);
+      this.triggerShake(4, 0.09);
+      if (typeof audio !== 'undefined') {
+        if (audio.playShootHMG) audio.playShootHMG();
+        else if (audio.playShoot) audio.playShoot();
+      }
     } else if (f.id === 'DOOM') {
       // Mid-air Doom aims his Latverian plasma beam diagonally toward grounded rival!
       let vy = 0;
@@ -1904,6 +2033,26 @@ class BossVersusMode {
         const dmg = Math.min(248, 175 + boltHits * 32);
         this.applyHit(f, opp, dmg, f.facing * 12, -10.5, 0.10, '⚡ TEMPESTADE DE ASGARD!');
       }
+    } else if (f.id === 'BILLY') {
+      // 🐊 CHUTE & BAZUCA TOTAL! — Cinematic Super: Dash Push-Kick -> Rival flies back -> Red Laser Lock-On -> Giant Bazooka Blast!
+      this.projectiles = [];
+      f.invulnTimer = 3.0;
+      f.state = 'SUPER';
+      f.billySuperPose = 'kick';
+      this.billySuperSeq = {
+        stage: 'DASH_KICK',
+        timer: 0,
+        attacker: f,
+        victim: opp,
+        kickHit: false,
+        rocket: null,
+        blastX: 0,
+        blastY: 0,
+        blastTimer: 0
+      };
+      this.spawnBurst(f.centerX, f.centerY, '#22c55e', 18);
+      if (typeof audio !== 'undefined' && audio.playKongRoar) audio.playKongRoar();
+      return;
     }
     if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
   }
@@ -2122,6 +2271,222 @@ class BossVersusMode {
     }
   }
 
+  updateBillySuper(dt) {
+    const seq = this.billySuperSeq;
+    if (!seq) return;
+    const f = seq.attacker;
+    const opp = seq.victim;
+    if (!f || !opp) { this.billySuperSeq = null; return; }
+
+    seq.timer += dt;
+    f.animTime += dt;
+    opp.animTime += dt;
+    if (f.flashTimer > 0) f.flashTimer -= dt;
+    if (opp.flashTimer > 0) opp.flashTimer -= dt;
+
+    for (let i = f.afterimages.length - 1; i >= 0; i--) {
+      f.afterimages[i].life -= dt;
+      if (f.afterimages[i].life <= 0) f.afterimages.splice(i, 1);
+    }
+
+    const cpuMul = (this.matchType === 'P1_VS_CPU' && f.playerNum === 2)
+      ? (this.cpuDifficulty === 'EASY' ? 0.72 : (this.cpuDifficulty === 'HARD' ? 1.0 : 0.85))
+      : 1.0;
+
+    if (seq.stage === 'DASH_KICK') {
+      f.billySuperPose = 'kick';
+      f.facing = opp.centerX >= f.centerX ? 1 : -1;
+      f.x += f.facing * 18.0 * dt * 60;
+      f.x = Math.max(24, Math.min(936 - f.width, f.x));
+      f.y = f.groundY - f.height;
+      f.onGround = true;
+      if (Math.random() < 0.78) {
+        f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, life: 0.18, maxLife: 0.18 });
+      }
+      const absDx = Math.abs(opp.centerX - f.centerX);
+      const absDy = Math.abs(opp.centerY - f.centerY);
+      if (absDx < 155 && absDy < 185) {
+        // Massive Push-Kick connects and launches rival far across the arena!
+        const kickDmg = Math.round(55 * cpuMul);
+        opp.hp = Math.max(1, opp.hp - kickDmg);
+        opp.damageTakenThisRound += kickDmg;
+        opp.flashTimer = 0.22;
+        opp.isBlocking = false;
+        opp.state = 'HURT';
+        opp.vx = f.facing * 19.5;
+        opp.vy = -7.8;
+        opp.onGround = false;
+        seq.kickHit = true;
+        seq.stage = 'AIM_BAZOOKA';
+        seq.timer = 0;
+        f.vx = -f.facing * 4.2;
+        f.billySuperPose = 'bazooka';
+        f.hitComboCount++;
+        f.hitComboTimer = 2.0;
+
+        this.hitStop = 0.08;
+        this.triggerShake(15, 0.28);
+        this.spawnBurst(opp.centerX - f.facing * 20, opp.centerY, '#22c55e', 22);
+        this.spawnBurst(opp.centerX, opp.centerY, '#fde047', 14);
+        this.addFloatingText(opp.centerX, opp.y - 24, `🦶 CHUTÃO! -${kickDmg}`, '#86efac', 16);
+        this.addFloatingText(f.centerX, f.y - 32, '🎯 MIRA TRAVADA! BAZUCA!', '#f97316', 15);
+        if (typeof audio !== 'undefined') {
+          if (audio.playExplosion) audio.playExplosion(false);
+          if (audio.vibrate) audio.vibrate([35, 20, 50]);
+        }
+        return;
+      }
+      if (seq.timer >= 0.40) {
+        // Even if opponent was far away, pull out the bazooka and lock on!
+        seq.stage = 'AIM_BAZOOKA';
+        seq.timer = 0;
+        f.vx = 0;
+        f.billySuperPose = 'bazooka';
+        this.addFloatingText(f.centerX, f.y - 32, '🎯 MIRA TRAVADA! BAZUCA!', '#f97316', 15);
+      }
+      return;
+    }
+
+    if (seq.stage === 'AIM_BAZOOKA') {
+      f.billySuperPose = 'bazooka';
+      f.facing = opp.centerX >= f.centerX ? 1 : -1;
+      f.x += f.vx * dt * 60;
+      f.x = Math.max(24, Math.min(936 - f.width, f.x));
+      f.vx *= Math.pow(0.82, dt * 60);
+      f.y = f.groundY - f.height;
+      f.onGround = true;
+
+      // Let kicked opponent fly back and land at bazooka range
+      this.updateFighterPhysicsOnly(opp, dt);
+      if (opp.onGround) opp.vx *= Math.pow(0.76, dt * 60);
+
+      if (seq.timer >= 0.52) {
+        // Fire Giant Super Bazooka Rocket!
+        seq.stage = 'FIRE_BAZOOKA';
+        seq.timer = 0;
+        const muzzleX = f.centerX + f.facing * (f.width * 0.62);
+        const muzzleY = Math.max(f.centerY - 22, f.groundY - 94);
+        const dx = opp.centerX - muzzleX;
+        const dy = (opp.centerY - 8) - muzzleY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const spd = 21.5;
+        seq.rocket = {
+          x: muzzleX,
+          y: muzzleY,
+          vx: (dx / dist) * spd,
+          vy: (dy / dist) * spd,
+          angle: Math.atan2(dy, dx),
+          radius: 30
+        };
+        f.vx = -f.facing * 8.5;
+        this.triggerShake(16, 0.32);
+        this.spawnBurst(muzzleX, muzzleY, '#fbbf24', 24);
+        this.spawnBurst(f.centerX - f.facing * 52, muzzleY, '#e2e8f0', 18);
+        if (typeof audio !== 'undefined') {
+          if (audio.playSlugCannon) audio.playSlugCannon();
+          if (audio.playExplosion) audio.playExplosion(true);
+        }
+      }
+      return;
+    }
+
+    if (seq.stage === 'FIRE_BAZOOKA') {
+      f.billySuperPose = 'bazooka';
+      f.x += f.vx * dt * 60;
+      f.x = Math.max(24, Math.min(936 - f.width, f.x));
+      f.vx *= Math.pow(0.84, dt * 60);
+      this.updateFighterPhysicsOnly(opp, dt);
+      if (opp.onGround) opp.vx *= Math.pow(0.78, dt * 60);
+
+      const r = seq.rocket;
+      if (r) {
+        // Light homing toward rival center so the cinematic shot always lands dramatically!
+        const dx = opp.centerX - r.x;
+        const dy = (opp.centerY - 6) - r.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        r.vx = (dx / dist) * 21.5;
+        r.vy = (dy / dist) * 21.5;
+        r.angle = Math.atan2(r.vy, r.vx);
+        r.x += r.vx * dt * 60;
+        r.y += r.vy * dt * 60;
+
+        // Dense fire & smoke rocket trail
+        for (let k = 0; k < 2; k++) {
+          this.particles.push({
+            x: r.x - Math.cos(r.angle) * 24 + (Math.random() - 0.5) * 10,
+            y: r.y - Math.sin(r.angle) * 24 + (Math.random() - 0.5) * 10,
+            vx: -r.vx * 0.14 + (Math.random() - 0.5) * 2.5,
+            vy: -1.5 + (Math.random() - 0.5) * 2.5,
+            r: 5 + Math.random() * 6,
+            color: Math.random() < 0.55 ? '#f97316' : (Math.random() < 0.6 ? '#fde047' : '#cbd5e1'),
+            life: 0.34,
+            maxLife: 0.34
+          });
+        }
+
+        if (dist < 62 || seq.timer >= 0.95) {
+          // 💥 COLOSSAL BAZOOKA DETONATION!
+          seq.blastX = opp.centerX;
+          seq.blastY = opp.centerY;
+          seq.blastTimer = 0.56;
+          seq.rocket = null;
+          seq.stage = 'IMPACT';
+          seq.timer = 0;
+
+          const blastDmg = Math.round((seq.kickHit ? 215 : 235) * cpuMul);
+          opp.hp = Math.max(0, opp.hp - blastDmg);
+          opp.damageTakenThisRound += blastDmg;
+          opp.flashTimer = 0.28;
+          opp.state = 'HURT';
+          opp.stateDuration = 0.50;
+          opp.stateTimer = 0.50;
+          opp.vx = f.facing * 14.5;
+          opp.vy = -12.8;
+          opp.onGround = false;
+          f.hitComboCount += 2;
+          f.hitComboTimer = 2.0;
+
+          this.hitStop = 0.12;
+          this.triggerShake(26, 0.60);
+          this.spawnBurst(seq.blastX, seq.blastY, '#ff4500', 32);
+          this.spawnBurst(seq.blastX, seq.blastY, '#fde047', 26);
+          this.spawnBurst(seq.blastX, seq.blastY, '#22c55e', 18);
+          this.addFloatingText(opp.centerX, opp.y - 32, `💥 BAZUCA DO PÂNTANO! -${blastDmg}`, '#ff7700', 17);
+
+          for (const dir of [-1, 1]) {
+            this.shockwaves.push({
+              ownerNum: f.playerNum,
+              x: seq.blastX + dir * 24,
+              y: opp.groundY - 12,
+              vx: dir * 14.5,
+              radius: 58,
+              damage: 0,
+              color: '#f97316',
+              life: 0.68,
+              hit: true
+            });
+          }
+          if (typeof audio !== 'undefined') {
+            if (audio.playExplosion) audio.playExplosion(true);
+            if (audio.vibrate) audio.vibrate([60, 25, 100]);
+          }
+        }
+      }
+      return;
+    }
+
+    if (seq.stage === 'IMPACT') {
+      seq.blastTimer = Math.max(0, seq.blastTimer - dt);
+      this.updateFighterPhysicsOnly(opp, dt);
+      if (seq.timer >= 0.56) {
+        f.state = 'IDLE';
+        f.billySuperPose = null;
+        f.invulnTimer = 0.20;
+        this.billySuperSeq = null;
+      }
+    }
+  }
+
   applyHit(attacker, defender, rawDamage, kbX, kbY, stopSec = 0.04, label = null) {
     if (!defender || defender.isDead || defender.invulnTimer > 0) return;
 
@@ -2290,6 +2655,20 @@ class BossVersusMode {
         this.triggerShake(5, 0.12);
       }
 
+      // Billy's Bazooka Rocket leaves blazing fire & smoke trail!
+      if (p.kind === 'bazooka_rocket' && Math.random() < 0.78) {
+        this.particles.push({
+          x: p.x - Math.sign(p.vx) * 18 + (Math.random() - 0.5) * 6,
+          y: p.y + (Math.random() - 0.5) * 6,
+          vx: -Math.sign(p.vx) * (1.8 + Math.random() * 2.0),
+          vy: -0.6 + (Math.random() - 0.5) * 1.4,
+          r: 4 + Math.random() * 4,
+          color: Math.random() < 0.55 ? '#f97316' : (Math.random() < 0.6 ? '#fde047' : '#cbd5e1'),
+          life: 0.26,
+          maxLife: 0.26
+        });
+      }
+
       if (def && !def.isDead &&
         p.x + p.radius > def.x && p.x - p.radius < def.x + def.width &&
         p.y + p.radius > def.y && p.y - p.radius < def.y + def.height) {
@@ -2327,8 +2706,16 @@ class BossVersusMode {
           }
           continue;
         }
-        this.applyHit(att, def, p.damage, Math.sign(p.vx) * 6.5, -3.5, 0.035);
-        this.spawnBurst(p.x, p.y, p.color, p.kind === 'slime' ? 16 : 10);
+        if (p.kind === 'bazooka_rocket') {
+          this.applyHit(att, def, p.damage, Math.sign(p.vx) * 10.5, -7.2, 0.065, '💥 BAZUCA!');
+          this.spawnBurst(p.x, p.y, '#ff4500', 22);
+          this.spawnBurst(p.x, p.y, '#fde047', 16);
+          this.triggerShake(14, 0.28);
+          if (typeof audio !== 'undefined' && audio.playExplosion) audio.playExplosion(true);
+        } else {
+          this.applyHit(att, def, p.damage, Math.sign(p.vx) * 6.5, -3.5, 0.035);
+          this.spawnBurst(p.x, p.y, p.color, p.kind === 'slime' ? 16 : 10);
+        }
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -2548,6 +2935,9 @@ class BossVersusMode {
     this.renderLightning(ctx);
     this.renderShockwaves(ctx);
     this.renderProjectiles(ctx);
+    if (this.billySuperSeq) {
+      this.renderBillySuperFx(ctx, W, H);
+    }
     this.renderParticles(ctx);
 
     ctx.restore();
@@ -2964,6 +3354,28 @@ class BossVersusMode {
       if (st === 'HURT' || st === 'KO') return ts.throw || ts.idle;
       return ts.idle;
     }
+
+    if (f.id === 'BILLY') {
+      const bs = renderer.billySprites;
+      if (!bs) return null;
+      if (this.billySuperSeq && this.billySuperSeq.attacker === f) {
+        if (f.billySuperPose === 'bazooka') return bs.bazooka || bs.idle;
+        if (f.billySuperPose === 'kick') return bs.kick || bs.idle;
+      }
+      if (st === 'VICTORY') return bs.victory || bs.idle;
+      if (st === 'SUPER') return bs.bazooka || bs.idle;
+      if (st === 'HEAVY') {
+        const progress = 1 - Math.max(0, f.stateTimer) / Math.max(0.05, f.stateDuration);
+        return (progress >= 0.48 ? bs.bazooka : bs.kick) || bs.idle;
+      }
+      if (st === 'LIGHT') return (f.comboStep === 3 ? bs.kick : bs.attack_1) || bs.idle;
+      if (st === 'PROJ') return bs.shoot_ak || bs.idle;
+      if (st === 'BLOCK') return bs.block || bs.idle;
+      if (st === 'JUMP' || st === 'DASH') return bs.jump || bs.idle;
+      if (st === 'WALK') return Math.floor(t * 8) % 2 === 0 ? (bs.walk_1 || bs.idle) : (bs.walk_2 || bs.walk_1 || bs.idle);
+      if (st === 'HURT' || st === 'KO') return bs.hurt || bs.idle;
+      return bs.idle;
+    }
     return null;
   }
 
@@ -2989,7 +3401,8 @@ class BossVersusMode {
         COCO: renderer.cocoSprites,
         DOOM: renderer.doomSprites,
         ANALFABETUS: renderer.analfabetusSprites,
-        THOR: renderer.thorSprites
+        THOR: renderer.thorSprites,
+        BILLY: renderer.billySprites
       };
       const bossSet = setMap[f.id];
       img = renderer._pickReadyImage(img, bossSet);
@@ -3063,7 +3476,7 @@ class BossVersusMode {
     let tilt = f.state === 'HURT' ? -0.18 : (f.state === 'DASH' ? 0.12 : 0);
     let scaleY = f.state === 'BLOCK' ? 0.93 : 1;
     let offsetY = breathe;
-    if (f.id === 'THOR' && f.state === 'KO') {
+    if ((f.id === 'THOR' || f.id === 'BILLY') && f.state === 'KO') {
       tilt = -1.28;
       offsetY = -16;
     }
@@ -3202,6 +3615,57 @@ class BossVersusMode {
           ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(-16, -10, 32, 20);
         }
+      } else if (p.kind === 'ak_bullet') {
+        const dir = Math.sign(p.vx || 1);
+        ctx.translate(p.x, p.y);
+        ctx.scale(dir, 1);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+        ctx.fillRect(-26, -4.5, 32, 9);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-16, -2.6, 26, 5.2);
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(0, -1.6, 13, 3.2);
+      } else if (p.kind === 'bazooka_rocket') {
+        const ang = Math.atan2(p.vy || 0, p.vx || 1);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        // Flame thruster cone
+        const fl = 16 + Math.sin(this.matchTime * 45) * 6;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(-16, -7);
+        ctx.lineTo(-16 - fl, 0);
+        ctx.lineTo(-16, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(-16, -4);
+        ctx.lineTo(-16 - fl * 0.65, 0);
+        ctx.lineTo(-16, 4);
+        ctx.closePath();
+        ctx.fill();
+        // Stabilizer fins
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-18, -10, 8, 20);
+        // Chunky olive-green military rocket body
+        ctx.fillStyle = '#4d7c0f';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-14, -7, 26, 14);
+        ctx.strokeRect(-14, -7, 26, 14);
+        // Red warhead nose cone
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(12, -7);
+        ctx.lineTo(25, 0);
+        ctx.lineTo(12, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Highlight stripe
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(4, -6, 4, 12);
       } else if (p.kind === 'glyph') {
         ctx.font = '900 26px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
@@ -3224,6 +3688,117 @@ class BossVersusMode {
       }
       ctx.restore();
     });
+  }
+
+  renderBillySuperFx(ctx, W, H) {
+    const seq = this.billySuperSeq;
+    if (!seq) return;
+    const f = seq.attacker;
+    const opp = seq.victim;
+    if (!f || !opp) return;
+
+    if (seq.stage === 'AIM_BAZOOKA') {
+      const muzzleX = f.centerX + f.facing * (f.width * 0.62);
+      const muzzleY = Math.max(f.centerY - 22, f.groundY - 94);
+      const tx = opp.centerX;
+      const ty = opp.centerY - 8;
+      const pulse = 0.65 + Math.sin(this.matchTime * 34) * 0.35;
+
+      // Red military laser targeting beam
+      ctx.save();
+      ctx.strokeStyle = `rgba(239, 68, 68, ${0.82 * pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.moveTo(muzzleX, muzzleY);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Spinning red lock-on crosshair over the rival
+      ctx.translate(tx, ty);
+      ctx.rotate(this.matchTime * 4.5);
+      const rad = 40 - Math.min(1, seq.timer / 0.45) * 12;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI * 0.5) * i;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (rad - 10), Math.sin(a) * (rad - 10));
+        ctx.lineTo(Math.cos(a) * (rad + 10), Math.sin(a) * (rad + 10));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Muzzle charge glow
+      ctx.save();
+      ctx.fillStyle = `rgba(251, 191, 36, ${0.55 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(muzzleX, muzzleY, 16 + pulse * 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (seq.stage === 'FIRE_BAZOOKA' && seq.rocket) {
+      const r = seq.rocket;
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.rotate(r.angle);
+      // Giant blazing thruster
+      const fl = 38 + Math.sin(this.matchTime * 55) * 10;
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(-26, -13);
+      ctx.lineTo(-26 - fl, 0);
+      ctx.lineTo(-26, 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-26, -7);
+      ctx.lineTo(-26 - fl * 0.7, 0);
+      ctx.lineTo(-26, 7);
+      ctx.closePath();
+      ctx.fill();
+      // Giant super bazooka warhead
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-28, -17, 12, 34);
+      ctx.fillStyle = '#3f6212';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-22, -12, 42, 24);
+      ctx.strokeRect(-22, -12, 42, 24);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(20, -12);
+      ctx.lineTo(42, 0);
+      ctx.lineTo(20, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(6, -11, 7, 22);
+      ctx.restore();
+    } else if (seq.stage === 'IMPACT' && seq.blastTimer > 0) {
+      const p = 1 - seq.blastTimer / 0.56;
+      const rad = 45 + p * 175;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p);
+      ctx.fillStyle = '#ff4500';
+      ctx.beginPath();
+      ctx.arc(seq.blastX, seq.blastY, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(seq.blastX, seq.blastY, rad * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(seq.blastX, seq.blastY, rad * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   renderShockwaves(ctx) {

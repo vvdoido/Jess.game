@@ -1,4 +1,4 @@
-const APP_CACHE = 'cyber-classica-app-v52';
+const APP_CACHE = 'cyber-classica-app-v53';
 const ASSET_CACHE = 'cyber-classica-assets-v2';
 
 // Core app shell (refreshed cleanly on every deploy)
@@ -82,6 +82,7 @@ const OFFLINE_WARM_ASSETS = [
   './assets/portraits/doom.jpg',
   './assets/portraits/analfabetus.jpg',
   './assets/portraits/thor.jpg?v=3.8.1',
+  './assets/portraits/billy.jpg?v=3.9.0',
   './assets/portraits/claudio.jpg',
   './assets/portraits/jessica.jpg',
   './assets/portraits/claudio_classic.jpg?v=3.6.1',
@@ -145,6 +146,18 @@ const OFFLINE_WARM_ASSETS = [
   './assets/thor_hd/block.png?v=3.8.0',
   './assets/thor_hd/super.png?v=3.8.0',
   './assets/thor_hd/mjolnir.png?v=3.8.0',
+  // Boss 8: Billy (Jacaré Rambo do Pântano) HD
+  './assets/billy_hd/idle.png?v=3.9.0',
+  './assets/billy_hd/walk_1.png?v=3.9.0',
+  './assets/billy_hd/walk_2.png?v=3.9.0',
+  './assets/billy_hd/attack_1.png?v=3.9.0',
+  './assets/billy_hd/kick.png?v=3.9.0',
+  './assets/billy_hd/shoot_ak.png?v=3.9.0',
+  './assets/billy_hd/bazooka.png?v=3.9.0',
+  './assets/billy_hd/block.png?v=3.9.0',
+  './assets/billy_hd/hurt.png?v=3.9.0',
+  './assets/billy_hd/jump.png?v=3.9.0',
+  './assets/billy_hd/victory.png?v=3.9.0',
   // Boss 3: King Kong HD
   './assets/kong_hd/idle_1.png',
   './assets/kong_hd/idle_2.png',
